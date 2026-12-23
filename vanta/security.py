@@ -25,9 +25,8 @@ import time
 import unicodedata
 from dataclasses import dataclass, field
 from enum import Enum
-from pathlib import Path
 from types import MappingProxyType
-from typing import Callable, Mapping
+from typing import Callable, Iterable, Mapping
 from urllib.parse import urlsplit
 
 
@@ -342,13 +341,18 @@ class SecureHttpClient:
             timer.start()
             conn.request(endpoint.method, endpoint.path, body=body, headers=headers)
             response = conn.getresponse()
+            if not 200 <= response.status <= 599:
+                raise SecurityError("unsupported HTTP response status")
             if 300 <= response.status < 400:
                 raise SecurityError("redirects are not allowed")
             if response.getheader('Content-Encoding', 'identity').lower() != 'identity':
                 raise SecurityError("unexpected compressed response")
             lengths = response.headers.get_all('Content-Length', [])
-            if lengths and response.headers.get_all('Transfer-Encoding', []):
+            transfer = response.headers.get_all('Transfer-Encoding', [])
+            if lengths and transfer:
                 raise SecurityError("ambiguous response framing")
+            if transfer and (len(transfer) != 1 or transfer[0].strip().lower() != 'chunked'):
+                raise SecurityError("unsupported response transfer coding")
             if len(lengths) > 1 or (lengths and (not lengths[0].isascii()
                     or not lengths[0].isdigit()
                     or (endpoint.method != "HEAD" and int(lengths[0]) > self._max_response))):
@@ -356,6 +360,8 @@ class SecureHttpClient:
             data = response.read(self._max_response + 1)
             if len(data) > self._max_response:
                 raise SecurityError("response size limit exceeded")
+            if data and (endpoint.method == 'HEAD' or response.status == 204):
+                raise SecurityError("unexpected response body")
             if lengths and endpoint.method != "HEAD" and response.status != 204 and len(data) != int(lengths[0]):
                 raise SecurityError("incomplete response body")
             return HttpResult(response.status, data)
@@ -383,47 +389,147 @@ class CredentialHandle:
         raise SecurityError("credential handle serialization denied")
 
 
-class CredentialBroker:
-    """In-process demonstration; production must isolate managed provider/broker.
+@dataclass(frozen=True, slots=True, repr=False)
+class _CredentialLease:
+    service: str
+    source: str | Callable[[], str]
+    methods: frozenset[str]
+    paths: tuple[str, ...]
+    expires: float
 
-    Provider/registration is privileged bootstrap. Application code only gets a
-    handle and requests an approved service. There is no raw-secret getter.
-    Never expose this host object or its reflection surface to untrusted code.
+
+class CredentialBroker:
+    """Host-only, bounded short-lived credential leases.
+
+    Privileged host code registers a static bearer token or a trusted provider
+    returning a bearer token at each request. Handles are scoped to a service,
+    methods and paths, expire on a monotonic clock, and support revocation.
+    The provider callback is never exposed to guest code. Revocation prevents
+    subsequent admission, not an already admitted network request. This broker
+    is not a KMS, memory-zeroization service or Python sandbox.
     """
 
-    def __init__(self, policy: NetworkPolicy):
+    def __init__(self, policy: NetworkPolicy, *, max_leases: int = 1024):
+        if type(policy) is not NetworkPolicy or type(max_leases) is not int or not 1 <= max_leases <= 10_000:
+            raise SecurityError("invalid credential broker limits")
         self._policy = policy
         self._identity = object()
-        self._secrets: dict[bytes, tuple[str, str, frozenset[str], tuple[str, ...]]] = {}
+        self._secrets: dict[bytes, _CredentialLease] = {}
+        self._limit = max_leases
+        self._lock = threading.Lock()
+        self._closed = False
 
-    def register(self, service: str, bearer_token: str, *, methods: frozenset[str] = frozenset({'GET'}), paths: tuple[str, ...] = ('/',)) -> CredentialHandle:
-        if not isinstance(bearer_token, str) or not re.fullmatch(r'[A-Za-z0-9._~+/=-]{1,4096}', bearer_token):
-            raise SecurityError("invalid credential format")
-        if not isinstance(service, str) or service not in self._policy._rules:
+    @staticmethod
+    def _valid_token(token: str) -> bool:
+        return type(token) is str and re.fullmatch(r'[A-Za-z0-9._~+/=-]{1,4096}', token) is not None
+
+    def _register(self, service: str, source, methods, paths, ttl_seconds: int) -> CredentialHandle:
+        if type(service) is not str or service not in self._policy._rules:
             raise SecurityError("unknown credential service")
-        handle = CredentialHandle(secrets.token_bytes(32), self._identity)
-        self._secrets[handle._id] = (service, bearer_token, frozenset(methods), tuple(_path(p) for p in paths))
-        return handle
+        if type(ttl_seconds) is not int or not 1 <= ttl_seconds <= 86_400:
+            raise SecurityError("invalid credential lease TTL")
+        try:
+            if isinstance(methods, str) or isinstance(paths, str):
+                raise SecurityError("invalid credential scope")
+            methods = frozenset(methods)
+            paths = tuple(_path(p) for p in paths)
+        except (TypeError, ValueError):
+            raise SecurityError("invalid credential scope") from None
+        if (not methods or not methods <= self._policy._rules[service].methods
+                or not paths or len(paths) > 64):
+            raise SecurityError("invalid credential scope")
+        # Path prefixes further restrict the current service policy at admission.
+        # The default '/' never widens an existing service allowlist.
+        with self._lock:
+            if self._closed:
+                raise SecurityError("credential broker closed")
+            now = time.monotonic()
+            expired = [key for key, lease in self._secrets.items() if now >= lease.expires]
+            for key in expired:
+                del self._secrets[key]
+            if len(self._secrets) >= self._limit:
+                raise SecurityError("credential lease capacity exhausted")
+            key = secrets.token_bytes(32)
+            if key in self._secrets:
+                raise SecurityError("credential identifier collision")
+            self._secrets[key] = _CredentialLease(service, source, methods, paths, now + ttl_seconds)
+        return CredentialHandle(key, self._identity)
+
+    def register(self, service: str, bearer_token: str, *, methods: frozenset[str] = frozenset({'GET'}),
+                 paths: tuple[str, ...] = ('/',), ttl_seconds: int = 300) -> CredentialHandle:
+        """Register a static bootstrap token for no longer than the lease TTL."""
+        if not self._valid_token(bearer_token):
+            raise SecurityError("invalid credential format")
+        return self._register(service, bearer_token, methods, paths, ttl_seconds)
+
+    def register_provider(self, service: str, provider: Callable[[], str], *,
+                          methods: frozenset[str] = frozenset({'GET'}),
+                          paths: tuple[str, ...] = ('/',), ttl_seconds: int = 300) -> CredentialHandle:
+        """Bind a host-owned, thread-safe token provider to a scoped lease.
+
+        The provider must implement its own deadline, rotation and error handling.
+        Vanta does not cache its token or propagate provider diagnostics.
+        """
+        if not callable(provider):
+            raise SecurityError("invalid credential provider")
+        return self._register(service, provider, methods, paths, ttl_seconds)
 
     def revoke(self, handle: CredentialHandle):
-        if type(handle) is not CredentialHandle or handle._broker is not self._identity:
+        if type(handle) is not CredentialHandle or handle._broker is not self._identity or type(handle._id) is not bytes:
             raise SecurityError("unknown credential handle")
-        self._secrets.pop(handle._id, None)
+        with self._lock:
+            self._secrets.pop(handle._id, None)
+
+    def close(self):
+        """Permanently close the broker and invalidate all outstanding handles."""
+        with self._lock:
+            self._closed = True
+            self._secrets.clear()
+
+    def __enter__(self):
+        with self._lock:
+            if self._closed:
+                raise SecurityError("credential broker closed")
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+    def _lease_locked(self, handle: CredentialHandle) -> _CredentialLease:
+        lease = self._secrets.get(handle._id)
+        if lease is None or self._closed:
+            raise SecurityError("credential unavailable")
+        if time.monotonic() >= lease.expires:
+            self._secrets.pop(handle._id, None)
+            raise SecurityError("credential unavailable")
+        return lease
 
     def request(self, handle: CredentialHandle, client: SecureHttpClient, endpoint: ApprovedEndpoint, body: bytes | None = None) -> HttpResult:
         if (type(handle) is not CredentialHandle or handle._broker is not self._identity
-                or type(client) is not SecureHttpClient or client.policy is not self._policy
-                or type(endpoint) is not ApprovedEndpoint):
+                or type(handle._id) is not bytes or type(client) is not SecureHttpClient
+                or client.policy is not self._policy or type(endpoint) is not ApprovedEndpoint):
             raise SecurityError("invalid credential capability")
-        # Never trust a destination object without validating the current policy.
+        # Revalidate current destination policy before any external provider call.
         client.policy._rule(endpoint)
-        credential = self._secrets.get(handle._id)
-        if credential is None:
-            raise SecurityError("credential unavailable")
-        service, token, methods, paths = credential
-        if (endpoint.service != service or endpoint.method not in methods or
-                not any(p == '/' or endpoint.path == p or endpoint.path.startswith(p.rstrip('/') + '/') for p in paths)):
-            raise SecurityError("credential destination denied")
+        with self._lock:
+            lease = self._lease_locked(handle)
+            if (endpoint.service != lease.service or endpoint.method not in lease.methods or
+                    not any(p == '/' or endpoint.path == p or endpoint.path.startswith(p.rstrip('/') + '/') for p in lease.paths)):
+                raise SecurityError("credential destination denied")
+        if type(lease.source) is str:
+            token = lease.source
+        else:
+            try:
+                token = lease.source()
+            except Exception:
+                raise SecurityError("credential provider failed") from None
+            if not self._valid_token(token):
+                raise SecurityError("credential provider failed")
+        # A callback can run concurrently with expiration, revoke or close.
+        # Recheck admission after callback, with no untrusted external calls under the lock.
+        with self._lock:
+            if self._lease_locked(handle) is not lease:
+                raise SecurityError("credential unavailable")
         return client._request(endpoint, body, 'Bearer ' + token)
 
 
@@ -601,31 +707,70 @@ class SecureUploads:
         return hmac.digest(self._key, b'vanta.upload.v1\0' + payload, 'sha256').hex()
 
     def process(self, filename: str, mime: str, data: bytes) -> VerifiedFile:
-        match = _FILENAME.fullmatch(filename) if isinstance(filename, str) else None
+        if type(data) is not bytes or not 0 < len(data) <= self.policy.max_bytes:
+            raise SecurityError("upload size limit exceeded")
+        return self.process_stream(filename, mime, (data,))
+
+    def process_stream(self, filename: str, mime: str, chunks: Iterable[bytes], *,
+                       max_chunks: int = 4096) -> VerifiedFile:
+        """Pull bounded nonempty byte chunks into an exclusive temporary file.
+
+        Neither user filenames nor user paths are used. The original is not
+        scanned or published until complete intake. Scanners/parsers still
+        require a bounded bytes object (not an incremental parser). The host
+        must enforce transport deadlines and configure the scanner.
+        """
+        match = _FILENAME.fullmatch(filename) if type(filename) is str else None
         if not match:
             raise SecurityError("unsupported or unsafe upload filename")
         extension = match.group(1).lower()
         if extension not in self.policy.allowed or mime != _MIME[extension]:
             raise SecurityError("file extension or MIME mismatch")
-        if type(data) is not bytes or not 0 < len(data) <= self.policy.max_bytes:
-            raise SecurityError("upload size limit exceeded")
-        with tempfile.TemporaryDirectory(prefix='vanta-quarantine-') as directory:
-            # Cryptographically random name; original filename never used as a path.
-            path = Path(directory) / secrets.token_hex(16)
-            path.write_bytes(data)
-            path.chmod(0o600)
-            original = path.read_bytes()
-            self._scan(original, mime)
-            text = _safe_text(original)
-            clean = _safe_json(text, self.policy) if extension == 'json' else _safe_csv(text, self.policy)
-            if not clean or len(clean) > self.policy.max_bytes:
-                raise SecurityError("sanitized file size limit exceeded")
-            # Validate canonical output and confirm normalization is idempotent.
-            check = _safe_json(_safe_text(clean), self.policy) if extension == 'json' else _safe_csv(_safe_text(clean), self.policy)
-            if clean != check:
-                raise SecurityError("upload reconstruction failed validation")
-            self._scan(clean, mime)
-        orig_hash = hashlib.sha256(data).hexdigest()
+        if type(max_chunks) is not int or not 1 <= max_chunks <= 1_000_000:
+            raise SecurityError("invalid upload chunk limit")
+        try:
+            # TemporaryFile uses exclusive OS-managed creation; no path is
+            # supplied to the guest or derived from its filename.
+            with tempfile.TemporaryFile(mode='w+b') as quarantine:
+                total = count = 0
+                try:
+                    source = iter(chunks)
+                except Exception:
+                    raise SecurityError("upload quarantine failed") from None
+                while True:
+                    try:
+                        chunk = next(source)
+                    except StopIteration:
+                        break
+                    except Exception:
+                        raise SecurityError("upload quarantine failed") from None
+                    count += 1
+                    if (type(chunk) is not bytes or not chunk or count > max_chunks
+                            or len(chunk) > self.policy.max_bytes - total):
+                        raise SecurityError("upload size or chunk limit exceeded")
+                    quarantine.write(chunk)
+                    total += len(chunk)
+                if not total:
+                    raise SecurityError("upload size limit exceeded")
+                quarantine.seek(0)
+                original = quarantine.read(self.policy.max_bytes + 1)
+                if len(original) != total:
+                    raise SecurityError("upload quarantine integrity mismatch")
+                self._scan(original, mime)
+                text = _safe_text(original)
+                clean = _safe_json(text, self.policy) if extension == 'json' else _safe_csv(text, self.policy)
+                if not clean or len(clean) > self.policy.max_bytes:
+                    raise SecurityError("sanitized file size limit exceeded")
+                check = _safe_json(_safe_text(clean), self.policy) if extension == 'json' else _safe_csv(_safe_text(clean), self.policy)
+                if clean != check:
+                    raise SecurityError("upload reconstruction failed validation")
+                self._scan(clean, mime)
+        except SecurityError:
+            raise
+        except Exception:
+            # Intake sources/scanners/temporary storage must not leak diagnostics.
+            raise SecurityError("upload quarantine failed") from None
+        orig_hash = hashlib.sha256(original).hexdigest()
         clean_hash = hashlib.sha256(clean).hexdigest()
         fingerprint = self.policy.fingerprint()
         return VerifiedFile(mime, orig_hash, clean_hash, fingerprint, clean, self._sign(mime, orig_hash, clean_hash, fingerprint))
