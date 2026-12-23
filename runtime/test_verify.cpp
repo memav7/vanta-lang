@@ -61,6 +61,12 @@ int main() {
             accepts(program("PUSHF 5e-324\nRET\n","Float"));
             accepts(program("PUSHF -0.0\nRET\n","Float"));
         });
+        test("VBC3 and legacy VBC2 compatibility", []{
+            auto current=program("PUSHU\nRET\n");
+            current.replace(0,10,"VANTA-BC 3");
+            accepts(current);
+            rejects("VANTA-BC 4\nFUNC main 0 0 Unit\nPUSHU\nRET\nEND\nDONE\n");
+        });
         test("malformed header and trailers", []{
             rejects("VANTA-BC 1\nFUNC main 0 0 Unit\nPUSHU\nRET\nEND\nDONE\n");
             rejects("VANTA-BC 2\nFUNC main 0 0 Unit\nPUSHU\nRET\nEND\n");

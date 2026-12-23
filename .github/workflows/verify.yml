@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-14]
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-14, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -22,3 +22,10 @@ jobs:
         run: brew install zstd openssl@3
       - run: python -m pip install '.[crypto,compression,inventory,db-mongodb]'
       - run: bash ci/verify.sh
+  sanitizer-fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev libzstd-dev clang
+      - run: bash ci/sanitize.sh
+      - run: bash ci/fuzz.sh

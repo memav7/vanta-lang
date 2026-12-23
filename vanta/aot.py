@@ -1,6 +1,6 @@
 """Experimental checked native-code backend (C++17 source lowering).
 
-Supports the statically checked Int, Bool, String, Unit, List[Int] subset.
+Supports statically checked scalar types, scalar lists, Unit and approved native capabilities.
 No arbitrary FFI, network, file or opaque data access. Uses trusted local
 toolchain and generates native binaries; not a VM sandbox.
 """
@@ -47,7 +47,9 @@ def signatures():
     d.update({name:lang.Native(params,result,lambda *_:None) for name,(params,result) in DATA_NATIVE.items()})
     return d
 
-BORROWABLE={"RecordValue","SortedInts","String","List[Int]","Bytes","PackedInts","PagedPacked"}
+SCALAR_LISTS={"List[Int]","List[Bool]","List[Float]","List[String]"}
+TYPES.update({"List[Bool]":"va::ScalarList<bool>","List[Float]":"va::ScalarList<double>","List[String]":"va::ScalarList<va::Text>"})
+BORROWABLE=SCALAR_LISTS|{"RecordValue","SortedInts","String","List[Int]","Bytes","PackedInts","PagedPacked"}
 def param_type(t):
     return "const "+ct(t)+"&" if t in BORROWABLE else ct(t)
 
@@ -103,7 +105,7 @@ class Lower:
         return None
     def typ(self,e,expected=None):
         t=self.checker.expression(e,expected)
-        if t=="List[?]" and expected=="List[Int]":return expected
+        if t=="List[?]" and expected in SCALAR_LISTS:return expected
         ct(t);return t
     def expression(self,e,expected=None):
         t=self.typ(e,expected);kind=e.kind
@@ -119,8 +121,8 @@ class Lower:
             raise AOTError("unsupported AOT literal")
         if kind=="name":return self.name(e.value)
         if kind=="list":
-            if t!="List[Int]" or len(e.children)>100000:raise AOTError("unsupported or oversized AOT list")
-            return "va::L{"+",".join(self.expression(x,"Int") for x in e.children)+"}"
+            if t not in SCALAR_LISTS or len(e.children)>100000:raise AOTError("unsupported or oversized AOT list")
+            return ct(t)+"{"+",".join(self.expression(x,lang._inner(t)) for x in e.children)+"}"
         if kind=="unary":
             a=self.expression(e.children[0])
             return f"va::neg({a})" if e.value=="-" else f"(!({a}))"
@@ -186,8 +188,10 @@ class Lower:
             for x in s.body:self.statement(x)
             self.scopes_out();self.level-=1;self.emit("}")
         elif k=="for":
-            if self.typ(s.expr)!="List[Int]":raise AOTError("AOT for requires List[Int]")
-            reduction=self.reduction(s)
+            collection_type=self.typ(s.expr)
+            if collection_type not in SCALAR_LISTS:raise AOTError("AOT for requires scalar list")
+            element=lang._inner(collection_type)
+            reduction=self.reduction(s) if element=="Int" else None
             if reduction:
                 helper,acc=reduction
                 self.emit(f"{self.name(acc)} = va::{helper}({self.name(acc)}, {self.expression(s.expr)});")
@@ -195,8 +199,8 @@ class Lower:
             tmp=self.fresh("collection");e=self.expression(s.expr)
             ref="&" if self.borrowable_name(s.expr) else ""
             self.emit("{");self.level+=1;self.emit(f"const auto{ref} {tmp} = {e};")
-            self.scopes_in();v=self.bind(s.value,"Int",False)
-            self.emit(f"for(const va::I {v} : {tmp}) {{")
+            self.scopes_in();v=self.bind(s.value,element,False)
+            self.emit(f"for(const {ct(element)} {v} : {tmp}) {{")
             self.level+=1;self.emit("va::tick();")
             for x in s.body:self.statement(x)
             self.level-=1;self.emit("}");self.scopes_out();self.level-=1;self.emit("}")

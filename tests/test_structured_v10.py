@@ -67,7 +67,7 @@ class StructuredV10(unittest.TestCase):
         for src in (
             "fn f()->Result[Int,Int]{return Ok(1);} fn main(){let x=f()?;}",
             "fn f()->Result[Int,Int]{return Ok(1);} fn g()->Result[Int,Int]{return Ok(f()?);} fn main(){}",
-            "fn f()->Result[Int,Int]{return Ok(1);} fn g()->Result[String,Int]{let x=f()?; return Ok(\"ok\");} fn main(){}",
+            "fn f()->Result[Int,Int]{return Ok(1);} fn g()->Result[String,String]{let x=f()?; return Ok(\"ok\");} fn main(){}",
             "fn main(){let x:Result[String,Int]=Ok(1);}",
         ):
             with self.subTest(src=src),self.assertRaises(VantaError):check(src)

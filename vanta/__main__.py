@@ -44,7 +44,7 @@ def main(argv=None):
             p.add_argument("--engine", choices=("interpreter", "vm"), default="interpreter")
             p.add_argument("--vm-binary", type=Path)
             p.add_argument("--allocation-mib", type=int, default=64)
-    p = commands.add_parser("compile", help="compile checked source to VANTA-BC 2")
+    p = commands.add_parser("compile", help="compile checked source to VANTA-BC 3")
     p.add_argument("file", type=Path)
     p.add_argument("-o", "--output", type=Path, required=True)
     p = commands.add_parser("aot", help="compile checked subset to a standalone native executable")

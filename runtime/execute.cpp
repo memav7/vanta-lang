@@ -1,4 +1,5 @@
 #include "vvm.hpp"
+#include <chrono>
 #include "parallel.hpp"
 #include "packed_kernels.hpp"
 #include "simd.hpp"
@@ -206,10 +207,21 @@ class Machine {
     Limits lim;
     std::uint64_t steps;
     std::size_t budget, out_budget, live_stack=0, frames=0;
+    using Clock=std::chrono::steady_clock;
+    Clock::time_point deadline=Clock::time_point::max();
+    unsigned poll_counter=0;
+    bool controlled=false;
 
+    void checkpoint() {
+        if(!controlled)return;
+        if((lim.cancel && lim.cancel->load(std::memory_order_relaxed)) ||
+           (lim.timeout_ms && Clock::now()>=deadline))
+            throw Cancelled("execution cancelled or deadline exceeded");
+    }
     void tick(std::uint64_t n=1) {
         need(n<=steps,"execution step budget exceeded");
         steps-=n;
+        if(controlled && (++poll_counter & 255u)==0)checkpoint();
     }
     void charge(std::size_t n) {
         need(n<=budget,"allocation budget exceeded");
@@ -730,7 +742,9 @@ class Machine {
                 auto count=ins.operand.index;need(count<=stack.size(),"call argument stack underflow");
                 charge_array<Value>(count);std::vector<Value> actual(count);
                 for(std::size_t i=count;i>0;--i)actual[i-1]=pop();
+                checkpoint();
                 push(call(*ins.text,std::move(actual)));
+                checkpoint();
             } else if(op==Op::RET) {
                 need(stack.size()==1,"invalid return stack shape");
                 auto value=pop();need(conforms(value,fn.result),"function result type mismatch");
@@ -751,10 +765,14 @@ public:
         :program(p),prepared(code),output(out),lim(limits),steps(lim.steps),budget(lim.allocation_bytes),out_budget(lim.output_bytes) {
         need(lim.steps && lim.frame_depth && lim.stack_items && lim.list_items && lim.string_bytes && lim.allocation_bytes && lim.output_bytes,"limits must be positive");
         need(lim.stack_items<=1'000'000 && lim.list_items<=1'000'000 && lim.string_bytes<=16'000'000,"invalid runtime limits");
+        need(lim.timeout_ms<=30000,"invalid execution timeout");
+        controlled=lim.timeout_ms || lim.cancel;
+        if(lim.timeout_ms) deadline=Clock::now()+std::chrono::milliseconds(lim.timeout_ms);
+        checkpoint();
         // Retain prior logical metadata charge in O(1), no copy per invocation.
         charge(code_charge);
     }
-    void run(){call("main",{});}
+    void run(){call("main",{});checkpoint();}
     HostValue run_host(const std::string& name,const std::vector<HostValue>& input){
         need(name.rfind("__v8_",0)!=0,"internal guest function cannot be host entrypoint");
         auto f=program.functions.find(name);
@@ -781,6 +799,7 @@ public:
             }
         }
         const auto result=call(name,std::move(actual));
+        checkpoint();
         HostValue out;
         switch(result.tag()){
             case Tag::Unit:break;
@@ -794,6 +813,7 @@ public:
                 out.text=result.text();break;
             default:throw Error("host invocation requires scalar result");
         }
+        checkpoint();
         return out;
     }
 };

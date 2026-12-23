@@ -465,7 +465,9 @@ Program load(std::istream& input) {
     Program program;
     Function current;
     bool active=false, done=false;
-    if (!std::getline(stream, line) || tokenize(line) != std::vector<std::string>{"VANTA-BC","2"})
+    if (!std::getline(stream, line)) bad("missing or unsupported header");
+    const auto header=tokenize(line);
+    if(header.size()!=2 || header[0]!="VANTA-BC" || (header[1]!="2" && header[1]!="3"))
         bad("missing or unsupported header");
     ++line_count;
     while (std::getline(stream, line)) {

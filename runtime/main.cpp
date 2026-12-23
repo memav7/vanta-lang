@@ -13,15 +13,15 @@ std::uint64_t number(std::string_view s, std::uint64_t lo, std::uint64_t hi) {
     return n;
 }
 void usage(std::ostream& out) {
-    out << "VVM 1.0.0-rc2 - Vanta bytecode VM\n"
-           "Usage: vvm verify FILE.vbc | vvm run FILE.vbc [--max-steps N] [--allocation-mib N]\n"
+    out << "VVM 1.0.0-rc3 - Vanta bytecode VM\n"
+           "Usage: vvm verify FILE.vbc | vvm run FILE.vbc [--max-steps N] [--allocation-mib N] [--timeout-ms N]\n"
            "Limits are VM semantics, not an OS sandbox.\n";
 }
 }
 int main(int argc,char** argv) {
     try {
         if(argc==2 && std::string_view(argv[1])=="--version"){
-            std::cout<<"VVM 1.0.0-rc2 (VANTA-BC 2)\n"; return 0;
+            std::cout<<"VVM 1.0.0-rc3 (VANTA-BC 3; reads VBC 2/3)\n"; return 0;
         }
         if(argc<3){usage(std::cerr);return 1;}
         const std::string mode(argv[1]);
@@ -31,6 +31,7 @@ int main(int argc,char** argv) {
             if(mode!="run" || i+1>=argc) throw vvm::Error("invalid command options");
             const std::string flag(argv[i]);
             if(flag=="--max-steps") limits.steps=number(argv[i+1],1,100'000'000);
+            else if(flag=="--timeout-ms") limits.timeout_ms=number(argv[i+1],1,30000);
             else if(flag=="--allocation-mib") limits.allocation_bytes=static_cast<std::size_t>(number(argv[i+1],1,256))*1024*1024;
             else throw vvm::Error("unknown runtime option");
         }

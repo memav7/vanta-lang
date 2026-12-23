@@ -1,4 +1,4 @@
-# Vanta 1.0.0-rc2 — security-first embedded compute language
+# Vanta 1.0.0-rc3 — security-first embedded compute language
 
 **Release candidate:** See [RC2 patch notes](docs/V10-RC2-PATCH.md) and [1.0 release notes](docs/V10-RELEASE.md) for the portability fixes, prepared VM, structured types, static verification, performance and remaining acceptance gates. This is not a production sandbox or general-purpose Java replacement.
 

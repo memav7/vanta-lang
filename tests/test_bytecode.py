@@ -7,7 +7,7 @@ from vanta.lang import ParseError, TypeError
 
 def split_functions(vbc):
     lines = vbc.splitlines()
-    assert lines[0] == "VANTA-BC 2"
+    assert lines[0] == "VANTA-BC 3"
     assert lines[-1] == "DONE"
     functions = {}
     header = instructions = None

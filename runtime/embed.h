@@ -38,7 +38,8 @@ enum {
     VANTA_RUNTIME_ERROR = 3,
     VANTA_UNSUPPORTED_TYPE = 4,
     VANTA_OUT_OF_MEMORY = 5,
-    VANTA_INTERNAL_ERROR = 6
+    VANTA_INTERNAL_ERROR = 6,
+    VANTA_CANCELLED = 7
 };
 
 enum {
@@ -99,6 +100,14 @@ VANTA_API void vanta_program_destroy(vanta_program *program);
 VANTA_API vanta_status vanta_program_invoke(const vanta_program *program,
     const char *name, size_t name_len, const vanta_value *args, size_t argc,
     const vanta_limits *limits, vanta_result **out);
+/* Additive ABI-v1 entrypoint. Timeout 1..30000 ms; cooperative only.
+ * It starts at VM execution, not source compilation, artifact load or host
+ * marshalling. Native operations can overrun until the next checkpoint.
+ * On timeout no result/output handle is returned. Use process containment
+ * for a hard wall-clock bound. */
+VANTA_API vanta_status vanta_program_invoke_timed(const vanta_program *program,
+    const char *name, size_t name_len, const vanta_value *args, size_t argc,
+    const vanta_limits *limits, uint64_t timeout_ms, vanta_result **out);
 VANTA_API vanta_status vanta_result_value(const vanta_result *result,
                                           vanta_value *out);
 VANTA_API vanta_status vanta_result_output(const vanta_result *result,

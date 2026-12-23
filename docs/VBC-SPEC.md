@@ -98,3 +98,12 @@ Zstandard; grouped aggregation and VCL1 serialization are host-only APIs.
 ## 1.0 release candidate extension
 
 `LISTFLAT n` consumes n list chunks in stack order and produces a single immutable concatenated list. The aggregate list and allocation limits still apply. The source compiler emits bounded chunks for large literals so the verifier need not raise the operand-stack limit. Older VBC2 runtimes do not recognize this extension; deploy the matching compiler and VM. The verifier performs control-flow type and definite-assignment analysis in addition to its structural checks. Runtime checks remain authoritative for value-dependent validation and source nominal types are not a bytecode authentication mechanism.
+
+## RC3 compatibility boundary: VANTA-BC 3
+
+The RC3 source compiler emits `VANTA-BC 3` to mark the supported RC-era
+instruction/native set, including LISTFLAT and structured record lowering.
+The RC3 loader continues reading both legacy VBC2 (including RC1/RC2's
+extensions) and VBC3 with identical verification and budget checks. Unknown
+versions reject. Older VMs reject the new header; recompile or upgrade the
+runtime deliberately. A version header is not artifact provenance.

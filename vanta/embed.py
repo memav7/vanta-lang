@@ -101,6 +101,11 @@ def _load_library(library=None):
         C.POINTER(_Limits), C.POINTER(C.c_void_p),
     ]
     lib.vanta_program_invoke.restype = C.c_uint32
+    if hasattr(lib, "vanta_program_invoke_timed"):
+        lib.vanta_program_invoke_timed.argtypes = [
+            *lib.vanta_program_invoke.argtypes[:-1], C.c_uint64, C.POINTER(C.c_void_p)
+        ]
+        lib.vanta_program_invoke_timed.restype = C.c_uint32
     lib.vanta_result_value.argtypes = [C.c_void_p, C.POINTER(_Value)]
     lib.vanta_result_value.restype = C.c_uint32
     lib.vanta_result_output.argtypes = [C.c_void_p, C.POINTER(C.c_void_p), C.POINTER(C.c_size_t)]
@@ -183,8 +188,10 @@ class Program:
         from .bytecode import compile_source
         return cls(compile_source(source).encode("utf-8"), library=library)
 
-    def invoke(self, name: str, *args, limits: Limits | None = None) -> Invocation:
+    def invoke(self, name: str, *args, limits: Limits | None = None, timeout_ms: int | None = None) -> Invocation:
         """Run an explicitly selected user-defined function; no partial output on failure."""
+        if timeout_ms is not None and (type(timeout_ms) is not int or not 1 <= timeout_ms <= 30000):
+            raise ValueError("timeout_ms must be an integer in 1..30000")
         if type(name) is not str or not 1 <= len(name) <= 128:
             raise ValueError("invalid entrypoint name")
         try:
@@ -209,10 +216,16 @@ class Program:
                 raise RuntimeError("Vanta program is closed")
             lib = self._lib
             handle = C.c_void_p()
-            _check(lib, lib.vanta_program_invoke(
-                self._handle, encoded_name, len(encoded_name), array, len(args),
-                C.byref(native_limits), C.byref(handle),
-            ))
+            call_args = (self._handle, encoded_name, len(encoded_name), array, len(args),
+                         C.byref(native_limits))
+            if timeout_ms is None:
+                status = lib.vanta_program_invoke(*call_args, C.byref(handle))
+            else:
+                timed = getattr(lib, "vanta_program_invoke_timed", None)
+                if timed is None:
+                    raise RuntimeError("native Vanta library lacks timed invocation; rebuild embed")
+                status = timed(*call_args, timeout_ms, C.byref(handle))
+            _check(lib, status)
             try:
                 value = _Value()
                 out = C.c_void_p()

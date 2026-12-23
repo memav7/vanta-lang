@@ -1,0 +1,5 @@
+VANTA-BC 2
+FUNC main 0 0 Int
+JMP -1
+END
+DONE

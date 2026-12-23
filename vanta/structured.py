@@ -23,9 +23,19 @@ RESULT_TYPES = {
     for a in SCALARS for b in SCALARS
 }
 RESULT_NAMES = {p:n for n,p in RESULT_TYPES.items()}
+OPTION_TYPES = {PREFIX+"option_"+t:t for t in SCALARS}
+OPTION_NAMES = {t:n for n,t in OPTION_TYPES.items()}
+ORDERED_MAP_TYPES={PREFIX+"sortedMap_"+k+"_"+v:(k,v) for k in SCALARS for v in SCALARS}
+ORDERED_MAP_NAMES={p:n for n,p in ORDERED_MAP_TYPES.items()}
+ORDERED_SET_TYPES={PREFIX+"sortedSet_"+k:k for k in SCALARS}
+ORDERED_SET_NAMES={k:n for n,k in ORDERED_SET_TYPES.items()}
+ORDERED_TYPES=set(ORDERED_MAP_TYPES)|set(ORDERED_SET_TYPES)
 PARAMETRIC = {
     "Tuple": (("Int", "Int"), PAIR),
     "Result": (("Int", "Int"), RESULT),
+    "Option": ((), None),
+    "SortedMap": ((), None),
+    "SortedSet": ((), None),
     "Map": (("Int", "Int"), MAP),
     "Set": (("Int",), SET),
 }
@@ -34,6 +44,14 @@ MAX_DECLS = 64
 MAX_COLLECTION = 256
 BUILTIN_TYPES = set(PARAMETRIC)
 SIGNATURES = {
+    "sortedMap": ((), None),
+    "sortedMapFind": ((), None),
+    "sortedMapContains": ((), None),
+    "sortedSet": ((), None),
+    "sortedSetContains": ((), None),
+    "Some": ((), None),
+    "None": ((), None),
+    "isSome": ((), None),
     "Ok": (("Int",), RESULT),
     "Err": (("Int",), RESULT),
     "isOk": ((RESULT,), "Bool"),
@@ -73,6 +91,14 @@ class Parser(l.Parser):
                     result=RESULT_NAMES.get(tuple(args))
                     if result is None:
                         raise l.ParseError(f"{t.location()}: Result supports scalar Int/Bool/Float/String parameters")
+                elif name == "Option":
+                    result=OPTION_NAMES.get(args[0]) if len(args)==1 else None
+                    if result is None:
+                        raise l.ParseError(f"{t.location()}: Option supports scalar Int/Bool/Float/String parameters")
+                elif name in ("SortedMap","SortedSet"):
+                    result=(ORDERED_MAP_NAMES.get(tuple(args)) if name=="SortedMap" else
+                            ORDERED_SET_NAMES.get(args[0]) if len(args)==1 else None)
+                    if result is None:raise l.ParseError(f"{t.location()}: invalid scalar parameters for {name}")
                 elif tuple(args) != wanted:
                     raise l.ParseError(f"{t.location()}: supports {name}[{','.join(wanted)}] only")
             else:
@@ -217,10 +243,11 @@ class Parser(l.Parser):
                     self.need(")")
                 case = (tag.value,variant,binder)
             else:
-                self.need("(")
-                binder = self.need("id")
-                self.need(")")
-                case = (None,tag.value,binder.value)
+                binder=None
+                if self.accept("("):
+                    binder=self.need("id").value
+                    self.need(")")
+                case = (None,tag.value,binder)
             cases.append((*case,self.block(),tag))
             self.accept(",")
         self.need("}")
@@ -232,7 +259,7 @@ class Checker(l.Checker):
         self.records, self.enums = records,enums
         self.enum_payloads=enum_payloads
         self.payload_enums={enum for (enum,_),payload in enum_payloads.items() if payload is not None}
-        self.nominal = set(records) | set(enums) | SPECIAL | set(RESULT_TYPES)
+        self.nominal = set(records) | set(enums) | SPECIAL | set(RESULT_TYPES) | set(OPTION_TYPES) | ORDERED_TYPES
         self.allowed_propagate=None
         self.cache = {}
         self.calls = set()
@@ -280,8 +307,10 @@ class Checker(l.Checker):
         variants=self.enums.get(typ)
         if typ in RESULT_TYPES:
             variants=("Ok","Err")
+        if typ in OPTION_TYPES:
+            variants=("Some","None")
         if variants is None:
-            self.err(stmt.token,"match accepts enum or Result")
+            self.err(stmt.token,"match accepts enum, Result or Option")
         seen=set()
         returns=True
         singleton=len(variants)==1
@@ -292,8 +321,11 @@ class Checker(l.Checker):
         for enum,tag,binder,body,token in stmt.value:
             if tag not in variants or tag in seen:
                 self.err(token,"unknown, duplicate or wrong-type match case")
-            payload=RESULT_TYPES[typ][0 if tag=="Ok" else 1] if typ in RESULT_TYPES else self.enum_payloads.get((typ,tag))
-            if (typ in RESULT_TYPES and enum is not None) or (typ not in RESULT_TYPES and enum!=typ) or (binder is None)!=(payload is None):
+            builtin=typ in RESULT_TYPES or typ in OPTION_TYPES
+            if typ in RESULT_TYPES:payload=RESULT_TYPES[typ][0 if tag=="Ok" else 1]
+            elif typ in OPTION_TYPES:payload=OPTION_TYPES[typ] if tag=="Some" else None
+            else:payload=self.enum_payloads.get((typ,tag))
+            if (builtin and enum is not None) or (not builtin and enum!=typ) or (binder is None)!=(payload is None):
                 self.err(token,"unknown, duplicate or wrong-type match case")
             seen.add(tag)
             self.scopes.append({binder:l.Binding(payload,False)} if binder else {})
@@ -335,9 +367,12 @@ class Checker(l.Checker):
             if self.allowed_propagate is not expr:
                 self.err(t,"? must be the complete right-hand side of a let or var binding")
             supplied=self.expression(expr.children[0])
-            if supplied not in RESULT_TYPES or supplied!=self.result:
-                self.err(t,"? requires the same Result type as the enclosing function")
-            result=RESULT_TYPES[supplied][0]
+            if supplied in RESULT_TYPES and self.result in RESULT_TYPES and RESULT_TYPES[supplied][1]==RESULT_TYPES[self.result][1]:
+                result=RESULT_TYPES[supplied][0]
+            elif supplied in OPTION_TYPES and self.result in OPTION_TYPES:
+                result=OPTION_TYPES[supplied]
+            else:
+                self.err(t,"? requires Result with the same error type, or an enclosing Option function")
         elif k=="tuple":
             for c in expr.children:
                 self.require(self.expression(c),"Int",c.token)
@@ -347,6 +382,46 @@ class Checker(l.Checker):
             typ=RESULT_TYPES[result][0 if expr.value=="Ok" else 1]
             if len(expr.children)!=1:self.err(t,"Result constructor requires exactly one argument")
             self.require(self.expression(expr.children[0],typ),typ,expr.children[0].token)
+        elif k=="call" and expr.value in ("sortedMap","sortedSet"):
+            is_map=expr.value=="sortedMap"
+            if len(expr.children)!=(2 if is_map else 1):self.err(t,"sorted collection constructor argument count")
+            wants=ORDERED_MAP_TYPES.get(expected,()) if is_map else ((ORDERED_SET_TYPES[expected],) if expected in ORDERED_SET_TYPES else ())
+            ts=[]
+            for i,child in enumerate(expr.children):
+                want=f"List[{wants[i]}]" if wants else None
+                supplied=self.expression(child,want)
+                if want:self.require(supplied,want,child.token)
+                scalar=l._inner(want if want else supplied)
+                if scalar not in SCALARS:self.err(t,"sorted collections require scalar lists (empty lists need a type context)")
+                ts.append(scalar)
+            result=ORDERED_MAP_NAMES[tuple(ts)] if is_map else ORDERED_SET_NAMES[ts[0]]
+        elif k=="call" and expr.value in ("sortedMapFind","sortedMapContains","sortedSetContains"):
+            if len(expr.children)!=2:self.err(t,"sorted collection lookup requires two arguments")
+            collection=self.expression(expr.children[0])
+            if expr.value=="sortedSetContains":
+                if collection not in ORDERED_SET_TYPES:self.err(t,"expected SortedSet")
+                key=ORDERED_SET_TYPES[collection]
+            else:
+                if collection not in ORDERED_MAP_TYPES:self.err(t,"expected SortedMap")
+                key,value=ORDERED_MAP_TYPES[collection]
+            self.require(self.expression(expr.children[1],key),key,expr.children[1].token)
+            result=OPTION_NAMES[value] if expr.value=="sortedMapFind" else "Bool"
+        elif k=="call" and expr.value in ("Some","None"):
+            if expr.value=="Some":
+                if len(expr.children)!=1:self.err(t,"Some requires one argument")
+                want=OPTION_TYPES.get(expected)
+                payload=self.expression(expr.children[0],want)
+                if want:self.require(payload,want,expr.children[0].token)
+                result=OPTION_NAMES.get(payload)
+                if result is None:self.err(t,"Some requires a scalar argument")
+            else:
+                if expr.children:self.err(t,"None requires no arguments")
+                if expected not in OPTION_TYPES:self.err(t,"None requires an explicit Option type context")
+                result=expected
+        elif k=="call" and expr.value=="isSome":
+            if len(expr.children)!=1 or self.expression(expr.children[0]) not in OPTION_TYPES:
+                self.err(t,"isSome requires one Option argument")
+            result="Bool"
         elif k=="call" and expr.value=="isOk":
             if len(expr.children)!=1 or self.expression(expr.children[0]) not in RESULT_TYPES:
                 self.err(t,"isOk requires one Result argument")
@@ -449,11 +524,53 @@ fn __v8_setContains(xs:List[Int],k:Int)->Bool {
 }
 """
 
+def ordered_helpers(key,value):
+    # The public constructor validates once; the inaccessible helpers build an
+    # immutable balanced tree. Lookup does not repeat validation or walk
+    # unrelated branches. A 1024-entry bound fits the record depth budget.
+    suffix=key+"_"+value
+    def less(a,b):
+        return f"(!({a}) and ({b}))" if key=="Bool" else f"({a} < {b})"
+    return f"""
+fn __v8_sortedMapBuild_{suffix}(keys:List[{key}],vals:List[{value}],lo:Int,hi:Int)->RecordValue {{
+    if lo>=hi {{return __v8_recPushInt(__v8_recEmpty(),0);}}
+    var mid=lo;
+    var remaining=hi-lo;
+    while remaining>1 {{mid=mid+1;remaining=remaining-2;}}
+    let a=__v8_recPush{key}(__v8_recPushInt(__v8_recEmpty(),1),keys[mid]);
+    let b=__v8_recPush{value}(a,vals[mid]);
+    let left=__v8_sortedMapBuild_{suffix}(keys,vals,lo,mid);
+    let right=__v8_sortedMapBuild_{suffix}(keys,vals,mid+1,hi);
+    return __v8_recPushRecord(__v8_recPushRecord(b,left),right);
+}}
+fn __v8_sortedMap_{suffix}(keys:List[{key}],vals:List[{value}])->RecordValue {{
+    if len(keys)!=len(vals) {{__v8_collectionFail(7);}}
+    if len(keys)>1024 {{__v8_collectionFail(8);}}
+    var i=1;
+    while i<len(keys) {{
+        if !{less("keys[i-1]","keys[i]")} {{__v8_collectionFail(6);}}
+        i=i+1;
+    }}
+    return __v8_sortedMapBuild_{suffix}(keys,vals,0,len(keys));
+}}
+fn __v8_sortedMapFind_{suffix}(m:RecordValue,k:{key})->RecordValue {{
+    var node=m;
+    while __v8_recGetInt(node,0)==1 {{
+        let found=__v8_recGet{key}(node,1);
+        if k==found {{return __v8_recPush{value}(__v8_recPushInt(__v8_recEmpty(),1),__v8_recGet{value}(node,2));}}
+        if {less("k","found")} {{node=__v8_recGetRecord(node,3);}} else {{node=__v8_recGetRecord(node,4);}}
+    }}
+    return __v8_recPushInt(__v8_recEmpty(),0);
+}}
+"""
+
 class Eraser:
     def __init__(self,checker):
         self.c=checker
         self.counter=0
         self.helper_names=set()
+        self.ordered_pairs=set()
+        self.ordered_sets=set()
         self.internal={}
         for name,fn in checker.funcs.items():
             if fn.result in checker.nominal or any(t in checker.nominal for _,t in fn.params):
@@ -461,7 +578,7 @@ class Eraser:
                     raise l.TypeError("main may not expose a structured return")
                 self.internal[name]=PREFIX+"internal_"+name
     def typ(self,t):
-        if t in self.c.payload_enums or t in self.c.records or (t in RESULT_TYPES and t!=RESULT):
+        if t in self.c.payload_enums or t in self.c.records or (t in RESULT_TYPES and t!=RESULT) or t in OPTION_TYPES or t in ORDERED_TYPES:
             return RECORD_TYPE
         if t in self.c.enums:
             return "Int"
@@ -512,7 +629,25 @@ class Eraser:
             if typ!=RESULT:
                 tag=1 if e.value=="Ok" else 0
                 return self.record(t,[(lit(t,tag),"Int"),(self.expr(e.children[0]),RESULT_TYPES[typ][0 if tag==1 else 1])])
-        if k=="call" and e.value=="isOk":
+        if k=="call" and e.value in ("sortedMap","sortedSet","sortedMapFind","sortedMapContains","sortedSetContains"):
+            args=tuple(self.expr(c) for c in e.children)
+            typ=self.c.cache[id(e)] if e.value in ("sortedMap","sortedSet") else self.c.cache[id(e.children[0])]
+            if typ in ORDERED_SET_TYPES:
+                key=ORDERED_SET_TYPES[typ];value=key
+                self.ordered_sets.add(key)
+            else:key,value=ORDERED_MAP_TYPES[typ]
+            self.ordered_pairs.add((key,value))
+            if e.value in ("sortedMap","sortedSet"):
+                return replace(e,value=typ,children=args)
+            found=replace(e,value=PREFIX+"sortedMapFind_"+key+"_"+value,children=args)
+            if e.value=="sortedMapFind":return found
+            return binop(t,"==",self.tag(t,found,OPTION_NAMES[value]),lit(t,1))
+        if k=="call" and e.value in ("Some","None"):
+            typ=self.c.cache[id(e)]
+            fields=[(lit(t,1 if e.value=="Some" else 0),"Int")]
+            if e.value=="Some":fields.append((self.expr(e.children[0]),OPTION_TYPES[typ]))
+            return self.record(t,fields)
+        if k=="call" and e.value in ("isOk","isSome"):
             typ=self.c.cache[id(e.children[0])]
             return binop(t,"==",self.tag(t,self.expr(e.children[0]),typ),lit(t,1))
         if k=="call" and e.value in SIGNATURES:
@@ -540,8 +675,16 @@ class Eraser:
                     rtype=self.c.cache[id(r)]
                     tmp=name(t,temp)
                     output.append(l.Stmt("let",t,(temp,self.typ(rtype)),self.expr(r)))
-                    output.append(l.Stmt("if",t,expr=binop(t,"==",self.tag(t,tmp,rtype),lit(t,0)),body=(l.Stmt("return",t,expr=tmp),)))
-                    output.append(replace(s,value=value,expr=self.payload(t,tmp,rtype,RESULT_TYPES[rtype][0])))
+                    fail=tmp
+                    if rtype in RESULT_TYPES:
+                        payload_type,err_type=RESULT_TYPES[rtype]
+                        if rtype!=self.result:
+                            error=self.payload(t,tmp,rtype,err_type)
+                            fail=(l.Expr("list",t,children=(lit(t,0),error)) if self.result==RESULT else
+                                  self.record(t,[(lit(t,0),"Int"),(error,err_type)]))
+                    else:payload_type=OPTION_TYPES[rtype]
+                    output.append(l.Stmt("if",t,expr=binop(t,"==",self.tag(t,tmp,rtype),lit(t,0)),body=(l.Stmt("return",t,expr=fail),)))
+                    output.append(replace(s,value=value,expr=self.payload(t,tmp,rtype,payload_type)))
                     continue
             output.append(replace(s,value=value,expr=self.expr(s.expr) if s.expr else None,
                                   body=self.stmts(s.body),alternate=self.stmts(s.alternate)))
@@ -559,9 +702,11 @@ class Eraser:
         for enum,tag,binder,body,token in reversed(s.value):
             b=self.stmts(body)
             if binder:
-                payload_type=RESULT_TYPES[typ][0 if tag=="Ok" else 1] if typ in RESULT_TYPES else self.c.enum_payloads[typ,tag]
+                if typ in RESULT_TYPES:payload_type=RESULT_TYPES[typ][0 if tag=="Ok" else 1]
+                elif typ in OPTION_TYPES:payload_type=OPTION_TYPES[typ]
+                else:payload_type=self.c.enum_payloads[typ,tag]
                 b=(l.Stmt("let",token,(binder,self.typ(payload_type)),self.payload(token,tmp,typ,payload_type)),)+b
-            tagnum=(1 if tag=="Ok" else 0) if typ in RESULT_TYPES else variants.index(tag)
+            tagnum=(1 if tag in ("Ok","Some") else 0) if typ in RESULT_TYPES or typ in OPTION_TYPES else variants.index(tag)
             if chain is None:
                 chain=b
             else:
@@ -573,10 +718,15 @@ class Eraser:
         out={}
         for key,fn in funcs.items():
             emitted=self.internal.get(key,key)
+            self.result=fn.result
             out[emitted]=replace(fn,name=emitted,params=tuple((n,self.typ(t)) for n,t in fn.params),result=self.typ(fn.result),body=self.stmts(fn.body))
         helpers=l.Parser(_HELPERS).parse() if self.helper_names else {}
         for helper in sorted(self.helper_names):
             out[PREFIX+helper]=helpers[PREFIX+helper]
+        for key,value in sorted(self.ordered_pairs):
+            out.update(l.Parser(ordered_helpers(key,value)).parse())
+        for key in sorted(self.ordered_sets):
+            out.update(l.Parser(f"fn {PREFIX}sortedSet_{key}(xs:List[{key}])->RecordValue {{return {PREFIX}sortedMap_{key}_{key}(xs,xs);}}").parse())
         return out
 
 def check_structured(source,natives):

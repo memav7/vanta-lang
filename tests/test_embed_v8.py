@@ -31,6 +31,16 @@ class NativeEmbedding(unittest.TestCase):
     def new(self):
         return Program(self.bytecode, library=LIB)
 
+    def test_cooperative_deadline_and_reuse(self):
+        with self.new() as p:
+            with self.assertRaises(EmbedError) as error:
+                p.invoke("repeat", 90_000_000, limits=Limits(steps=100_000_000), timeout_ms=1)
+            self.assertEqual(error.exception.code, 7)
+            self.assertEqual(p.invoke("add", 2, 3, timeout_ms=1000).value, 5)
+            for bad in (0, 30001, True, 1.5):
+                with self.assertRaises(ValueError):
+                    p.invoke("add", 1, 2, timeout_ms=bad)
+
     def test_typed_scalars_stdout_and_lifetime(self):
         with self.new() as p:
             self.assertEqual(p.invoke("add", 20, 22).value, 42)

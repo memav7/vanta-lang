@@ -1,10 +1,10 @@
-"""Portable VBC 2 stack-machine compiler for the existing Vanta frontend.
+"""Portable VBC 3 stack-machine compiler for the existing Vanta frontend.
 
 The source is checked using the same parser/type checker as the tree-walking
 interpreter. Compilation exposes only the fixed native calls implemented by the
 standalone VM; arbitrary trusted Python host capabilities are AST-only.
 
-VBC 2 is a deterministic, human-readable format. Instructions use positional
+VBC 3 is a deterministic, human-readable format. Instructions use positional
 operands, branches target zero-based instruction positions, and strings are UTF-8
 hexadecimal (a single hyphen denotes an empty string).
 """
@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from . import lang
 from .record_native import signatures as record_signatures
 
-HEADER = "VANTA-BC 2"
+HEADER = "VANTA-BC 3"
 MAX_INSTRUCTIONS_PER_FUNCTION = 100_000
 MAX_LOCALS_PER_FUNCTION = 4096
 MAX_FUNCTIONS = 512
@@ -371,7 +371,7 @@ class _LowerFunction:
 
 
 def compile_source(source: str) -> str:
-    """Verify and lower a source program to complete portable VBC 2 text.
+    """Verify and lower a source program to complete portable VBC 3 text.
 
     Static source errors are reported by `lang.check`; no host callbacks or
     source execution are performed. A runtime loader must independently check

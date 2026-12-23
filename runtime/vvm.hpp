@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <atomic>
 #include <cstddef>
 #include <string>
 #include <array>
@@ -13,6 +14,7 @@
 
 namespace vvm {
 struct Error : std::runtime_error { using std::runtime_error::runtime_error; };
+struct Cancelled : Error { using Error::Error; };
 struct Instr { std::string op; std::vector<std::string> args; };
 struct Function { std::string name; std::size_t argc=0, locals=0; std::string result; std::vector<std::string> params; std::vector<Instr> code; };
 struct Program { std::map<std::string, Function> functions; };
@@ -21,6 +23,10 @@ struct Limits {
     std::size_t frame_depth=128, stack_items=4096, list_items=100'000, string_bytes=1'000'000;
     // Cumulative payload/temporary budget, not exact RSS; VM should charge value allocation/copies.
     std::size_t allocation_bytes=64*1024*1024, output_bytes=1*1024*1024;
+    // Host-owned cancellation flag must outlive the call. Zero timeout
+    // disables cooperative monotonic deadline; maximum is 30 seconds.
+    std::uint64_t timeout_ms=0;
+    const std::atomic<bool>* cancel=nullptr;
 };
 // Fixed native ABI shared by verifier and executor. C++17 constexpr data;
 // native call validation does not depend on user-provided metadata.

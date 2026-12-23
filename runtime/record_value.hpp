@@ -76,6 +76,9 @@ inline const char* collection_error(std::int64_t code)noexcept{
         case 3:return "map entry count limit";
         case 4:return "set contains duplicate value";
         case 5:return "set entry count limit";
+        case 6:return "sorted collection keys must be strictly increasing";
+        case 7:return "sorted map key/value length mismatch";
+        case 8:return "sorted collection entry count limit";
         default:return "invalid collection";
     }
 }

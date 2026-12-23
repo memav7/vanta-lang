@@ -1,0 +1,25 @@
+// Immutable, typed, sorted collections and explicit absence.
+fn port(available:Bool)->Result[Int,String] {
+    if available {return Ok(443);}
+    return Err("port unavailable");
+}
+fn service(available:Bool)->Result[String,String] {
+    let p=port(available)?;
+    if p==443 {return Ok("https");}
+    return Err("unsupported port");
+}
+fn findLabel(labels:SortedMap[Int,String],key:Int)->Option[Bool] {
+    let label=sortedMapFind(labels,key)?;
+    return Some(label=="active");
+}
+fn main() {
+    let labels:SortedMap[Int,String]=sortedMap([1,3,5],["active","pending","closed"]);
+    match sortedMapFind(labels,3) { Some(v){print(v);} None{print("absent");} }
+    match findLabel(labels,2) { Some(v){print(v);} None{print("absent");} }
+    match findLabel(labels,1) { Some(v){print(v);} None{print("absent");} }
+    let roles=sortedSet(["editor","reader","writer"]);
+    print(sortedSetContains(roles,"reader"));
+    print(sortedSetContains(roles,"admin"));
+    match service(true) { Ok(v){print(v);} Err(e){print(e);} }
+    match service(false) { Ok(v){print(v);} Err(e){print(e);} }
+}

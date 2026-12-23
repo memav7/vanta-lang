@@ -107,6 +107,13 @@ int main() {
             inst("PUSHI",{"4"}),inst("PUSHI",{"6"}),inst("LIST",{"2"}),inst("CALL",{"packInts","1"}),
             inst("CALL",{"packedParallelDot","2"}),inst("PRINT"),inst("RET")});
         check(run(p)=="42\n","packed parallel dot VM serial SIMD parity");
+        std::atomic<bool> cancelled{true};
+        lim=Limits{};lim.cancel=&cancelled;
+        rejects(program({inst("PUSHU"),inst("RET")}),"cancelled","pre-cancelled guest",lim);
+        lim=Limits{};lim.steps=100'000'000;lim.timeout_ms=1;
+        rejects(program({inst("JMP",{"0"})}),"deadline","cooperative loop deadline",lim);
+        lim.timeout_ms=30001;
+        rejects(program({inst("PUSHU"),inst("RET")}),"invalid execution timeout","timeout cap",lim);
         std::cout<<"VVM execution tests passed: "<<passes<<'\n';
         return 0;
     } catch(const std::exception& e) {

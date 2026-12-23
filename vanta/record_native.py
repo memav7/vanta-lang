@@ -16,7 +16,8 @@ MAX_DEPTH=16
 MAX_STRING_BYTES=1_000_000
 FIELD_TYPES={"Int":int,"Bool":bool,"Float":float,"String":str}
 COLLECTION_ERRORS={1:"map requires key/value pairs",2:"map contains duplicate key",3:"map entry count limit",
-                   4:"set contains duplicate value",5:"set entry count limit"}
+                   4:"set contains duplicate value",5:"set entry count limit",
+                   6:"sorted collection keys must be strictly increasing",7:"sorted map key/value length mismatch",8:"sorted collection entry count limit"}
 
 class CoreDomainError(Exception):
     """Static diagnostic generated exclusively by checked internal primitives."""

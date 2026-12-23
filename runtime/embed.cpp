@@ -103,6 +103,7 @@ const char *vanta_status_message(vanta_status status) {
         case VANTA_RUNTIME_ERROR:return "execution rejected by native VM";
         case VANTA_UNSUPPORTED_TYPE:return "entrypoint type unsupported by scalar ABI";
         case VANTA_OUT_OF_MEMORY:return "embedding allocation failed";
+        case VANTA_CANCELLED:return "execution cancelled or deadline exceeded";
         default:return "embedding internal error";
     }
 }
@@ -128,8 +129,8 @@ vanta_status vanta_program_load(const uint8_t *data,size_t data_len,vanta_progra
       catch(...) {return VANTA_INTERNAL_ERROR;}
 }
 void vanta_program_destroy(vanta_program *program) {delete program;}
-vanta_status vanta_program_invoke(const vanta_program *program,const char *name,size_t name_len,
-    const vanta_value *args,size_t argc,const vanta_limits *limits,vanta_result **out) {
+static vanta_status invoke_impl(const vanta_program *program,const char *name,size_t name_len,
+    const vanta_value *args,size_t argc,const vanta_limits *limits,uint64_t timeout_ms,vanta_result **out) {
     if(!out)return VANTA_BAD_ARGUMENT;
     *out=nullptr;
     if(!program || !identifier(name,name_len) || argc>MaxArgs || (argc&&!args))return VANTA_BAD_ARGUMENT;
@@ -137,6 +138,7 @@ vanta_status vanta_program_invoke(const vanta_program *program,const char *name,
     // Use the ABI default output bound even when the caller supplies NULL.
     lim.output_bytes=1000000;
     if(!limits_from(limits,lim))return VANTA_BAD_ARGUMENT;
+    lim.timeout_ms=timeout_ms;
     try {
         const std::string fn(name,name_len);
         // Source lowerer reserves this namespace for generated/internal functions.
@@ -162,9 +164,21 @@ vanta_status vanta_program_invoke(const vanta_program *program,const char *name,
         result->output=std::move(buffer.data);
         *out=result.release();
         return VANTA_OK;
-    } catch(const vvm::Error&) {return VANTA_RUNTIME_ERROR;}
+    } catch(const vvm::Cancelled&) {return VANTA_CANCELLED;}
+      catch(const vvm::Error&) {return VANTA_RUNTIME_ERROR;}
       catch(const std::bad_alloc&) {return VANTA_OUT_OF_MEMORY;}
       catch(...) {return VANTA_INTERNAL_ERROR;}
+}
+vanta_status vanta_program_invoke(const vanta_program *program,const char *name,size_t name_len,
+    const vanta_value *args,size_t argc,const vanta_limits *limits,vanta_result **out) {
+    return invoke_impl(program,name,name_len,args,argc,limits,0,out);
+}
+vanta_status vanta_program_invoke_timed(const vanta_program *program,const char *name,size_t name_len,
+    const vanta_value *args,size_t argc,const vanta_limits *limits,uint64_t timeout_ms,vanta_result **out) {
+    if(!out)return VANTA_BAD_ARGUMENT;
+    *out=nullptr;
+    if(!timeout_ms || timeout_ms>30000)return VANTA_BAD_ARGUMENT;
+    return invoke_impl(program,name,name_len,args,argc,limits,timeout_ms,out);
 }
 vanta_status vanta_result_value(const vanta_result *result,vanta_value *out) {
     if(!out)return VANTA_BAD_ARGUMENT;

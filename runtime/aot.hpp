@@ -22,6 +22,8 @@
 #include <cstdlib>
 #include <cstdint>
 #include <limits>
+#include <memory>
+#include <initializer_list>
 #include <string>
 #include <vector>
 #include <stdexcept>
@@ -77,6 +79,21 @@ inline double __v8_recGetFloat(const vr::Record&r,I i){tick();return r.get<doubl
 inline Text __v8_recGetString(const vr::Record&r,I i){auto p=r.get<vr::String>(i);tick(1+p->size()/64);return Text(*p);}
 inline vr::Record __v8_recGetRecord(const vr::Record&r,I i){tick();return r.get<vr::Record>(i);}
 inline L __v8_collectionFail(I code){throw vr::Error(vr::collection_error(code));}
+// Immutable scalar list values use shared contiguous backing (vector<bool>
+// deliberately uses packed storage); copying a handle does not copy elements.
+template<class T> class ScalarList {
+    std::shared_ptr<const std::vector<T>> values_;
+public:
+    ScalarList(std::initializer_list<T> xs):values_(std::make_shared<const std::vector<T>>(xs)){need(xs.size()<=100000,"collection limit exceeded");}
+    std::size_t size()const{return values_->size();}
+    auto begin()const{return values_->begin();}
+    auto end()const{return values_->end();}
+    T operator[](std::size_t i)const{return (*values_)[i];}
+    friend bool operator==(const ScalarList&a,const ScalarList&b){return *a.values_==*b.values_;}
+    friend bool operator!=(const ScalarList&a,const ScalarList&b){return !(a==b);}
+};
+template<class T> I len(const ScalarList<T>&x){return static_cast<I>(x.size());}
+template<class T> T index(const ScalarList<T>&x,I i){need(i>=0 && static_cast<std::uint64_t>(i)<x.size(),"index out of bounds");return x[static_cast<std::size_t>(i)];}
 inline I len(const L& x){return static_cast<I>(x.size());}
 inline I len(const Text& s){I n=0;for(unsigned char c:s.view())if((c&0xc0)!=0x80)++n;return n;}
 inline I index(const L& v,I i){need(i>=0 && static_cast<std::uint64_t>(i)<v.size(),"index out of bounds");return v[static_cast<std::size_t>(i)];}
@@ -87,6 +104,7 @@ inline void show(bool x){emit(x?"true":"false");}
 inline void show(Unit){emit("unit");}
 inline void show(const Text& s){emit(s.view());}
 inline void show(const L& v){emit("[");bool first=true;for(I x:v){tick();if(!first)emit(", ");show(x);first=false;}emit("]");}
+template<class T> void show(const ScalarList<T>&v){emit("[");bool first=true;for(T x:v){tick();if(!first)emit(", ");show(x);first=false;}emit("]");}
 template<class T> Unit print(const T& v){show(v);emit("\n");return {};}
 inline void bound(const L& v){need(v.size()<=100000,"collection limit exceeded");}
 inline L sortInts(const L& v){bound(v);tick(v.size()*18);auto out=v.values();std::sort(out.begin(),out.end());return L(std::move(out));}
