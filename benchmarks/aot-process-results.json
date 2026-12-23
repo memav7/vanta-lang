@@ -1,0 +1,47 @@
+{
+  "method": "process wall-clock latency; native precompiled; same runtime arguments; outputs verified; C++ uses uint32 wrapping, AOT checked signed Int semantics",
+  "iterations": 200000,
+  "expected": "99953341152\n",
+  "timing_ms": {
+    "Vanta AOT": {
+      "median": 5.232696,
+      "samples": [
+        3.897603,
+        3.338847,
+        2.70544,
+        4.581282,
+        4.495932,
+        6.52504,
+        5.376878,
+        5.232696,
+        2.719241,
+        7.173039,
+        8.22996,
+        4.708813,
+        5.610439,
+        26.239649,
+        8.504878
+      ]
+    },
+    "C++ -O3": {
+      "median": 4.318956,
+      "samples": [
+        2.22382,
+        4.318956,
+        1.722611,
+        4.926931,
+        7.255259,
+        2.985601,
+        5.322021,
+        7.213581,
+        2.99795,
+        6.343692,
+        10.137148,
+        4.300419,
+        3.236895,
+        4.73116,
+        3.890767
+      ]
+    }
+  }
+}

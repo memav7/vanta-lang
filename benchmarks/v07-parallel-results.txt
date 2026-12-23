@@ -1,0 +1,1 @@
+backend=avx512 values=1000000 repetitions=21 checksum=489269511646 serial_simd_median_ms=0.054032 reusable_4worker_median_ms=0.049024 payload_bytes=4000000

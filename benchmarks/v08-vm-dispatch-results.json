@@ -1,0 +1,57 @@
+{
+  "workload": "250000 integer loop iterations, same VBC2. Wall clock includes startup, verification, and execution.",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "rounds": 15,
+  "checksum": 250000,
+  "results": {
+    "v0.7": {
+      "median_ms": 96.748255,
+      "samples_ms": [
+        128.573941,
+        170.313433,
+        101.363903,
+        109.349882,
+        94.162395,
+        92.504548,
+        95.845448,
+        96.748255,
+        92.264131,
+        107.037452,
+        99.316569,
+        94.615738,
+        104.012754,
+        94.519419,
+        89.027143
+      ]
+    },
+    "v0.8": {
+      "median_ms": 41.050252,
+      "samples_ms": [
+        38.169345,
+        44.796375,
+        41.050252,
+        36.599562,
+        46.262768,
+        44.690097,
+        44.600125,
+        44.658453,
+        45.094877,
+        44.951545,
+        36.904126,
+        35.730856,
+        35.612728,
+        36.891662,
+        39.634109
+      ]
+    }
+  },
+  "speedup": 2.3568248740592384,
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "build_flags": [
+    "-std=c++17",
+    "-O2",
+    "-DNDEBUG",
+    "-pthread"
+  ],
+  "notes": "Baseline built from released v0.7 ZIP with identical optimization flags. Candidate links libzstd, which is unused in this workload; results include process startup and load/verification."
+}

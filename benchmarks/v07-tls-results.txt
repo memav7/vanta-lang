@@ -1,0 +1,2 @@
+# OpenSSL 3.5.10 1 Dec 2026; in-memory authenticated TLS1.3 BIO transport, no network, 9 median trials (2 warmup)
+payload_bytes=16777216 wire_bytes=16799744 median_handshake_ms=1.139049 median_transfer_ms=13.394728 throughput_mib_s=1194.499806

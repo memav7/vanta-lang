@@ -1,0 +1,4 @@
+fn main() {
+    let input = untrusted("untrusted data");
+    print(input);
+}

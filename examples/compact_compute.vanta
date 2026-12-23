@@ -1,0 +1,12 @@
+// All values remain packed during reductions.
+fn main() {
+    let values = packInts([-128, 25, 50, 127, -5]);
+    print(packedWidth(values));
+    print(packedSum(values));
+    print(packedSumSquares(values));
+    let wire = packedSerialize(values);
+    let copied = packedDeserialize(wire);
+    print(packedSumSquares(copied));
+    let cold = packPages(copied,4096,4096,3);
+    print(pagedAt(cold,0));
+}

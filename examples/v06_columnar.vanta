@@ -1,0 +1,9 @@
+// Native AOT or source interpreter with the optional zstandard provider.
+// Synthetic merchant and amount columns; no externally sourced data.
+fn main() {
+    let merchants=packInts([7,8,7,9,7]);
+    let values=packInts([100,400,250,300,40]);
+    let zipped=zstdCompress(packedSerialize(values),3);
+    let restored=packedDeserialize(zstdDecompress(zipped,1024));
+    print(packedSumWhere(merchants,restored,7,7));
+}

@@ -1,0 +1,5 @@
+// AOT checked native kernel. Input integer arguments, no materialized squares.
+fn main() {
+    let numbers = argInts();
+    print(sumSquares(numbers));
+}

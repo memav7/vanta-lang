@@ -1,0 +1,19 @@
+// AOT binary data demo: arbitrary non-Unicode octets and explicit conversion.
+fn main() {
+    let bytes: Bytes = bytesFromHex("ff800041");
+    print(byteLength(bytes));
+    print(byteAt(bytes,0));
+    print(bytesToHex(bytes));
+    let latin = latin1Encode("Café");
+    print(bytesToHex(latin));
+    print(latin1Decode(latin));
+    let packed: PackedInts = packInts([-128,127,-1,0]);
+    print(packedWidth(packed));
+    let wire = packedSerialize(packed);
+    let zipped = gzipCompress(wire,3);
+    let inflated = gzipDecompress(zipped,1024);
+    let restored = packedDeserialize(inflated);
+    print(packedCount(restored));
+    print(packedAt(restored,0));
+    print(bytesToHex(wire));
+}

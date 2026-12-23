@@ -1,0 +1,20 @@
+// Vanta source: immutable bindings, typed functions, and bounded computation.
+fn square(n: Int) -> Int {
+    return n * n;
+}
+
+fn main() {
+    let values: List[Int] = [7, 4, 9, 2, 4];
+    let ordered = sortInts(values);
+    print("Sorted values:");
+    print(ordered);
+    print("Index of 7:");
+    print(binarySearch(ordered, 7));
+
+    var total = 0;
+    for n in values {
+        total = total + square(n);
+    }
+    print("Sum of squares:");
+    print(total);
+}

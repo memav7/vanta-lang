@@ -1,0 +1,15 @@
+{
+  "schema": "vanta-advisories-1",
+  "source": "SYNTHETIC EXAMPLE ONLY - not actual vulnerability intelligence",
+  "as_of": "test-only",
+  "advisories": [
+    {
+      "id": "DEMO-001",
+      "package": "example-dependency",
+      "affected": ["1.0.0"],
+      "fixed": "1.0.1",
+      "severity": "high",
+      "known_exploited": false
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vanta-lang-prototype"
+version = "1.0.0rc2"
+description = "Experimental security-first language and runtime prototype"
+requires-python = ">=3.11"
+license = {file = "LICENSE"}
+readme = "README.md"
+dependencies = []
+
+[project.optional-dependencies]
+crypto = ["cryptography>=42"]
+compression = ["zstandard>=0.24"]
+inventory = ["packaging>=23"]
+db-postgres = ["psycopg[binary]"]
+db-mysql = ["PyMySQL"]
+db-clickhouse = ["clickhouse-driver"]
+db-duckdb = ["duckdb"]
+db-sqlserver = ["pyodbc"]
+db-oracle = ["oracledb"]
+db-databricks = ["databricks-sql-connector"]
+db-redis = ["redis"]
+db-mongodb = ["pymongo"]
+
+[project.scripts]
+vanta = "vanta.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["vanta*"]

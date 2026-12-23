@@ -1,0 +1,16 @@
+Vanta 0.5.0 verification
+Linux x86_64, G++ 14.2.0.
+make test: 82 Python tests OK; six native suites:
+- bytecode verifier: 15 groups
+- bytecode VM execution: 32 checks
+- parallel scheduler: passed
+- bounded scratch arena: passed
+- packed kernels: 93 checks
+- native adaptive paging / incremental gzip: 118 checks
+The final conservative paged-access fuel change was then re-tested:
+make native-tests: all six passed
+test_v05.py: all 5 passed
+test_supply.py: all 6 passed after updating the component version
+Both source/AOT compact compute output tested within test_v05.py.
+Arena and packed kernel sanitizers also passed in agent testing with leak
+detection disabled because of container restrictions; not a full security audit.

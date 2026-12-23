@@ -1,0 +1,18 @@
+# Compiled binaries, test reports and ephemeral artifacts
+/build/
+/runtime/build/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.db
+*.sqlite*
+.DS_Store

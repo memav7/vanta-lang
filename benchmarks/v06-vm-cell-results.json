@@ -1,0 +1,103 @@
+{
+  "workload": "same VBC 2: create 200 independently sorted immutable arrays of 4000 signed integers, then inspect all arrays; process startup/load/verify/execute included",
+  "expected_checksum": -189443789,
+  "rounds": 9,
+  "cell_bytes": {
+    "v0.5": 72,
+    "v0.6": 24
+  },
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "build_flags": [
+    "-std=c++17",
+    "-O2",
+    "-DNDEBUG",
+    "-pthread"
+  ],
+  "results": {
+    "v0.5": {
+      "median_execution_ms": 70.942,
+      "median_peak_rss_bytes": 61472768,
+      "samples": [
+        {
+          "execution_ms": 60.0548,
+          "peak_rss_bytes": 61472768
+        },
+        {
+          "execution_ms": 70.942,
+          "peak_rss_bytes": 61472768
+        },
+        {
+          "execution_ms": 72.0423,
+          "peak_rss_bytes": 61472768
+        },
+        {
+          "execution_ms": 55.051,
+          "peak_rss_bytes": 61472768
+        },
+        {
+          "execution_ms": 54.4637,
+          "peak_rss_bytes": 61472768
+        },
+        {
+          "execution_ms": 58.4279,
+          "peak_rss_bytes": 61472768
+        },
+        {
+          "execution_ms": 90.7506,
+          "peak_rss_bytes": 61472768
+        },
+        {
+          "execution_ms": 95.4354,
+          "peak_rss_bytes": 61472768
+        },
+        {
+          "execution_ms": 72.5306,
+          "peak_rss_bytes": 61472768
+        }
+      ]
+    },
+    "v0.6": {
+      "median_execution_ms": 69.7058,
+      "median_peak_rss_bytes": 22069248,
+      "samples": [
+        {
+          "execution_ms": 57.8914,
+          "peak_rss_bytes": 22073344
+        },
+        {
+          "execution_ms": 74.1916,
+          "peak_rss_bytes": 22073344
+        },
+        {
+          "execution_ms": 65.3368,
+          "peak_rss_bytes": 22069248
+        },
+        {
+          "execution_ms": 58.9503,
+          "peak_rss_bytes": 22061056
+        },
+        {
+          "execution_ms": 71.2793,
+          "peak_rss_bytes": 22069248
+        },
+        {
+          "execution_ms": 122.721,
+          "peak_rss_bytes": 22056960
+        },
+        {
+          "execution_ms": 61.2469,
+          "peak_rss_bytes": 22056960
+        },
+        {
+          "execution_ms": 69.7058,
+          "peak_rss_bytes": 22073344
+        },
+        {
+          "execution_ms": 72.7912,
+          "peak_rss_bytes": 22073344
+        }
+      ]
+    }
+  }
+}

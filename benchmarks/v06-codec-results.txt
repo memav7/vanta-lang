@@ -1,0 +1,10 @@
+# libzstd 1.5.7; zlib 1.3.1; 11 median trials (alternating order)
+payload,codec,input_bytes,compressed_bytes,compressed_capacity_bytes,compress_median_ms,decompress_median_ms,compress_mib_s,decompress_mib_s
+events,gzip,4194304,303214,524288,15.336386,5.815885,260.817640,687.771509
+events,zstd,4194304,194590,194590,5.826451,4.412583,686.524267,906.498529
+random,gzip,4194304,4195602,8388608,93.751326,2.212428,42.666063,1807.968440
+random,zstd,4194304,4194414,4194414,2.276874,1.100481,1756.794623,3634.774249
+{"codec":"gzip","payload":"events","peak_rss_bytes":11149312,"input_bytes":4194304,"compressed_bytes":303214,"compressed_capacity_bytes":524288}
+{"codec":"zstd","payload":"events","peak_rss_bytes":17145856,"input_bytes":4194304,"compressed_bytes":194590,"compressed_capacity_bytes":194590}
+{"codec":"gzip","payload":"random","peak_rss_bytes":18591744,"input_bytes":4194304,"compressed_bytes":4195602,"compressed_capacity_bytes":8388608}
+{"codec":"zstd","payload":"random","peak_rss_bytes":21008384,"input_bytes":4194304,"compressed_bytes":4194414,"compressed_capacity_bytes":4194414}

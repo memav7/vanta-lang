@@ -1,0 +1,207 @@
+{
+  "method": "process wall-clock ms, includes startup and parsing/loading; VVM precompiled; all outputs verified; native references generate vectors from same seed while Vanta source embeds precomputed vectors. No per-request, RSS, or in-process throughput claim.",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "logical_cpus": 9,
+  "rounds": 11,
+  "toolchains": {
+    "Python": "3.12.16",
+    "VVM": "VVM 0.2.0 (VANTA-BC 2)",
+    "C++": "g++ (Debian 14.2.0-19) 14.2.0"
+  },
+  "rust_status": "UNAVAILABLE: rustc not present; no Rust timing",
+  "compile_ms": {
+    "C++": 1005.845033
+  },
+  "workloads": [
+    {
+      "name": "integer",
+      "count": 20000,
+      "seed": 314159,
+      "expected_stdout": "9988241424\n",
+      "vanta_compile_ms": 1.0717,
+      "timings": {
+        "AST": {
+          "median_ms": 264.2484,
+          "min_ms": 245.6723,
+          "max_ms": 316.7346,
+          "samples_ms": [
+            316.7346,
+            273.4382,
+            264.2484,
+            261.0103,
+            255.6456,
+            274.2282,
+            269.9369,
+            252.1026,
+            258.232,
+            267.6569,
+            245.6723
+          ]
+        },
+        "VVM": {
+          "median_ms": 14.2808,
+          "min_ms": 12.0696,
+          "max_ms": 17.9525,
+          "samples_ms": [
+            14.4681,
+            17.9525,
+            16.1302,
+            12.6248,
+            13.764,
+            14.1284,
+            14.2808,
+            12.0696,
+            17.7979,
+            16.8037,
+            13.959
+          ]
+        },
+        "C++": {
+          "median_ms": 2.1523,
+          "min_ms": 1.5719,
+          "max_ms": 4.0419,
+          "samples_ms": [
+            1.9556,
+            2.6054,
+            2.0531,
+            2.3689,
+            1.9879,
+            2.1041,
+            1.5719,
+            2.2975,
+            4.0419,
+            2.1523,
+            2.5298
+          ]
+        }
+      }
+    },
+    {
+      "name": "sort",
+      "count": 2048,
+      "seed": 314159,
+      "expected_stdout": "-999462\n11338\n999289\n1024\n[999289, 997891, 996246, 995990, 993236]\n",
+      "vanta_compile_ms": 17.4521,
+      "timings": {
+        "AST": {
+          "median_ms": 119.659,
+          "min_ms": 108.135,
+          "max_ms": 154.2992,
+          "samples_ms": [
+            154.2992,
+            123.2384,
+            119.2374,
+            124.3889,
+            126.2127,
+            119.659,
+            108.135,
+            112.951,
+            117.6678,
+            120.7151,
+            118.311
+          ]
+        },
+        "VVM": {
+          "median_ms": 4.3207,
+          "min_ms": 3.5682,
+          "max_ms": 6.5923,
+          "samples_ms": [
+            4.4816,
+            5.3618,
+            4.3207,
+            4.9829,
+            6.5923,
+            4.1816,
+            4.4686,
+            3.5682,
+            4.086,
+            4.1947,
+            3.861
+          ]
+        },
+        "C++": {
+          "median_ms": 2.1389,
+          "min_ms": 1.4671,
+          "max_ms": 2.8011,
+          "samples_ms": [
+            2.8011,
+            2.1389,
+            1.8994,
+            1.4671,
+            2.1103,
+            2.3025,
+            1.8738,
+            2.6994,
+            2.136,
+            2.1748,
+            2.5684
+          ]
+        }
+      }
+    },
+    {
+      "name": "parallel",
+      "count": 2048,
+      "seed": 314159,
+      "expected_stdout": "667117408349885\n398466462564\n398568730329\n",
+      "vanta_compile_ms": 18.4476,
+      "timings": {
+        "AST": {
+          "median_ms": 123.1602,
+          "min_ms": 118.0887,
+          "max_ms": 130.5072,
+          "samples_ms": [
+            127.1154,
+            125.7706,
+            122.3198,
+            124.8503,
+            118.8276,
+            125.4115,
+            118.4469,
+            130.5072,
+            122.7359,
+            123.1602,
+            118.0887
+          ]
+        },
+        "VVM": {
+          "median_ms": 5.9084,
+          "min_ms": 5.0103,
+          "max_ms": 7.4777,
+          "samples_ms": [
+            5.5617,
+            6.2457,
+            5.9084,
+            5.5119,
+            6.0115,
+            5.0103,
+            6.7577,
+            7.4777,
+            6.4532,
+            5.5288,
+            5.3457
+          ]
+        },
+        "C++": {
+          "median_ms": 2.3384,
+          "min_ms": 1.7415,
+          "max_ms": 5.0795,
+          "samples_ms": [
+            4.2241,
+            2.2527,
+            1.9474,
+            5.0795,
+            2.2525,
+            1.934,
+            1.7415,
+            3.0347,
+            2.3384,
+            3.5235,
+            2.8444
+          ]
+        }
+      }
+    }
+  ]
+}

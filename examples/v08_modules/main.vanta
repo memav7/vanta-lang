@@ -1,0 +1,2 @@
+import "math.vanta";
+fn main(){print(doubleValue(21));}

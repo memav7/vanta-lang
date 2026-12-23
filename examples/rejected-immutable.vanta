@@ -1,0 +1,4 @@
+fn main() {
+    let amount = 100;
+    amount = 500;
+}

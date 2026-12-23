@@ -1,0 +1,13 @@
+// Embedding example: trusted host selects rule, passes scalar input, receives typed result.
+fn qualifies(score: Int, requested: Int) -> Bool {
+    // Synthetic toy policy, not an actual credit decision model.
+    return score >= 700 && requested <= 10000;
+}
+fn add(a: Int, b: Int) -> Int {
+    return a+b;
+}
+fn echo(s: String) -> String {
+    print(s);
+    return s;
+}
+fn main() { print("Select a function from the host"); }

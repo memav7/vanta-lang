@@ -1,0 +1,4 @@
+v0.8
+threads=4 reads=400 compressed_pages=16 median_ms=17.8062 checksum=20494
+v1.0 candidate
+threads=4 reads=400 compressed_pages=16 median_ms=5.64717 checksum=20494

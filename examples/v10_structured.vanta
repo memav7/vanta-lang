@@ -1,0 +1,34 @@
+// Illustrative conditional policy, not a real underwriting decision.
+record LoanApplication { income: Int, riskBand: String, probability: Float, verified: Bool }
+record Customer { id: Int, application: LoanApplication }
+enum Outcome { Approved(Customer), Rejected(String), Pending }
+
+fn evaluate(a: Customer) -> Outcome {
+    if a.application.verified { return Outcome.Approved(a); }
+    return Outcome.Rejected("verification required");
+}
+fn checkAmount(amount: Int) -> Result[String,Int] {
+    if amount > 0 { return Ok("valid"); }
+    return Err(101);
+}
+fn process(amount: Int) -> Result[String,Int] {
+    let text = checkAmount(amount)?;
+    return Ok(text + " amount");
+}
+fn identity[T](x:T)->T{return x;}
+
+fn main() {
+    let customer = Customer(7, LoanApplication(100000, "low", 0.875, true));
+    print(customer.application.riskBand);
+    print(customer.application.probability);
+    print(customer.application.verified);
+    match evaluate(customer) {
+        Outcome.Approved(result) { print(result.id); }
+        Outcome.Rejected(reason) { print(reason); }
+        Outcome.Pending { print("pending"); }
+    }
+    match process(12) { Ok(value) { print(value); } Err(code) { print(code); } }
+    match process(-1) { Ok(value) { print(value); } Err(code) { print(code); } }
+    print(identity[String]("immutable"));
+    print(identity[Float](2.5));
+}

@@ -1,0 +1,7 @@
+{
+  "raw_payload_bytes": 250000,
+  "stored_payload_bytes": 1972,
+  "compressed_pages": 4,
+  "cache_budget_bytes": 65536,
+  "cached_after_reads_bytes": 65536
+}

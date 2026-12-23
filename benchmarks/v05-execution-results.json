@@ -1,0 +1,138 @@
+{
+  "method": "fresh process wall clock and wait4 ru_maxrss; 50K CLI values by default; depth 70, eight traversals; verified identical stdout; C++/Rust borrow input instead of owning snapshot, no Vanta instruction accounting; all native compiled before timing",
+  "elements": 50000,
+  "depth": 70,
+  "traversals": 8,
+  "rounds": 9,
+  "expected": "882784",
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "rust_status": "rustc unavailable (not measured)",
+  "metrics": {
+    "Vanta 0.4 AOT": {
+      "median_ms": 222.217297,
+      "median_peak_rss_bytes": 59113472,
+      "samples": [
+        {
+          "ms": 238.861737,
+          "peak_rss_bytes": 59113472
+        },
+        {
+          "ms": 214.297822,
+          "peak_rss_bytes": 59113472
+        },
+        {
+          "ms": 208.250412,
+          "peak_rss_bytes": 59113472
+        },
+        {
+          "ms": 224.139026,
+          "peak_rss_bytes": 59113472
+        },
+        {
+          "ms": 255.115514,
+          "peak_rss_bytes": 59113472
+        },
+        {
+          "ms": 222.217297,
+          "peak_rss_bytes": 59113472
+        },
+        {
+          "ms": 200.926036,
+          "peak_rss_bytes": 59113472
+        },
+        {
+          "ms": 228.242449,
+          "peak_rss_bytes": 59113472
+        },
+        {
+          "ms": 207.838066,
+          "peak_rss_bytes": 59113472
+        }
+      ]
+    },
+    "Vanta 0.5 AOT": {
+      "median_ms": 15.69658,
+      "median_peak_rss_bytes": 19824640,
+      "samples": [
+        {
+          "ms": 11.580107,
+          "peak_rss_bytes": 19795968
+        },
+        {
+          "ms": 15.69658,
+          "peak_rss_bytes": 19795968
+        },
+        {
+          "ms": 13.783054,
+          "peak_rss_bytes": 19795968
+        },
+        {
+          "ms": 29.773796,
+          "peak_rss_bytes": 19795968
+        },
+        {
+          "ms": 15.29518,
+          "peak_rss_bytes": 19824640
+        },
+        {
+          "ms": 17.57231,
+          "peak_rss_bytes": 19828736
+        },
+        {
+          "ms": 21.677129,
+          "peak_rss_bytes": 19849216
+        },
+        {
+          "ms": 17.850229,
+          "peak_rss_bytes": 19857408
+        },
+        {
+          "ms": 14.777904,
+          "peak_rss_bytes": 19873792
+        }
+      ]
+    },
+    "C++ borrowed vector": {
+      "median_ms": 16.61099,
+      "median_peak_rss_bytes": 19795968,
+      "samples": [
+        {
+          "ms": 18.858429,
+          "peak_rss_bytes": 19795968
+        },
+        {
+          "ms": 14.919392,
+          "peak_rss_bytes": 19795968
+        },
+        {
+          "ms": 16.250182,
+          "peak_rss_bytes": 19795968
+        },
+        {
+          "ms": 22.636617,
+          "peak_rss_bytes": 19795968
+        },
+        {
+          "ms": 19.153107,
+          "peak_rss_bytes": 19795968
+        },
+        {
+          "ms": 16.61099,
+          "peak_rss_bytes": 19836928
+        },
+        {
+          "ms": 20.076404,
+          "peak_rss_bytes": 19845120
+        },
+        {
+          "ms": 11.182984,
+          "peak_rss_bytes": 19857408
+        },
+        {
+          "ms": 12.250014,
+          "peak_rss_bytes": 19865600
+        }
+      ]
+    }
+  }
+}

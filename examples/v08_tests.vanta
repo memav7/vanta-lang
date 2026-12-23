@@ -1,0 +1,2 @@
+fn main(){}
+fn test_math()->Bool{return 2+2==4;}

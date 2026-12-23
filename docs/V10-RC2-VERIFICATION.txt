@@ -1,0 +1,76 @@
+Vanta 1.0.0-rc2 verification on Linux
+Host: Linux x86_64
+g++ (Debian 14.2.0-19) 14.2.0
+Python 3.12.16
+Native suites, embedding ABI and portability regression:
+Portable binary64 subnormal, signed zero and range checks passed
+PASS valid integer and Unit programs
+PASS valid call and typed signatures
+PASS valid conditional and loop CFG
+PASS valid Unicode and empty strings
+PASS valid finite double and subnormal
+PASS malformed header and trailers
+PASS bad declarations and reserved names
+PASS overflowing and malformed operands
+PASS invalid UTF8 and hex
+PASS invalid slots, targets and calls
+PASS underflow and surplus return values
+PASS CFG join stack mismatch and fallthrough
+PASS malformed unreachable instructions rejected
+PASS limits for crafted file, signature, stack and list
+PASS v0.8 opaque sorted and codec native signatures
+PASS static type and definite assignment checks
+PASS bounded LISTFLAT chunk construction
+PASS direct Program verification
+Verified 18 verifier test groups
+VVM execution tests passed: 46
+parallel tests passed (ordering, single worker, empty, bounded work, 100k items, signed overflow, partition failure)
+scratch arena tests passed (alignment, bounds, nesting, exception rollback, allocator propagation)
+packed kernel checks passed: 93
+paged data and gzip stream: 118 checks passed
+columnar scan and wire tests passed: 129
+fast codec checks passed: 280 (libzstd 1.5.7)
+compact text tests passed; cell bytes=32 inline bytes=23 vs std::string=32
+SIMD checks passed: 1287 backend=avx512
+SIMD checks passed: 893 backend=scalar
+bounded reusable worker pool checks passed
+parallel packed dot tests passed
+TLS 1.3 transport tests passed: 52 checks; OpenSSL 3.5.10 1 Dec 2026
+Portable binary64 subnormal, signed zero and range checks passed
+PASS valid integer and Unit programs
+PASS valid call and typed signatures
+PASS valid conditional and loop CFG
+PASS valid Unicode and empty strings
+PASS valid finite double and subnormal
+PASS malformed header and trailers
+PASS bad declarations and reserved names
+PASS overflowing and malformed operands
+PASS invalid UTF8 and hex
+PASS invalid slots, targets and calls
+PASS underflow and surplus return values
+PASS CFG join stack mismatch and fallthrough
+PASS malformed unreachable instructions rejected
+PASS limits for crafted file, signature, stack and list
+PASS v0.8 opaque sorted and codec native signatures
+PASS static type and definite assignment checks
+PASS bounded LISTFLAT chunk construction
+PASS direct Program verification
+Verified 18 verifier test groups
+native C11 embedding ABI tests passed
+
+Python patch-specific regression tests:
+test_formatter_multiple_closers (test_regressions.Regressions.test_formatter_multiple_closers) ... ok
+test_hash_comment_after_import (test_regressions.Regressions.test_hash_comment_after_import) ... ok
+test_head_allows_large_content_length (test_regressions.Regressions.test_head_allows_large_content_length) ... ok
+test_http_length_negative_cases (test_regressions.Regressions.test_http_length_negative_cases) ... ok
+test_mongo_int64 (test_regressions.Regressions.test_mongo_int64) ... skipped 'optional pymongo not installed'
+test_mongo_rejects_spoofed_int64 (test_regressions.Regressions.test_mongo_rejects_spoofed_int64) ... ok
+test_non_ascii_attestation_is_policy_error (test_regressions.Regressions.test_non_ascii_attestation_is_policy_error) ... ok
+test_patch_never_proposes_listed_version (test_regressions.Regressions.test_patch_never_proposes_listed_version) ... ok
+
+
+----------------------------------------------------------------------
+Ran 159 tests in 105.972s
+
+OK (skipped=1)
+No actual macOS run, live MongoDB connection, or independent audit performed.

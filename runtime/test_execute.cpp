@@ -1,0 +1,115 @@
+#include "vvm.hpp"
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+using namespace vvm;
+namespace {
+int passes=0;
+void check(bool cond,const std::string& label) {
+    if (!cond) throw std::runtime_error("failed: "+label);
+    ++passes;
+}
+Instr inst(std::string op,std::initializer_list<std::string> args={}) {
+    return Instr{std::move(op),args};
+}
+Function func(std::string name,std::vector<Instr> code,std::string ret="Unit",
+              std::vector<std::string> params={},std::size_t locals=0) {
+    Function f;
+    f.name=std::move(name);f.argc=params.size();f.locals=locals;f.result=std::move(ret);
+    f.params=std::move(params);f.code=std::move(code);return f;
+}
+Program program(std::initializer_list<Instr> code,std::size_t locals=0) {
+    Program p;p.functions["main"]=func("main",code,"Unit",{},locals);return p;
+}
+std::string run(const Program& p,Limits lim={}) {
+    std::ostringstream out; execute(p,out,lim);return out.str();
+}
+void rejects(const Program& p,const std::string& message,const std::string& label,Limits lim={}) {
+    bool matched=false;
+    try {run(p,lim);} catch(const Error& e) {matched=std::string(e.what()).find(message)!=std::string::npos;}
+    check(matched,label);
+}
+}
+int main() {
+    try {
+        auto p=program({inst("PUSHI",{"40"}),inst("PUSHI",{"2"}),inst("ADD"),inst("STORE",{"0"}),
+            inst("LOAD",{"0"}),inst("PRINT"),inst("POP"),inst("PUSHS",{"e282acf09f9880"}),inst("LEN"),
+            inst("PRINT"),inst("RET")},1);
+        check(run(p)=="42\n2\n","arithmetic; initialized local; Unicode");
+        check(run(program({inst("PUSHI",{"-9"}),inst("PUSHI",{"4"}),inst("MOD"),inst("PRINT"),inst("RET")}))=="3\n","floor modulo");
+        check(run(program({inst("PUSHI",{"9"}),inst("PUSHI",{"-4"}),inst("MOD"),inst("PRINT"),inst("RET")}))=="-3\n","negative divisor");
+        check(run(program({inst("PUSHI",{"-9223372036854775808"}),inst("PUSHI",{"-1"}),inst("MOD"),inst("PRINT"),inst("RET")}))=="0\n","minimum modulo");
+        check(run(program({inst("PUSHI",{"9007199254740993"}),inst("PUSHF",{"9007199254740992.0"}),inst("GT"),inst("PRINT"),inst("RET")}))=="true\n","precise mixed ordering");
+        check(run(program({inst("PUSHF",{"5e-324"}),inst("PRINT"),inst("POP"),inst("PUSHF",{"1000000000000000.0"}),inst("PRINT"),inst("RET")}))=="5e-324\n1000000000000000.0\n","subnormal and float formatting");
+        p=program({inst("PUSHI",{"7"}),inst("PUSHI",{"4"}),inst("PUSHI",{"9"}),inst("PUSHI",{"2"}),inst("PUSHI",{"4"}),inst("LIST",{"5"}),
+            inst("DUP"),inst("CALL",{"sortInts","1"}),inst("DUP"),inst("PRINT"),inst("POP"),inst("PUSHI",{"7"}),inst("CALL",{"binarySearch","2"}),
+            inst("PRINT"),inst("POP"),inst("PUSHI",{"2"}),inst("CALL",{"topInts","2"}),inst("PRINT"),inst("RET")});
+        check(run(p)=="[2, 4, 4, 7, 9]\n3\n[9, 7]\n","native list operations");
+        p=program({inst("PUSHI",{"19"}),inst("CALL",{"double","1"}),inst("PRINT"),inst("RET")});
+        p.functions["double"]=func("double",{inst("LOAD",{"0"}),inst("PUSHI",{"2"}),inst("MUL"),inst("RET")},"Int",{"Int"},1);
+        check(run(p)=="38\n","function call");
+        rejects(program({inst("PUSHI",{"9223372036854775807"}),inst("PUSHI",{"1"}),inst("ADD"),inst("POP"),inst("PUSHU"),inst("RET")}),"integer overflow","overflow add");
+        rejects(program({inst("PUSHI",{"-9223372036854775808"}),inst("PUSHI",{"-1"}),inst("MUL"),inst("POP"),inst("PUSHU"),inst("RET")}),"integer overflow","overflow mul");
+        rejects(program({inst("PUSHF",{"1e308"}),inst("PUSHF",{"1e308"}),inst("MUL"),inst("POP"),inst("PUSHU"),inst("RET")}),"non-finite","overflow float");
+        rejects(program({inst("PUSHI",{"8"}),inst("PUSHI",{"0"}),inst("DIV"),inst("POP"),inst("PUSHU"),inst("RET")}),"division by zero","zero division");
+        rejects(program({inst("PUSHI",{"1"}),inst("PUSHB",{"1"}),inst("ADD"),inst("POP"),inst("PUSHU"),inst("RET")}),"numeric operands","type confusion");
+        rejects(program({inst("PUSHI",{"1"}),inst("JF",{"2"}),inst("PUSHU"),inst("RET")}),"requires Bool","branch type");
+        rejects(program({inst("LOAD",{"0"}),inst("PRINT"),inst("RET")},1),"uninitialized","uninitialized local");
+        rejects(program({inst("PUSHS",{"736563726574"}),inst("UNTRUST"),inst("PRINT"),inst("RET")}),"opaque","untrusted print");
+        rejects(program({inst("PUSHS",{"736563726574"}),inst("UNTRUST"),inst("LIST",{"1"}),inst("PRINT"),inst("RET")}),"opaque","recursive untrusted print");
+        rejects(program({inst("PUSHS",{"736563726574"}),inst("UNTRUST"),inst("LIST",{"1"}),inst("LIST",{"0"}),inst("EQ"),inst("PRINT"),inst("RET")}),"opaque","recursive untrusted comparison even unequal length");
+        p=program({inst("PUSHB",{"1"}),inst("CALL",{"double","1"}),inst("PRINT"),inst("RET")});
+        p.functions["double"]=func("double",{inst("LOAD",{"0"}),inst("RET")},"Int",{"Int"},1);
+        rejects(p,"argument type mismatch","function argument type check");
+        p=program({inst("PUSHI",{"1"}),inst("CALL",{"double","1"}),inst("PRINT"),inst("RET")});
+        p.functions["double"]=func("double",{inst("PUSHB",{"1"}),inst("RET")},"Int",{"Int"},1);
+        rejects(p,"result type mismatch","function return type check");
+        rejects(program({inst("PUSHB",{"1"}),inst("LIST",{"1"}),inst("CALL",{"sortInts","1"}),inst("PRINT"),inst("RET")}),"native expected List[Int]","native list element check");
+        rejects(program({inst("PUSHI",{"5"}),inst("PUSHI",{"2"}),inst("LIST",{"2"}),inst("PUSHI",{"5"}),inst("CALL",{"binarySearch","2"}),inst("PRINT"),inst("RET")}),"sorted collection","native binary search sorted requirement");
+        Limits lim;lim.steps=20;rejects(program({inst("JMP",{"0"})}),"step budget","loop instruction limit",lim);
+        lim=Limits{};lim.frame_depth=4; p=program({inst("CALL",{"main","0"}),inst("RET")}); rejects(p,"call depth","recursive depth",lim);
+        lim=Limits{};lim.stack_items=1;rejects(program({inst("PUSHI",{"1"}),inst("PUSHI",{"2"}),inst("ADD"),inst("PRINT"),inst("RET")}),"operand stack limit","stack budget",lim);
+        lim=Limits{};lim.allocation_bytes=10;rejects(program({inst("PUSHU"),inst("RET")}),"allocation budget","payload budget",lim);
+        lim=Limits{};lim.output_bytes=2;rejects(program({inst("PUSHI",{"100"}),inst("PRINT"),inst("RET")}),"output budget","output budget",lim);
+        lim=Limits{};lim.list_items=1;rejects(program({inst("PUSHI",{"1"}),inst("PUSHI",{"2"}),inst("LIST",{"2"}),inst("PRINT"),inst("RET")}),"oversized collection","list budget",lim);
+        lim=Limits{};lim.string_bytes=1;rejects(program({inst("PUSHS",{"6162"}),inst("PRINT"),inst("RET")}),"string byte limit","string budget",lim);
+        rejects(program({inst("PUSHS",{"c080"}),inst("PRINT"),inst("RET")}),"UTF-8","UTF8 validation");
+        check(run(program({inst("PUSHI",{"-9"}),inst("PUSHI",{"4"}),inst("LIST",{"2"}),inst("CALL",{"parallelSquares","1"}),inst("PRINT"),inst("RET")}))=="[81, 16]\n","parallel native");
+        rejects(program({inst("PUSHI",{"9223372036854775807"}),inst("LIST",{"1"}),inst("CALL",{"parallelSquares","1"}),inst("PRINT"),inst("RET")}),"parallel square overflow","parallel native overflow");
+        p=program({inst("PUSHI",{"-5"}),inst("PUSHI",{"2"}),inst("PUSHI",{"2"}),inst("PUSHI",{"8"}),inst("LIST",{"4"}),inst("CALL",{"sortedInts","1"}),inst("STORE",{"0"}),
+            inst("LOAD",{"0"}),inst("PUSHI",{"2"}),inst("CALL",{"sortedSearch","2"}),inst("PRINT"),inst("POP"),
+            inst("LOAD",{"0"}),inst("PUSHI",{"7"}),inst("CALL",{"sortedSearch","2"}),inst("PRINT"),inst("RET")},1);
+        check(run(p)=="1\n-1\n","sorted immutable view duplicate and absent");
+        rejects(program({inst("PUSHI",{"2"}),inst("PUSHI",{"1"}),inst("LIST",{"2"}),inst("CALL",{"sortedInts","1"}),inst("POP"),inst("PUSHU"),inst("RET")}),"sorted collection","reject unsorted construction");
+        rejects(program({inst("LIST",{"0"}),inst("PUSHI",{"0"}),inst("CALL",{"sortedSearch","2"}),inst("PRINT"),inst("RET")}),"native argument type","cannot forge sorted type");
+        rejects(program({inst("LIST",{"0"}),inst("CALL",{"sortedInts","1"}),inst("PRINT"),inst("RET")}),"opaque","sorted must be opaque");
+        p=program({inst("PUSHS",{"76616e7461"}),inst("CALL",{"utf8Encode","1"}),inst("PUSHI",{"3"}),inst("CALL",{"zstdCompress","2"}),
+            inst("PUSHI",{"5"}),inst("CALL",{"zstdDecompress","2"}),inst("CALL",{"utf8Decode","1"}),inst("PRINT"),inst("RET")});
+        check(run(p)=="vanta\n","native zstd round trip");
+        auto z=p;
+        z.functions.at("main").code[4].args[0]="4";
+        rejects(z,"size exceeds limit","zstd bounded decompression");
+        auto malformed=program({inst("PUSHS",{"3238623532666664"}),inst("CALL",{"bytesFromHex","1"}),inst("PUSHI",{"8"}),inst("CALL",{"zstdDecompress","2"}),inst("POP"),inst("PUSHU"),inst("RET")});
+        rejects(malformed,"zstd","zstd malformed input");
+        lim=Limits{};lim.allocation_bytes=1024*1024;
+        rejects(p,"allocation budget","zstd workspace charge",lim);
+        rejects(program({inst("PUSHF",{"1e-999"}),inst("PRINT"),inst("RET")}),"invalid Float","underflow literal");
+        rejects(program({inst("PUSHF",{"1.0junk"}),inst("PRINT"),inst("RET")}),"invalid Float","float trailing junk");
+        check(run(program({inst("PUSHF",{"-0.0"}),inst("PRINT"),inst("RET")}))=="-0.0\n","preserve negative zero");
+        // A prepared loop still charges every tick; execution semantics retain
+        // jump targets and slot types after operands are parsed once.
+        p=program({inst("PUSHI",{"0"}),inst("STORE",{"0"}),inst("LOAD",{"0"}),inst("PUSHI",{"1"}),inst("ADD"),inst("STORE",{"0"}),inst("LOAD",{"0"}),inst("PUSHI",{"99"}),inst("LT"),inst("JT",{"2"}),inst("LOAD",{"0"}),inst("PRINT"),inst("RET")},1);
+        check(run(p)=="99\n","predecoded loop and slots");
+        lim=Limits{};lim.steps=10;rejects(p,"step budget","predecoded loop budget",lim);
+        p=program({inst("PUSHI",{"3"}),inst("PUSHI",{"5"}),inst("LIST",{"2"}),inst("CALL",{"packInts","1"}),
+            inst("PUSHI",{"4"}),inst("PUSHI",{"6"}),inst("LIST",{"2"}),inst("CALL",{"packInts","1"}),
+            inst("CALL",{"packedParallelDot","2"}),inst("PRINT"),inst("RET")});
+        check(run(p)=="42\n","packed parallel dot VM serial SIMD parity");
+        std::cout<<"VVM execution tests passed: "<<passes<<'\n';
+        return 0;
+    } catch(const std::exception& e) {
+        std::cerr<<e.what()<<'\n';return 1;
+    }
+}

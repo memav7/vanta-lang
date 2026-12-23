@@ -1,0 +1,12 @@
+values=1000000 width=2 original_int64_bytes=8000000 packed_wire_bytes=2000016 eager_gzip_stored_bytes=17408 eager_gzip_stored_capacity=17408 eager_inflated_capacity=2097152 paged_stored_bytes=69051 paged_stored_capacity=69051 paged_hot_capacity=65536 paged_pages=31 compressed_pages=31 page_size=65536 cache_budget=65536
+v0.4 cold full inflate+validate+2000 local lookups median_ms=1.515600
+v0.5 cold paged 2000 local lookups median_ms=0.062965
+v0.4 warm packed 2000 local lookups median_ms=0.005358
+v0.5 warm cached 2000 local lookups median_ms=0.033059
+v0.4 cold full inflate+validate+128 dispersed lookups median_ms=1.658274
+v0.5 cold paged 128 dispersed lookups median_ms=4.596224
+v0.4 cold full inflate+validate+materialize+sum median_ms=2.644638
+v0.5 cold page-at-a-time scan+sum median_ms=1.511644
+v0.4 eager gzip inflate+CRC median_ms=1.598805
+v0.5 streaming gzip inflate+CRC median_ms=1.220245
+verified_sink=0 local_queries=2000 dispersed_queries=128 scan_values=1000000

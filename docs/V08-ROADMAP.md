@@ -1,0 +1,77 @@
+# Vanta v0.8 — upstream-inspired engineering backlog
+
+Research date: 23 December 2026 (IST). Scope: selected public OpenJDK/Oracle JEPs and issue reports, rust-lang issue/RFC tracker, RustSec advisories, WG21 C++ proposals, LLVM/Clang and GCC bug trackers, and related Rust ecosystem libraries. This is a targeted review, not a census of all tickets. The items below are original Vanta proposals or test hypotheses. Upstream reports do not establish that Vanta contains those defects, and proposals are not necessarily standardized or shipped. No numerical claim about Vanta is inferred from upstream benchmarks.
+
+**Priority:** P0 = next-build release gate (smallest defensible implementation and test); P1 = next-build candidate, after P0; P2 = later release/RFC. Ranking within each category is the recommended order. Cross-category items share implementation work, not 40 independent projects.
+
+## 1. Language and runtime features (10)
+
+| ID | Priority | Vanta proposal | Upstream evidence | Acceptance target |
+|---|---|---|---|---|
+| F01 | P0 | Structured concurrency: task scopes, inherited deadlines, cancellation, immutable request context | [OpenJDK JEP 505, JDK25 notes](https://www.oracle.com/java/technologies/javase/25-relnote-issues.html); [WG21 P2300R10](https://www9.open-std.org/JTC1/SC22/WG21/docs/papers/2024/p2300r10.html) | Child tasks joined/cancelled before scope exit; no detached credential-bearing task. |
+| F02 | P0 | Typed database capability API across interpreter, VM and AOT; named prepared statements, bounded pools, transactions | [SQLx #3802](https://github.com/transact-rs/sqlx/discussions/3802); [SQLx query binding](https://github.com/transact-rs/sqlx/blob/main/sqlx-core/src/query.rs) | Test SQLite plus real PostgreSQL/MySQL, StarRocks and at least one NoSQL provider where available; never permit request-controlled SQL or endpoint. |
+| F03 | P1 | General portable SIMD vectors: masks, comparisons, gather/scatter and float lanes with explicit rounding semantics | [Rust #86656](https://github.com/rust-lang/rust/issues/86656); [WG21 P1928R15](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2024/p1928r15.pdf) | Scalar parity for exact ops; explicit IEEE/NaN policy and tolerances for approximate float ops. |
+| F04 | P1 | Scoped region allocation and safe borrow/view APIs | [Rust allocator #32838](https://github.com/rust-lang/rust/issues/32838); [WG21 P2771R1](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2023/p2771r1.html) | Reject escaped region references; prove or check view validity across engines. |
+| F05 | P1 | Guarded native interoperability for drivers and libraries | [JDK24 JEP472 migration notes](https://docs.oracle.com/en/java/javase/25/migrate/significant-changes-jdk-24.html) | Explicit host capabilities; no raw pointer operation in safe source. |
+| F06 | P1 | Composable bounded async streaming with cancellation and backpressure | [WG21 P2300R10](https://www9.open-std.org/JTC1/SC22/WG21/docs/papers/2024/p2300r10.html); [Tokio #4416](https://github.com/tokio-rs/tokio/discussions/4416) | Producer blocks/awaits bounded credits; cancel retains or discards partial frame explicitly. |
+| F07 | P1 | Compact immutable value records, nullable columns and typed schemas | [JDK-8354672 / JEP519](https://bugs.java.com/bugdatabase/view_bug?bug_id=8354672); [Rust #32838](https://github.com/rust-lang/rust/issues/32838) | Same semantics and bounded allocation in AST/VM/AOT; schema evolution tested. |
+| F08 | P1 | Stable and unstable sort APIs, top-k, binary/galloping search with documented comparator contract | [Rust RFC1884](https://github.com/rust-lang/rfcs/blob/master/text/1884-unstable-sort.md) | Correctness and complexity tests on duplicate, monotonic, reverse and random keys. |
+| F09 | P2 | Standard cryptographic key derivation provider and future post-quantum negotiation agility | [JDK25 JEP510 and JCA reference](https://docs.oracle.com/en/java/javase/25/security/java-cryptography-architecture-jca-reference-guide.html) | Vetted library only; opaque secret handles and versioned algorithm policy. |
+| F10 | P2 | Runtime-independent async execution/scheduler extension contract | [WG21 P2079R7](https://open-std.org/jtc1/sc22/wg21/docs/papers/2025/p2079r7.html) | Composable CPU/I/O executors enforce one process resource budget, not uncontrolled worker pools. |
+
+## 2. Potential bugs and correctness (10)
+
+| ID | Priority | Vanta risk to test/prevent | Upstream evidence | Acceptance target |
+|---|---|---|---|---|
+| B01 | P0 | Silent SIMD/AOT/VM miscompilation | [LLVM #142957](https://github.com/llvm/llvm-project/issues/142957); [GCC PR122408](https://gcc.gnu.org/pipermail/gcc-bugs/2025-October/934401.html) | Seeded scalar/AST/VM/AOT reference comparisons, exact overflow traps, CPU fallback and arbitrary tails. |
+| B02 | P0 | Unsafe lifetime, alias, or type-checker escape | [Rust #25860](https://github.com/rust-lang/rust/issues/25860); [LLVM #69744](https://github.com/llvm/llvm-project/issues/69744) | Negative verifier tests, no invalid lifetime, fuzz malformed IR and bytecode. |
+| B03 | P0 | Deadlock, starvation, lost wakeups and oversubscription | [JDK-8355026](https://bugs.java.com/bugdatabase/view_bug?bug_id=8355026); [Rayon #1052](https://github.com/rayon-rs/rayon/issues/1052) | Timed stress under nested tasks/cancellation, saturation, shutdown, single/multi-core. |
+| B04 | P0 | Database connection pool leak/hang during disconnect | [SQLx #4449](https://github.com/transact-rs/sqlx/issues/4449); [pgJDBC #3530](https://github.com/pgjdbc/pgjdbc/issues/3530) | Fault-inject stalled peer; permits returned exactly once; bounded shutdown, rollback. |
+| B05 | P0 | Compression truncation, member handling and trailing data inconsistency | [JDK-7036144/JDK-8374644 discussion](https://www.mail-archive.com/core-libs-dev%40openjdk.org/msg65639.html) | Strict single-member or explicitly documented multi-member policy; reject truncation and junk; cap expansion. |
+| B06 | P0 | Partial frame loss/duplication when reads cancelled | [Tokio #4416](https://github.com/tokio-rs/tokio/discussions/4416) | Exhaustive split positions on sample frames; timeout/cancel/retry never duplicates or silently loses bytes. |
+| B07 | P1 | HTTP connection/resource leak on shutdown | [JDK-8326498 integration](https://www.mail-archive.com/net-dev%40openjdk.org/msg10748.html) | Idempotent close, deadline expiry and FD/heap soak tests with TLS/socket integration. |
+| B08 | P1 | Wrong alignment, out-of-bounds tail load | [GCC PR120982 initial report](https://gcc.gnu.org/pipermail/gcc-bugs/2025-July/920547.html); [Clang Safe Buffers](https://clang.llvm.org/docs/SafeBuffers.html) | ASan/UBSan, odd lengths, misalignment and guard-page cases on x86 and ARM. |
+| B09 | P1 | Ordering mistakes for duplicate keys or invalid comparator | [Rust #129561](https://github.com/rust-lang/rust/issues/129561) | Deterministic property tests, equal key stability contract, reject invalid comparator where detectable. |
+| B10 | P1 | Partial collection mutation during failure/unwind | [Rust #158165 reported risk](https://github.com/rust-lang/rust/issues/158165) | Fault-inject allocation and comparison failures; input remains immutable, valid output or error. |
+
+## 3. Security (10)
+
+| ID | Priority | Vanta mitigation | Upstream evidence | Acceptance target |
+|---|---|---|---|---|
+| S01 | P0 | Capability-based host/network access, SSRF denial including redirect/DNS and private-network checks | [JEP472 native access controls](https://docs.oracle.com/en/java/javase/25/migrate/significant-changes-jdk-24.html); [Clang Safe Buffers](https://clang.llvm.org/docs/SafeBuffers.html) (integrity principle, not SSRF-specific precedent) | Explicit egress capability, connected-IP validation, no implicit redirect/DNS trust; CSRF negative tests for unsafe cookie-auth methods. |
+| S02 | P0 | Secure file intake: quarantine, descriptor-relative access, MIME identification, parser-aware sanitization and scanning | [Rust CVE-2022-21658](https://blog.rust-lang.org/2022/01/20/cve-2022-21658/) | No symlink race or archive traversal; reject spoofed MIME and unsupported sanitizers; fail closed on scanner errors. |
+| S03 | P0 | Bounded schema-based deserialization and decompression | [Java JEP290/415 filters](https://docs.oracle.com/en/java/javase/25/core/java-serialization-filters.html); [RUSTSEC-2026-0195](https://rustsec.org/advisories/RUSTSEC-2026-0195.html) | Reject unexpected type/shape, excessive nesting/bytes/rows and compression bombs; no generic object reconstruction. |
+| S04 | P0 | TLS1.3 verified transport hardening and fuzzing | [RUSTSEC-2024-0399](https://rustsec.org/advisories/RUSTSEC-2024-0399.html) | Fragmentation, wrong identity, invalid CA, tamper/truncation, timeouts, full session lifecycle; no insecure fallback. |
+| S05 | P0 | Credential handles and compiler/build secret checks; short-lived DB/TLS keys | [JEP472 integrity boundary](https://docs.oracle.com/en/java/javase/25/migrate/significant-changes-jdk-24.html); [RUSTSEC-2021-0054](https://rustsec.org/advisories/RUSTSEC-2021-0054) (memory disclosure lesson) | No literal secret in approved credential APIs; redact diagnostic output; explicitly initialized wire bytes; no secret string conversion. |
+| S06 | P0 | Complete runtime/transitive SBOM, CVE gate and authenticated staged remediation | [RustSec advisory database](https://rustsec.org/); [Oracle April 2026 CPU](https://www.oracle.com/security-alerts/cpuapr2026.html) | Source and deployed artifact provenance, signed feed/package verification, dry-run, tests and rollback; no blind prod auto-update. |
+| S07 | P1 | Bounds/lifetime checked native interfaces and hardened build profiles | [Clang Safe Buffers](https://clang.llvm.org/docs/SafeBuffers.html); [libc++ #107904](https://github.com/llvm/llvm-project/issues/107904); [WG21 P2771R1](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2023/p2771r1.html) | Static diagnostics, bounded spans, ASan/UBSan/TSan CI; restricted FFI. |
+| S08 | P1 | Constant-time cryptographic boundary and vetted key handling | [RUSTSEC-2024-0344](https://rustsec.org/advisories/RUSTSEC-2024-0344) | Vetted provider, no timing-sensitive custom crypto, documented threat model and timing regression tests. |
+| S09 | P1 | Integrity of immutable records, including native/reflection boundaries | [JEP500 discussion](https://jcp.org/aboutJava/communityprocess/ec-public/materials/2026-02-10/2026-02-10-JEP_500.pdf#page=15) | No untrusted runtime mutation of declared immutable value, test capability bypass. |
+| S10 | P1 | Binary wire initialization and PII/minimum disclosure | [RUSTSEC-2021-0054](https://rustsec.org/advisories/RUSTSEC-2021-0054) | Encode field-by-field, no padding leak, log and trace redaction, explicitly permitted exports. |
+
+## 4. Performance (10)
+
+| ID | Priority | Vanta optimization | Upstream evidence | Acceptance target |
+|---|---|---|---|---|
+| P01 | P0 | Reproducible performance CI: native baselines, p50/p95/p99, RSS, cold start | [Rust #161660](https://github.com/rust-lang/rust/issues/161660); [Tokio #8498](https://github.com/tokio-rs/tokio/discussions/8498) | Fixed seed, pinned configuration, equivalent semantics, repeated trials/variance, regressions flagged on controlled runner. |
+| P02 | P1 | Per-CPU adaptive SIMD vs scalar and parallel crossover | [LLVM #176218](https://github.com/llvm/llvm-project/issues/176218); [LLVM #198029](https://github.com/llvm/llvm-project/issues/198029) | Compare sizes, widths, alignments and CPU targets; don't dispatch SIMD/threads where slower. |
+| P03 | P1 | Small object/value headers and columnar adaptive-width storage | [JEP519 / JDK-8354672](https://bugs.java.com/bugdatabase/view_bug?bug_id=8354672) | Measure actual RSS, allocations, peak and retained bytes; enforce caps. |
+| P04 | P1 | Fused serialization, copy/fill and buffer reuse | [GCC PR120683](https://gcc.gnu.org/pipermail/gcc-bugs/2025-July/920581.html) | Measure end-to-end encode/decode with validation and identical wire payload. |
+| P05 | P1 | Lightweight tasks, adaptive worker scheduling, I/O isolation | [JEP491](https://inside.java/2024/11/21/newscast-80/); [Rayon #1052](https://github.com/rayon-rs/rayon/issues/1052) | Throughput and tail latency over thread count, heterogeneous core and saturation tests. |
+| P06 | P1 | Streaming gzip/Zstd with bounded reusable buffers, no unnecessary copies | [JDK-8374644](https://www.mail-archive.com/core-libs-dev%40openjdk.org/msg65639.html) | Compression ratio, MB/s, allocation and p99 under adversarial/worst-case input. |
+| P07 | P1 | AOT profile cache and selective runtime specialization | [JEP515](https://inside.java/2025/07/18/jep515-target-jdk25/); [Rust #146497](https://github.com/rust-lang/rust/issues/146497) | Cache bound to build/profile/CPU; compare warm throughput and cold start. |
+| P08 | P1 | Nonallocating sort/search based on input distribution; vectorized filters | [Rust RFC1884](https://github.com/rust-lang/rfcs/blob/master/text/1884-unstable-sort.md) | Compare stable vs unstable, top-k, range queries and memory, including worst-case distributions. |
+| P09 | P1 | Prepared statement caching, streamed row decoding and column batches | [SQLx #3802](https://github.com/transact-rs/sqlx/discussions/3802) | Benchmark live DB against native client with same queries and TLS settings; cap cache and pool. |
+| P10 | P2 | Compiler time/memory and bounded specialization budgets | [Rust #135477](https://github.com/rust-lang/rust/issues/135477); [Rust #161660](https://github.com/rust-lang/rust/issues/161660) | Measure wall/CPU/RSS as source scales; bound specializations and repeated build work. |
+
+## v0.8 release sequencing
+**Revised after user-supplied v0.6 assessment:** see [V08-CORE-LANGUAGE.md](V08-CORE-LANGUAGE.md) for the governing core-language and engine-parity gates. The 40 board candidates below retain their relative priorities but are subordinate to those gates; not all P0 candidates must be delivered as full products in one build. Scope the release to tested vertical slices.
+
+1. **Correctness/security foundation:** B01/B02/B05/B06, S02/S03/S04/S05; P01 harness and reproducible seeds on day one.
+2. **Runtime and DB:** F01/F02, B03/B04, S01 (live network capability checks and CSRF), S06 (deployed-artifact SBOM and signed staging/rollback). Validate F01/F02 as scoped vertical slices rather than claiming all DBs or generalized async ready.
+3. **Performance and expressiveness:** P02–P06 first, F03/F04/F06/F07 and P08/P09 after the acceptance gates. Remaining P1/P2 in subsequent increments when prerequisites and test coverage permit.
+4. **Release rule:** no P0 bypass for speed. Compare scalar/SIMD and AST/VM/AOT for shared semantics; use sanitizers, malformed-input fuzzing, secret/log checks, bounded-memory stress and real-driver integration in release CI. Do not advertise faster than C++ or Rust globally. Benchmark workload by workload.
+
+## v0.7 inherited gaps
+
+The current release has packed-integer SIMD, a fixed native pool, named database reads (source interpreter), optional driver interfaces, and a host TLS transport prototype. ARM, external DBs, VM/AOT DB capability, full HTTP/socket scheduler, mTLS, application-layer stream encryption, generalized SIMD floats, and verified production patch deployment require subsequent work. This backlog is separate from the already delivered v0.7 implementation. 

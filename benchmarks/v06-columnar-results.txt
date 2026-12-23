@@ -1,0 +1,10 @@
+n=1000000 keys_width=2 values_width=2 packed_wire_bytes=4000032 materialized_int64_capacity_bytes=16000000 resident_int16_capacity_bytes=4000000 fused_filter_auxiliary_payload_bytes=0
+Vanta 0.6 direct packed filter + sum + count median_ms=0.333934 sum=8774467 selected=499909
+Vanta 0.5 unpack + equivalent C++ int64 filter median_ms=5.840230 sum=8774467 selected=499909
+C++ resident int64 filter median_ms=0.251920 sum=8774467 selected=499909
+C++ resident int16 filter median_ms=0.132279 sum=8774467 selected=499909
+batch_wire_bytes=4000044 stream_staging_payload_bytes=0 flat_staging_payload_bytes=4000044
+Vanta 0.6 streamed frame + CRC median_ms=1.067991 wire_crc=3247321201
+Flat contiguous copy + CRC median_ms=1.166430 wire_crc=3247321201
+mode=packed max_rss_raw=5532 sum=8774467 selected=499909
+mode=materialized max_rss_raw=21148 sum=8774467 selected=499909

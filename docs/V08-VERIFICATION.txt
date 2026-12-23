@@ -1,0 +1,24 @@
+Vanta v0.8 final make -j2 test run
+g++ (Debian 14.2.0-19) 14.2.0
+Python 3.12.16
+Verified 16 verifier test groups
+VVM execution tests passed: 46
+parallel tests passed (ordering, single worker, empty, bounded work, 100k items, signed overflow, partition failure)
+scratch arena tests passed (alignment, bounds, nesting, exception rollback, allocator propagation)
+packed kernel checks passed: 93
+paged data and gzip stream: 118 checks passed
+columnar scan and wire tests passed: 129
+fast codec checks passed: 280 (libzstd 1.5.7)
+compact text tests passed; cell bytes=32 inline bytes=23 vs std::string=32
+SIMD checks passed: 1287 backend=avx512
+SIMD checks passed: 893 backend=scalar
+bounded reusable worker pool checks passed
+parallel packed dot tests passed
+TLS 1.3 transport tests passed: 52 checks; OpenSSL 3.5.10 1 Dec 2026
+native C11 embedding ABI tests passed
+
+----------------------------------------------------------------------
+Ran 137 tests in 107.925s
+
+OK
+SDK agent separately tested C++ consumer and Python example. Portable float fallback tested on Linux; not actual macOS/ARM. No global sandbox/security certification or Rust/C++ benchmark in v0.8.

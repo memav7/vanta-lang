@@ -1,0 +1,278 @@
+runtime/build/test_verify
+PASS valid integer and Unit programs
+PASS valid call and typed signatures
+PASS valid conditional and loop CFG
+PASS valid Unicode and empty strings
+PASS valid finite double and subnormal
+PASS malformed header and trailers
+PASS bad declarations and reserved names
+PASS overflowing and malformed operands
+PASS invalid UTF8 and hex
+PASS invalid slots, targets and calls
+PASS underflow and surplus return values
+PASS CFG join stack mismatch and fallthrough
+PASS malformed unreachable instructions rejected
+PASS limits for crafted file, signature, stack and list
+PASS direct Program verification
+Verified 15 verifier test groups
+runtime/build/test_execute
+VVM execution tests passed: 32
+runtime/build/test_parallel
+parallel tests passed (ordering, single worker, empty, bounded work, 100k items, signed overflow, partition failure)
+python3 -m unittest discover -s tests -v
+test_checked_arithmetic (test_aot.NativeAOTTests.test_checked_arithmetic) ... ok
+test_fallback_checked_and_overflow_total (test_aot.NativeAOTTests.test_fallback_checked_and_overflow_total) ... ok
+test_fused_kernel_differential_boundaries (test_aot.NativeAOTTests.test_fused_kernel_differential_boundaries) ... ok
+test_original_example (test_aot.NativeAOTTests.test_original_example) ... ok
+test_prohibited_capabilities (test_aot.NativeAOTTests.test_prohibited_capabilities) ... ok
+test_runtime_args_fused_and_overflow (test_aot.NativeAOTTests.test_runtime_args_fused_and_overflow) ... ok
+test_short_circuit_and_eval_order (test_aot.NativeAOTTests.test_short_circuit_and_eval_order) ... ok
+test_deterministic_portable_literal_encoding (test_bytecode.BytecodeCompilerTests.test_deterministic_portable_literal_encoding) ... ok
+test_for_uses_hidden_slots_and_backward_branch (test_bytecode.BytecodeCompilerTests.test_for_uses_hidden_slots_and_backward_branch) ... ok
+test_functions_arguments_and_native_calls (test_bytecode.BytecodeCompilerTests.test_functions_arguments_and_native_calls) ... ok
+test_generated_operand_stack_stays_inside_loader_limit (test_bytecode.BytecodeCompilerTests.test_generated_operand_stack_stays_inside_loader_limit) ... ok
+test_lexical_shadowing_initializer_reads_outer_variable (test_bytecode.BytecodeCompilerTests.test_lexical_shadowing_initializer_reads_outer_variable) ... ok
+test_native_registry_is_fixed_and_signature_only (test_bytecode.BytecodeCompilerTests.test_native_registry_is_fixed_and_signature_only) ... ok
+test_short_circuit_and_control_flow_targets (test_bytecode.BytecodeCompilerTests.test_short_circuit_and_control_flow_targets) ... ok
+test_static_errors_preserved_and_untrusted_rejected (test_bytecode.BytecodeCompilerTests.test_static_errors_preserved_and_untrusted_rejected) ... ok
+test_untrusted_type_lowering_without_printing (test_bytecode.BytecodeCompilerTests.test_untrusted_type_lowering_without_printing) ... ok
+test_algorithms (test_compute.ComputeTests.test_algorithms) ... ok
+test_bounded_parallel_map_and_error (test_compute.ComputeTests.test_bounded_parallel_map_and_error) ... ok
+test_process_backend (test_compute.ComputeTests.test_process_backend) ... ok
+test_stream_batches_windows_and_error (test_compute.ComputeTests.test_stream_batches_windows_and_error) ... ok
+test_active_read_and_vm_budget (test_compute.DatabaseTests.test_active_read_and_vm_budget) ... ok
+test_failed_transaction_can_retry (test_compute.DatabaseTests.test_failed_transaction_can_retry) ... ok
+test_parameter_binding_and_idempotency (test_compute.DatabaseTests.test_parameter_binding_and_idempotency) ... ok
+test_read_stream_limits_schema_and_denies_write (test_compute.DatabaseTests.test_read_stream_limits_schema_and_denies_write) ... ok
+test_round_trip_unique_headers_and_context (test_compute.EncryptionTests.test_round_trip_unique_headers_and_context) ... ok
+test_tampering_sequence_end_and_limits (test_compute.EncryptionTests.test_tampering_sequence_end_and_limits) ... ok
+test_chunk_sharing_and_state_preservation (test_compute.ImmutabilityTests.test_chunk_sharing_and_state_preservation) ... ok
+test_deep_freeze_and_vector_limit (test_compute.ImmutabilityTests.test_deep_freeze_and_vector_limit) ... ok
+test_gzip_interop_limits_and_trailing (test_data.DataTests.test_gzip_interop_limits_and_trailing) ... ok
+test_non_unicode_and_explicit_encodings (test_data.DataTests.test_non_unicode_and_explicit_encodings) ... ok
+test_signed_width_boundaries (test_data.DataTests.test_signed_width_boundaries) ... ok
+test_source_language_data_types (test_data.DataTests.test_source_language_data_types) ... ok
+test_zero_copy_wire_and_corruption (test_data.DataTests.test_zero_copy_wire_and_corruption) ... ok
+test_native_rejects_invalid_bytes_and_expansion (test_data.NativeDataTests.test_native_rejects_invalid_bytes_and_expansion) ... ok
+test_python_frame_and_all_signed_widths_native (test_data.NativeDataTests.test_python_frame_and_all_signed_widths_native) ... ok
+test_wire_exact_interop_and_gzip (test_data.NativeDataTests.test_wire_exact_interop_and_gzip) ... ok
+test_adaptive_pages_and_bounded_cache (test_data.PageTests.test_adaptive_pages_and_bounded_cache) ... ok
+test_incompressible_raw_fallback (test_data.PageTests.test_incompressible_raw_fallback) ... ok
+test_language_native_compute (test_integration.IntegrationTests.test_language_native_compute) ... ok
+test_policy_native_requires_opaque_value (test_integration.IntegrationTests.test_policy_native_requires_opaque_value) ... ok
+test_ast_and_types (test_lang.LanguageTests.test_ast_and_types) ... ok
+test_conditional_return_and_short_circuit (test_lang.LanguageTests.test_conditional_return_and_short_circuit) ... ok
+test_credential_heuristic_never_echoes_value (test_lang.LanguageTests.test_credential_heuristic_never_echoes_value) ... ok
+test_functions_loops_inference_and_output (test_lang.LanguageTests.test_functions_loops_inference_and_output) ... ok
+test_immutability_and_scope (test_lang.LanguageTests.test_immutability_and_scope) ... ok
+test_list_and_native_opaque_types (test_lang.LanguageTests.test_list_and_native_opaque_types) ... ok
+test_native_result_validation_and_masked_failure (test_lang.LanguageTests.test_native_result_validation_and_masked_failure) ... ok
+test_resource_limits_and_failures (test_lang.LanguageTests.test_resource_limits_and_failures) ... ok
+test_static_type_diagnostics (test_lang.LanguageTests.test_static_type_diagnostics) ... ok
+test_metadata_and_age (test_security.CSRFTests.test_metadata_and_age) ... ok
+test_origin_bypasses (test_security.CSRFTests.test_origin_bypasses) ... ok
+test_valid_and_safe (test_security.CSRFTests.test_valid_and_safe) ... ok
+test_wrong_session_or_token (test_security.CSRFTests.test_wrong_session_or_token) ... ok
+test_actual_socket_connect_uses_pinned_address_and_sni (test_security.NetworkTests.test_actual_socket_connect_uses_pinned_address_and_sni) ... ok
+test_credential_handle_binding (test_security.NetworkTests.test_credential_handle_binding) ... ok
+test_deny_by_default (test_security.NetworkTests.test_deny_by_default) ... ok
+test_policy_capability_binding (test_security.NetworkTests.test_policy_capability_binding) ... ok
+test_resolution_rejects_special_and_mixed (test_security.NetworkTests.test_resolution_rejects_special_and_mixed) ... ok
+test_tls_pinning_no_network (test_security.NetworkTests.test_tls_pinning_no_network) ... ok
+test_csv_formula_rejection (test_security.UploadTests.test_csv_formula_rejection) ... ok
+test_fail_closed_scanner_and_schema (test_security.UploadTests.test_fail_closed_scanner_and_schema) ... ok
+test_json_canonical_and_attestation (test_security.UploadTests.test_json_canonical_and_attestation) ... ok
+test_mime_filename_and_malformed_formats (test_security.UploadTests.test_mime_filename_and_malformed_formats) ... ok
+test_conflicting_fixes_require_manual_review (test_supply.SupplyTests.test_conflicting_fixes_require_manual_review) ... ok
+test_json_roundtrip_and_duplicate_rejection (test_supply.SupplyTests.test_json_roundtrip_and_duplicate_rejection) ... ok
+test_sbom_hashes_sources (test_supply.SupplyTests.test_sbom_hashes_sources) ... ok
+test_signed_advisories_reject_tampering (test_supply.SupplyTests.test_signed_advisories_reject_tampering) ... ok
+test_supplied_exact_match_is_not_clean_claim (test_supply.SupplyTests.test_supplied_exact_match_is_not_clean_claim) ... ok
+test_verified_local_patch_staging (test_supply.SupplyTests.test_verified_local_patch_staging) ... ok
+test_booleans_short_circuit_lists_and_sort (test_vm_integration.VMIntegration.test_booleans_short_circuit_lists_and_sort) ... ok
+test_compiled_artifact_reproducible (test_vm_integration.VMIntegration.test_compiled_artifact_reproducible) ... ok
+test_loops_recursion_and_scope (test_vm_integration.VMIntegration.test_loops_recursion_and_scope) ... ok
+test_original_program (test_vm_integration.VMIntegration.test_original_program) ... ok
+test_runtime_rejects_opaque_print_and_bad_types (test_vm_integration.VMIntegration.test_runtime_rejects_opaque_print_and_bad_types) ... ok
+test_step_budget (test_vm_integration.VMIntegration.test_step_budget) ... ok
+test_unicode_and_modulo (test_vm_integration.VMIntegration.test_unicode_and_modulo) ... ok
+test_verifier_rejects_hostile_artifact (test_vm_integration.VMIntegration.test_verifier_rejects_hostile_artifact) ... ok
+
+----------------------------------------------------------------------
+Ran 77 tests in 18.101s
+
+OK
+
+Native compact-data benchmark:
+values=250000 int64_payload=2000000 packed_wire=500016 json_wire=1532548 gzip_wire=500189
+JSON integer encode median_ms=4.039064
+VPK1 pack and serialize median_ms=0.386811
+JSON integer decode to int64 vector median_ms=3.211960
+VPK1 validate zero-copy view median_ms=0.165058
+VPK1 validate and materialize int64 vector median_ms=0.195844
+VPK1 in-memory gzip median_ms=11.208474
+VPK1 bounded in-memory inflate median_ms=0.178148
+verified sink=1249110
+
+Python compact-data benchmark:
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.16",
+  "count": 250000,
+  "range": "signed random integers -30000..30000",
+  "rounds": 9,
+  "retained_size_bytes": {
+    "Python_list_and_unique_int_objects": 9032524,
+    "Int64_typed_array": 2000080,
+    "Vanta_packed_object_and_frame": 500113
+  },
+  "width_bytes": 2,
+  "wire_size_bytes": {
+    "JSON": 1532092,
+    "VPK1": 500016,
+    "VPK1_gzip_level3": 500189,
+    "JSON_gzip_level3": 708731
+  },
+  "structured_wire_size_bytes": {
+    "VPK1": 250016,
+    "VPK1_gzip_level3": 1699
+  },
+  "timings": {
+    "JSON_encode": {
+      "median_ms": 16.004916,
+      "samples_ms": [
+        19.427115,
+        14.172208,
+        15.749622,
+        14.045728,
+        16.004916,
+        14.250807,
+        21.637871,
+        18.649271,
+        16.516445
+      ]
+    },
+    "Pack_build_and_serialize": {
+      "median_ms": 20.980766,
+      "samples_ms": [
+        21.503553,
+        20.980766,
+        24.26172,
+        21.417103,
+        19.236044,
+        23.299603,
+        20.903144,
+        19.083794,
+        19.756997
+      ]
+    },
+    "Already_packed_frame_reuse": {
+      "median_ms": 0.0002,
+      "samples_ms": [
+        0.00036,
+        0.00033,
+        0.0002,
+        0.00017,
+        0.00018,
+        0.0002,
+        0.00023,
+        0.00018,
+        0.000201
+      ]
+    },
+    "JSON_decode_to_list": {
+      "median_ms": 21.909553,
+      "samples_ms": [
+        18.338965,
+        28.922473,
+        25.572711,
+        21.403442,
+        26.129879,
+        31.379453,
+        18.361958,
+        21.909553,
+        19.399459
+      ]
+    },
+    "VPK1_validate_zero_copy_view": {
+      "median_ms": 0.138258,
+      "samples_ms": [
+        0.127222,
+        0.765411,
+        0.277878,
+        0.170036,
+        0.125769,
+        0.125148,
+        0.138258,
+        0.17324,
+        0.129334
+      ]
+    },
+    "VPK1_decode_materialize_list": {
+      "median_ms": 21.590214,
+      "samples_ms": [
+        20.15165,
+        62.241801,
+        24.088519,
+        25.925001,
+        19.288202,
+        21.908842,
+        20.52367,
+        19.73967,
+        21.590214
+      ]
+    },
+    "VPK1_decode_typed_array": {
+      "median_ms": 0.174503,
+      "samples_ms": [
+        0.696988,
+        0.16599,
+        0.18647,
+        0.174503,
+        0.139319,
+        0.151267,
+        0.183165,
+        0.15293,
+        0.189555
+      ]
+    },
+    "Gzip_compress": {
+      "median_ms": 14.475898,
+      "samples_ms": [
+        15.788883,
+        14.567657,
+        15.283012,
+        12.900139,
+        11.61793,
+        16.675006,
+        14.47039,
+        13.383115,
+        14.475898
+      ]
+    },
+    "Gzip_bounded_decompress": {
+      "median_ms": 0.234002,
+      "samples_ms": [
+        0.211899,
+        0.334894,
+        0.240271,
+        0.155974,
+        0.234002,
+        0.337688,
+        0.15342,
+        0.346992,
+        0.15293
+      ]
+    }
+  },
+  "notes": "Retained size estimates via sys.getsizeof; not RSS or allocation peaks. VPK1 reusable wire view avoids list materialization; times for full materialization reported separately. Random int payload and structured repeated payload are distinct. Gzip ratio depends on entropy."
+}
+
+Adaptive cold pages:
+{
+  "raw_payload_bytes": 250000,
+  "stored_payload_bytes": 1972,
+  "compressed_pages": 4,
+  "cache_budget_bytes": 65536,
+  "cached_after_reads_bytes": 65536
+}

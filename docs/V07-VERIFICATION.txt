@@ -1,0 +1,23 @@
+g++ (Debian 14.2.0-19) 14.2.0
+Native suite results:
+runtime/build/test_verify
+VVM execution tests passed: 32
+parallel tests passed (ordering, single worker, empty, bounded work, 100k items, signed overflow, partition failure)
+scratch arena tests passed (alignment, bounds, nesting, exception rollback, allocator propagation)
+packed kernel checks passed: 93
+paged data and gzip stream: 118 checks passed
+columnar scan and wire tests passed: 129
+fast codec checks passed: 280 (libzstd 1.5.7)
+compact text tests passed; cell bytes=32 inline bytes=23 vs std::string=32
+SIMD checks passed: 1287 backend=avx512
+SIMD checks passed: 893 backend=scalar
+bounded reusable worker pool checks passed
+parallel packed dot tests passed
+TLS 1.3 transport tests passed: 52 checks; OpenSSL 3.5.10 1 Dec 2026
+
+----------------------------------------------------------------------
+Ran 113 tests in 66.167s
+
+OK
+Optional DB vendor drivers not installed or live-tested; 113 includes SQLite and mock contracts.
+ARM/macOS native builds not verified; Rust compiler unavailable.

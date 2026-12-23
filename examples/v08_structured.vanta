@@ -1,0 +1,34 @@
+// Illustrative typed policy, not a real credit decision.
+record Application { amount:Int, enabled:Bool }
+enum Decision { Approve, Review, Decline }
+
+fn decide(a:Application)->Decision {
+    if not a.enabled { return Decision.Decline; }
+    if a.amount>100 { return Decision.Review; }
+    return Decision.Approve;
+}
+
+fn identity[T](x:T)->T { return x; }
+
+fn main() {
+    let a=Application(80,true);
+    print(a.amount);
+    print(a.enabled);
+    match decide(a) {
+        Decision.Approve { print("approved"); }
+        Decision.Review { print("review"); }
+        Decision.Decline { print("declined"); }
+    }
+
+    let pair:Tuple[Int,Int]=(10,20);
+    print(pair.second);
+    let limits:Map[Int,Int]=mapInts([10,500,20,1000]);
+    match mapGet(limits,20) {
+        Ok(limit) { print(limit); }
+        Err(key) { print(key); }
+    }
+    let keys:Set[Int]=setInts([10,20]);
+    print(setContains(keys,10));
+    print(identity[Int](42));
+    print(identity[Bool](true));
+}

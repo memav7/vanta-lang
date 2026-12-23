@@ -1,0 +1,10 @@
+// Integer vector operations retain exact signed 64-bit checks.
+fn main() {
+    let a=packInts([-128,127,2,3,4]);
+    let b=packInts([3,4,-5,6,7]);
+    print(packedVectorSum(a));
+    print(packedVectorSumSquares(a));
+    print(packedDot(a,b));
+    print(packedToList(packedVectorAdd(a,b)));
+    print(packedSumWhere(a,b,0,10));
+}

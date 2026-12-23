@@ -1,0 +1,31 @@
+g++ (Debian 14.2.0-19) 14.2.0
+n=1000000 width=1 backend=avx512 packed_dot_input_bytes=2000032 resident_int64_dot_input_bytes=16000000 auxiliary_SIMD_payload_bytes=0
+add_result_width=2 add_result_wire_bytes=2000016
+strict scalar packed dot median_ms=1.099579 checksum=2263497
+portable packed dot (compiler auto-vectorization allowed) median_ms=0.110998 checksum=2263497
+Vanta 0.7 explicit SIMD packed dot median_ms=0.056385 checksum=2263497
+C++ resident typed dot median_ms=0.112870 checksum=2263497
+C++ unpack+int64 dot median_ms=6.546337 checksum=2263497
+C++ resident int64 dot median_ms=0.900739 checksum=2263497
+Vanta 0.6 portable packed squares median_ms=0.097517 checksum=5466541067
+Vanta 0.7 explicit SIMD packed squares median_ms=0.055164 checksum=5466541067
+Vanta 0.6 portable packed sum median_ms=0.091458 checksum=-522955
+Vanta 0.7 explicit SIMD packed sum median_ms=0.044377 checksum=-522955
+unpack+int64 add+pack (includes allocation, frame CRC) median_ms=8.948010 checksum=2854324308
+Vanta 0.7 direct adaptive packed add (includes allocation, frame CRC) median_ms=1.284087 checksum=2854324308
+n=1000000 width=2 backend=avx512 packed_dot_input_bytes=4000032 resident_int64_dot_input_bytes=16000000 auxiliary_SIMD_payload_bytes=0
+add_result_width=4 add_result_wire_bytes=4000016
+strict scalar packed dot median_ms=1.522417 checksum=132854959217
+portable packed dot (compiler auto-vectorization allowed) median_ms=0.233632 checksum=132854959217
+Vanta 0.7 explicit SIMD packed dot median_ms=0.091859 checksum=132854959217
+C++ resident typed dot median_ms=0.177898 checksum=132854959217
+C++ unpack+int64 dot median_ms=2.112547 checksum=132854959217
+C++ resident int64 dot median_ms=0.920929 checksum=132854959217
+Vanta 0.6 portable packed squares median_ms=0.140382 checksum=358244301353360
+Vanta 0.7 explicit SIMD packed squares median_ms=0.055494 checksum=358244301353360
+Vanta 0.6 portable packed sum median_ms=0.130677 checksum=-6273398
+Vanta 0.7 explicit SIMD packed sum median_ms=0.041643 checksum=-6273398
+unpack+int64 add+pack (includes allocation, frame CRC) median_ms=5.447949 checksum=1493659639
+Vanta 0.7 direct adaptive packed add (includes allocation, frame CRC) median_ms=1.955880 checksum=1493659639
+backend=avx512 mode=packed max_rss_raw=5532 checksum=132854959217
+backend=avx512 mode=materialized max_rss_raw=21136 checksum=132854959217

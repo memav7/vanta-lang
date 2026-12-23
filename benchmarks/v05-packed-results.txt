@@ -1,0 +1,9 @@
+n=1000000 width=2 packed_wire_bytes=2000016 materialized_vector_capacity_bytes=8000000 direct_extra_payload_allocation_bytes=0
+Vanta 0.5 packed sum median_ms=0.151768 checksum=-638197
+Vanta 0.4 unpack + checked C++ vector sum median_ms=0.773564 checksum=-638197
+C++ resident int64 vector sum median_ms=0.118308 checksum=-638197
+Vanta 0.5 packed sumSquares median_ms=0.185439 checksum=300048163117425
+Vanta 0.4 unpack + checked C++ vector sumSquares median_ms=0.691760 checksum=300048163117425
+C++ resident int64 vector sumSquares median_ms=0.157998 checksum=300048163117425
+mode=packed max_rss_raw=3472 checksum=300048163117425
+mode=materialized max_rss_raw=11408 checksum=300048163117425

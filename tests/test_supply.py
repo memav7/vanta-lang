@@ -1,0 +1,75 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from vanta.supply import atomic_json, audit, patch_plan, read_json, sbom, verify_signed_json
+
+class SupplyTests(unittest.TestCase):
+    def test_sbom_hashes_sources(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            (root / "main.vanta").write_text("fn main() {}")
+            result = sbom(root)
+            self.assertEqual(result["bomFormat"], "CycloneDX")
+            item = next(x for x in result["components"] if x["name"] == "main.vanta")
+            self.assertEqual(len(item["hashes"][0]["content"]), 64)
+
+    def test_supplied_exact_match_is_not_clean_claim(self):
+        bom = {"components": [{"type":"library","name":"Example_pkg","version":"1.0","purl":"pkg:pypi/example-pkg@1.0"}]}
+        feed = {"schema":"vanta-advisories-1","source":"synthetic test dataset","advisories":[{"id":"TEST-1","package":"example-pkg","affected":["1.0"],"fixed":"1.1","severity":"high"}]}
+        report = audit(bom, feed)
+        self.assertEqual(report["match_count"], 1)
+        self.assertEqual(patch_plan(report)["proposals"][0]["candidate"], "1.1")
+        self.assertEqual(patch_plan(report)["status"], "PLAN_ONLY")
+
+    def test_conflicting_fixes_require_manual_review(self):
+        report = {"findings":[{"package":"p","installed":"1","fixed":"2"},{"package":"p","installed":"1","fixed":None}]}
+        self.assertIsNone(patch_plan(report)["proposals"][0]["candidate"])
+
+    def test_json_roundtrip_and_duplicate_rejection(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t)/"data.json"
+            atomic_json(p, {"a":1})
+            self.assertEqual(read_json(p), {"a":1})
+            p.write_text('{"a":1,"a":2}')
+            with self.assertRaises(ValueError):
+                read_json(p)
+
+    def test_signed_advisories_reject_tampering(self):
+        try:
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+            from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+            from cryptography.exceptions import InvalidSignature
+        except ImportError:
+            self.skipTest("optional cryptography unavailable")
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "advisory.json"; s = Path(t) / "sig"; k = Path(t) / "public.pem"
+            p.write_text('{"schema":"vanta-advisories-1","advisories":[]}')
+            key = Ed25519PrivateKey.generate()
+            s.write_bytes(key.sign(p.read_bytes()))
+            k.write_bytes(key.public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo))
+            self.assertEqual(verify_signed_json(p,s,k)["advisories"], [])
+            p.write_text('{"advisories":[]}')
+            with self.assertRaises(InvalidSignature):
+                verify_signed_json(p,s,k)
+
+    def test_verified_local_patch_staging(self):
+        from vanta.supply import stage_patch, sha256_file
+        from zipfile import ZipFile
+        try:
+            import packaging
+        except ImportError:
+            self.skipTest("packaging optional")
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            wheel = root / "example_pkg-1.1-py3-none-any.whl"
+            with ZipFile(wheel, "w") as z:
+                z.writestr("example_pkg-1.1.dist-info/METADATA", "Metadata-Version: 2.1\nName: example-pkg\nVersion: 1.1\n")
+            b = {"components":[{"type":"library","name":"example-pkg","version":"1.0","purl":"pkg:pypi/example-pkg@1.0"}]}
+            feed = {"schema":"vanta-advisories-1","advisories":[{"id":"SYNTHETIC","package":"example-pkg","affected":["1.0"],"fixed":"1.1","artifact":{"filename":wheel.name,"sha256":sha256_file(wheel)}}]}
+            result = stage_patch(b, feed, root)
+            self.assertEqual(result["artifacts"][0]["version"],"1.1")
+            self.assertEqual(result["status"], "STAGED_MANIFEST_ONLY")
+            wheel.write_bytes(b"tampered")
+            with self.assertRaises(ValueError):
+                stage_patch(b, feed, root)

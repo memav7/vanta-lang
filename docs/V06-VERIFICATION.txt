@@ -1,0 +1,15 @@
+Vanta 0.6.0 verification (Linux x86_64, GCC 14.2, Python 3.12)
+Full make test: 98 Python tests completed, no failures.
+Nine native suites:
+- verifier 15 test groups
+- native VM execution 32 checks
+- parallel scheduler passed
+- scratch arena passed
+- packed kernels 93 checks
+- paging/streaming 118 checks
+- columnar 129 checks
+- Zstandard 280 checks, libzstd 1.5.7
+- inline/shared compact text passed, 32-byte Text, 23 inline bytes.
+Columnar and Zstandard native agent tests also passed ASan+UBSan with
+LeakSanitizer disabled in the restricted environment. Independent security
+review and production testing remain necessary.

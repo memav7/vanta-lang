@@ -1,0 +1,4 @@
+fn main() {
+    let values: List[Int] = [7, 4, 9, 2, 4];
+    print(parallelSquares(values));
+}

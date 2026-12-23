@@ -1,0 +1,9 @@
+values=250000 int64_payload=2000000 packed_wire=500016 json_wire=1532548 gzip_wire=500189
+JSON integer encode median_ms=4.039064
+VPK1 pack and serialize median_ms=0.386811
+JSON integer decode to int64 vector median_ms=3.211960
+VPK1 validate zero-copy view median_ms=0.165058
+VPK1 validate and materialize int64 vector median_ms=0.195844
+VPK1 in-memory gzip median_ms=11.208474
+VPK1 bounded in-memory inflate median_ms=0.178148
+verified sink=1249110

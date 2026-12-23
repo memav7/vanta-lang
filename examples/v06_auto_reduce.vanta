@@ -1,0 +1,16 @@
+// This ordinary loop is recognized by the AOT optimizer.
+fn squares(xs:List[Int])->Int {
+    var total=0;
+    for x in xs { total=total+x*x; }
+    return total;
+}
+fn main() {
+    let values=[1,-2,3,4,5];
+    let snapshot=values;
+    print(squares(snapshot));
+    var label="An immutable long string with Café";
+    let previous=label;
+    label="updated";
+    print(previous);
+    print(label);
+}

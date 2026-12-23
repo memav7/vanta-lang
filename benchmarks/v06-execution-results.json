@@ -1,0 +1,194 @@
+{
+  "method": "native probe child wall time includes fork/exec, CLI input parsing and stdout; child wait4 high-water RSS; nine shuffled measured trials by default; verified checksums; exact prior-release source built with same flags; input generation excluded",
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "rounds": 9,
+  "workloads": {
+    "automatic_square_reduction": {
+      "expected": "1218469169991780",
+      "parameters": {
+        "elements": 90000,
+        "passes": 45
+      },
+      "metrics": {
+        "v0.5": {
+          "median_ms": 22.168424,
+          "median_peak_rss_bytes": 3407872,
+          "samples": [
+            {
+              "ms": 35.743931,
+              "peak_rss_bytes": 3407872
+            },
+            {
+              "ms": 33.73577,
+              "peak_rss_bytes": 3407872
+            },
+            {
+              "ms": 20.718626,
+              "peak_rss_bytes": 3407872
+            },
+            {
+              "ms": 26.296709,
+              "peak_rss_bytes": 3407872
+            },
+            {
+              "ms": 22.168424,
+              "peak_rss_bytes": 3407872
+            },
+            {
+              "ms": 22.512043,
+              "peak_rss_bytes": 3407872
+            },
+            {
+              "ms": 21.845582,
+              "peak_rss_bytes": 3407872
+            },
+            {
+              "ms": 19.668201,
+              "peak_rss_bytes": 3407872
+            },
+            {
+              "ms": 19.804136,
+              "peak_rss_bytes": 3407872
+            }
+          ]
+        },
+        "v0.6": {
+          "median_ms": 16.693772,
+          "median_peak_rss_bytes": 3407872,
+          "samples": [
+            {
+              "ms": 17.517555,
+              "peak_rss_bytes": 3407872
+            },
+            {
+              "ms": 14.936209,
+              "peak_rss_bytes": 3407872
+            },
+            {
+              "ms": 18.87899,
+              "peak_rss_bytes": 3407872
+            },
+            {
+              "ms": 18.90557,
+              "peak_rss_bytes": 3407872
+            },
+            {
+              "ms": 14.557348,
+              "peak_rss_bytes": 3407872
+            },
+            {
+              "ms": 19.358078,
+              "peak_rss_bytes": 3407872
+            },
+            {
+              "ms": 16.693772,
+              "peak_rss_bytes": 3407872
+            },
+            {
+              "ms": 15.151506,
+              "peak_rss_bytes": 3407872
+            },
+            {
+              "ms": 15.093007,
+              "peak_rss_bytes": 3407872
+            }
+          ]
+        }
+      }
+    },
+    "recursive_text_snapshots": {
+      "expected": "4194864",
+      "parameters": {
+        "text_bytes": 524288,
+        "depth": 70,
+        "passes": 8
+      },
+      "metrics": {
+        "v0.5": {
+          "median_ms": 281.396442,
+          "median_peak_rss_bytes": 76627968,
+          "samples": [
+            {
+              "ms": 281.396442,
+              "peak_rss_bytes": 76632064
+            },
+            {
+              "ms": 208.892071,
+              "peak_rss_bytes": 76627968
+            },
+            {
+              "ms": 289.366901,
+              "peak_rss_bytes": 76627968
+            },
+            {
+              "ms": 386.875503,
+              "peak_rss_bytes": 76627968
+            },
+            {
+              "ms": 276.900353,
+              "peak_rss_bytes": 76632064
+            },
+            {
+              "ms": 353.37571,
+              "peak_rss_bytes": 76632064
+            },
+            {
+              "ms": 216.985916,
+              "peak_rss_bytes": 76623872
+            },
+            {
+              "ms": 386.983582,
+              "peak_rss_bytes": 76627968
+            },
+            {
+              "ms": 265.051964,
+              "peak_rss_bytes": 76627968
+            }
+          ]
+        },
+        "v0.6": {
+          "median_ms": 2.505101,
+          "median_peak_rss_bytes": 2359296,
+          "samples": [
+            {
+              "ms": 6.464223,
+              "peak_rss_bytes": 2359296
+            },
+            {
+              "ms": 4.360458,
+              "peak_rss_bytes": 2359296
+            },
+            {
+              "ms": 2.023413,
+              "peak_rss_bytes": 2359296
+            },
+            {
+              "ms": 3.13461,
+              "peak_rss_bytes": 2359296
+            },
+            {
+              "ms": 1.815939,
+              "peak_rss_bytes": 2359296
+            },
+            {
+              "ms": 2.010865,
+              "peak_rss_bytes": 2359296
+            },
+            {
+              "ms": 2.751672,
+              "peak_rss_bytes": 2359296
+            },
+            {
+              "ms": 2.148107,
+              "peak_rss_bytes": 2359296
+            },
+            {
+              "ms": 2.505101,
+              "peak_rss_bytes": 2359296
+            }
+          ]
+        }
+      }
+    }
+  }
+}

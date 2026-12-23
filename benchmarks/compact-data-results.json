@@ -1,0 +1,152 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.16",
+  "count": 250000,
+  "range": "signed random integers -30000..30000",
+  "rounds": 9,
+  "retained_size_bytes": {
+    "Python_list_and_unique_int_objects": 9032524,
+    "Int64_typed_array": 2000080,
+    "Vanta_packed_object_and_frame": 500113
+  },
+  "width_bytes": 2,
+  "wire_size_bytes": {
+    "JSON": 1532092,
+    "VPK1": 500016,
+    "VPK1_gzip_level3": 500189,
+    "JSON_gzip_level3": 708731
+  },
+  "structured_wire_size_bytes": {
+    "VPK1": 250016,
+    "VPK1_gzip_level3": 1699
+  },
+  "timings": {
+    "JSON_encode": {
+      "median_ms": 16.004916,
+      "samples_ms": [
+        19.427115,
+        14.172208,
+        15.749622,
+        14.045728,
+        16.004916,
+        14.250807,
+        21.637871,
+        18.649271,
+        16.516445
+      ]
+    },
+    "Pack_build_and_serialize": {
+      "median_ms": 20.980766,
+      "samples_ms": [
+        21.503553,
+        20.980766,
+        24.26172,
+        21.417103,
+        19.236044,
+        23.299603,
+        20.903144,
+        19.083794,
+        19.756997
+      ]
+    },
+    "Already_packed_frame_reuse": {
+      "median_ms": 0.0002,
+      "samples_ms": [
+        0.00036,
+        0.00033,
+        0.0002,
+        0.00017,
+        0.00018,
+        0.0002,
+        0.00023,
+        0.00018,
+        0.000201
+      ]
+    },
+    "JSON_decode_to_list": {
+      "median_ms": 21.909553,
+      "samples_ms": [
+        18.338965,
+        28.922473,
+        25.572711,
+        21.403442,
+        26.129879,
+        31.379453,
+        18.361958,
+        21.909553,
+        19.399459
+      ]
+    },
+    "VPK1_validate_zero_copy_view": {
+      "median_ms": 0.138258,
+      "samples_ms": [
+        0.127222,
+        0.765411,
+        0.277878,
+        0.170036,
+        0.125769,
+        0.125148,
+        0.138258,
+        0.17324,
+        0.129334
+      ]
+    },
+    "VPK1_decode_materialize_list": {
+      "median_ms": 21.590214,
+      "samples_ms": [
+        20.15165,
+        62.241801,
+        24.088519,
+        25.925001,
+        19.288202,
+        21.908842,
+        20.52367,
+        19.73967,
+        21.590214
+      ]
+    },
+    "VPK1_decode_typed_array": {
+      "median_ms": 0.174503,
+      "samples_ms": [
+        0.696988,
+        0.16599,
+        0.18647,
+        0.174503,
+        0.139319,
+        0.151267,
+        0.183165,
+        0.15293,
+        0.189555
+      ]
+    },
+    "Gzip_compress": {
+      "median_ms": 14.475898,
+      "samples_ms": [
+        15.788883,
+        14.567657,
+        15.283012,
+        12.900139,
+        11.61793,
+        16.675006,
+        14.47039,
+        13.383115,
+        14.475898
+      ]
+    },
+    "Gzip_bounded_decompress": {
+      "median_ms": 0.234002,
+      "samples_ms": [
+        0.211899,
+        0.334894,
+        0.240271,
+        0.155974,
+        0.234002,
+        0.337688,
+        0.15342,
+        0.346992,
+        0.15293
+      ]
+    }
+  },
+  "notes": "Retained size estimates via sys.getsizeof; not RSS or allocation peaks. VPK1 reusable wire view avoids list materialization; times for full materialization reported separately. Random int payload and structured repeated payload are distinct. Gzip ratio depends on entropy."
+}
