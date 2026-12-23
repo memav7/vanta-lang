@@ -1,0 +1,17 @@
+Integrated RC3–RC5 candidate verification on Linux x86-64, GCC 14.2, Python 3.12.
+
+make -j2 test portability-regression:
+  Python: 183 tests, 182 pass, 1 skip (optional PyMongo unavailable).
+  Native: 15 C++ test executables and C11 embedding ABI suite pass.
+  Portable parser and MAX_INPUT macro simulation pass.
+  19 verifier groups and 49 VM execution checks pass.
+  RC3 and RC4 targeted tests also passed separately during development.
+  Earlier stage commits were not each rebuilt in clean isolated worktrees.
+
+ASan/UBSan: verifier, execution and arena tests pass with ASAN_OPTIONS=detect_leaks=0 and UBSAN_OPTIONS=halt_on_error=1. LeakSanitizer cannot run under this environment's tracing; full leak checking remains a CI gate.
+LibFuzzer harness compiles as C++ object; Clang/libFuzzer unavailable locally, actual fuzz run pending CI. Existing Python mutation tests passed.
+
+Examples: python3 -m vanta run examples/rc3_collections.vanta --engine vm; python3 -m examples.rc4_secure_stream (both pass).
+Public macOS/ARM64 runners, external database integration, independent security review, deployable sandbox enforcement, and complete artifact signing/SBOM are not verified in this run.
+
+Final RC5 benchmark harness revision: 5 dedicated tests pass (one additional test after the integrated 183-test run); cold runs and codec raw data are in benchmarks/.

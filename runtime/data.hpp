@@ -93,16 +93,36 @@ struct Packed {
     unsigned width=1;
 };
 inline uLong crc(uLong initial,const Octet* p,std::size_t n);
+namespace wire_detail {
+// Dispatch once by width: each row writes exactly W bytes. Explicit shifts
+// preserve the little-endian wire format even on a big-endian host and avoid
+// alignment-dependent stores or pointer aliasing.
+template<unsigned W> inline void encode_values(Octet* out,const std::vector<I>& xs) {
+    static_assert(W==1||W==2||W==4||W==8,"unsupported packed width");
+    for (std::size_t i=0;i<xs.size();++i) {
+        const auto u=static_cast<std::uint64_t>(xs[i]);
+        for(unsigned j=0;j<W;++j)out[i*W+j]=static_cast<Octet>(u>>(8*j));
+    }
+}
+}
 inline Packed pack(const std::vector<I>& xs) {
     need(xs.size()<=MaxCount,"packed count limit");I lo=0,hi=0;
     for(auto x:xs){lo=std::min(lo,x);hi=std::max(hi,x);}
     unsigned w=width_for(lo,hi);need(xs.size()<=MaxBytes/w,"packed size limit");
     // Construct the immutable wire image directly: one buffer allocation,
     // then both the logical packed payload and serialized frame share storage.
-    std::vector<Octet> data;data.reserve(Header+xs.size()*w);
-    for(char c:std::string("VPK1"))data.push_back(static_cast<Octet>(c));
-    data.push_back(static_cast<Octet>(w));data.push_back(0);addle(data,0,2);addle(data,xs.size(),4);addle(data,0,4);
-    for(auto x:xs)addle(data,static_cast<std::uint64_t>(x),w);
+    // Size once; no per-byte capacity/size updates in the hot encode loop.
+    // Value-initialization initializes flags, reserved bytes, and the CRC slot.
+    std::vector<Octet> data(Header+xs.size()*w);
+    data[0]='V';data[1]='P';data[2]='K';data[3]='1';data[4]=static_cast<Octet>(w);
+    for(unsigned j=0;j<4;++j)data[8+j]=static_cast<Octet>(xs.size()>>(8*j));
+    auto* payload=data.data()+Header;
+    switch(w) {
+        case 1:wire_detail::encode_values<1>(payload,xs);break;
+        case 2:wire_detail::encode_values<2>(payload,xs);break;
+        case 4:wire_detail::encode_values<4>(payload,xs);break;
+        default:wire_detail::encode_values<8>(payload,xs);break;
+    }
     auto check=crc(crc(0,data.data(),12),data.data()+Header,data.size()-Header);
     for(unsigned j=0;j<4;++j)data[12+j]=static_cast<Octet>(check>>(8*j));
     Bytes frame(std::move(data));

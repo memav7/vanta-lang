@@ -6,7 +6,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "efed0c25b16e237e2f8ec5cce4fc4ef60656cd0e9bf017f23c7321ca2b5d25a3"
+          "content": "ab2b719606a1344da601ea4e9ae6f9282e2aad574a1de1decb8378ea95189d84"
         }
       ],
       "name": ".github/workflows/verify.yml",
@@ -39,7 +39,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "4ae6ac65fd43e2c6db2975a15c7d3fd2801348cd51a77801516f5a5aabe22f65"
+          "content": "6f80a7740d8a95c16cf0b4cf1a3bbd9f448b2534a5bfdb258af7e9e8a8e5ffc3"
         }
       ],
       "name": "README.md",
@@ -285,6 +285,61 @@
         }
       ],
       "name": "benchmarks/prepared_embed.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/rc5-pack-results.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "00836605ce7d06c46b166a9936aa6190dfaba5c9ac1549c8ce5586a478bad0d9"
+        }
+      ],
+      "name": "benchmarks/rc5-pack-results.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/rc5-results.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7eb5b1a4f60ff12ad5e60532aa1f520b1a6fb9863498dd77ed9eb202447fe16c"
+        }
+      ],
+      "name": "benchmarks/rc5-results.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/rc5_measure.cpp",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2936502ef4764282f74e3c310e315189ae1a648cab50c2fc9e2e4ed4243199de"
+        }
+      ],
+      "name": "benchmarks/rc5_measure.cpp",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/rc5_pack.cpp",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1fd1cf6cd2fa0ec52bb700b68dac691769ce780b750e9123cbc2ac379c9d87fa"
+        }
+      ],
+      "name": "benchmarks/rc5_pack.cpp",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/rc5_run.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5913201d3ce9abc3e2a4b200fb17c0353667dfa0f9c47439845e9b72ec9854da"
+        }
+      ],
+      "name": "benchmarks/rc5_run.py",
       "type": "file"
     },
     {
@@ -541,6 +596,28 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:ci/fuzz.sh",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f862408b4ff9aee1b806d495d513f9c12218260af94007a70671eef793b6c534"
+        }
+      ],
+      "name": "ci/fuzz.sh",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:ci/sanitize.sh",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6d64bcc04eeaa2bb164c72eec107b83560faa9cfd369910d60666169172c9884"
+        }
+      ],
+      "name": "ci/sanitize.sh",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:ci/verify.sh",
       "hashes": [
         {
@@ -611,10 +688,54 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "49dbdf5f94cfcc5f7c621a25ff12b65667ed25732e99595539cfcf1561a8b59a"
+          "content": "b16235d178ea18e9f851a28fe42fc622298bcfc093026d34056eeb9cee59f3c7"
         }
       ],
       "name": "docs/GA-RELEASE-CHECKLIST.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/RC3-LANGUAGE-RUNTIME.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "58ce31fc0c9d81d7e428a27c8d4e967f8f42f076591c58d0bde85076ae96565b"
+        }
+      ],
+      "name": "docs/RC3-LANGUAGE-RUNTIME.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/RC4-HOST-SECURITY.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4c98fdfd6e1751c5b27e727c0768789b42b18d63f904beec8ec9757373cf78b0"
+        }
+      ],
+      "name": "docs/RC4-HOST-SECURITY.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/RC5-PERFORMANCE.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f0c708f1ebebd750e4955822178f6f3687a7eb35c332b339849807b9f8fe3789"
+        }
+      ],
+      "name": "docs/RC5-PERFORMANCE.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/RC5-VERIFICATION.txt",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ad50292632583f5bf3a571fcfb967b77adefdc0a82f89d745304c0b54a6d3562"
+        }
+      ],
+      "name": "docs/RC5-VERIFICATION.txt",
       "type": "file"
     },
     {
@@ -820,7 +941,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "ada31d398e0accc1f8bad8d045da719f3a942ae57224ad8d17da950ebf507b2e"
+          "content": "7983b1d483075f56ca8729851d19876042523fa0263379d8e915ffad559ad97f"
         }
       ],
       "name": "docs/VBC-SPEC.md",
@@ -934,6 +1055,28 @@
         }
       ],
       "name": "examples/native_parallel.vanta",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:examples/rc3_collections.vanta",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7a5500d7db84eb51a163f1c2cf9f1b6c6d46321ea73bebe6bd257b1c086fa7a3"
+        }
+      ],
+      "name": "examples/rc3_collections.vanta",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:examples/rc4_secure_stream.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a3eaee6665160c8fd388d029f097ffd2a81ce12305bb96763a1333918f258eb3"
+        }
+      ],
+      "name": "examples/rc4_secure_stream.py",
       "type": "file"
     },
     {
@@ -1095,7 +1238,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "ab3f5789d983583619f3df67625b8964338c0d21eb8d104e81c151ec81dbdff5"
+          "content": "36bcac2a3faaeb631d9b0431436020cf9b79ab3625f5ba51c6c1869dd2951eb1"
         }
       ],
       "name": "pyproject.toml",
@@ -1106,7 +1249,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "cc3e825ac68b812888da0dc859c141d81a8efbf22102b7c8fb8c740036359b2a"
+          "content": "7ea9c45d28f29a967e396cb60792e59ffb5429767996131a135e1b0cf3d95af1"
         }
       ],
       "name": "runtime/aot.hpp",
@@ -1139,7 +1282,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "3c462a577956c7894a5aece7efed4e9e69558e2925213665a94f15871d286cb5"
+          "content": "debce44555ff071d3425a66b0cebcf999961b73953a776968573effd69377ccc"
         }
       ],
       "name": "runtime/data.hpp",
@@ -1150,7 +1293,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "7d9aa34052aff0015bcfe33879a437980be32f031fdca58ed70d67eb4addc7b5"
+          "content": "d597a18851a88056ad9f1fda17791f8eedce5a201c2409230a20f5279aa56cb4"
         }
       ],
       "name": "runtime/embed.cpp",
@@ -1161,7 +1304,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "519a284be543ce1657269fe6485d1caf3c102d88542af653a4799b4b22d9db59"
+          "content": "55678f4c1b536fae79f4c7a659fe51f3aa4309012b65038b1786bd60bc3f2180"
         }
       ],
       "name": "runtime/embed.h",
@@ -1172,7 +1315,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "4ba2c9060f7384b1c5cfde4a4ce0f234adf9bba64eefae898a125e7dd5c90b03"
+          "content": "5943345703342e5126c5a714f3875484b3b64174b6d7328dd34f3ab4cf6f3edb"
         }
       ],
       "name": "runtime/execute.cpp",
@@ -1201,6 +1344,17 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:runtime/fuzz_verify.cpp",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e79decb4b2c3cf9cf13ec23db4883540eac9727f136f47de0a598046c5c4c375"
+        }
+      ],
+      "name": "runtime/fuzz_verify.cpp",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:runtime/immutable_list.hpp",
       "hashes": [
         {
@@ -1216,7 +1370,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "fc0bc979f544832016340d72da9995d9891a9b8e480b7f5d8d01a88e098fc556"
+          "content": "bd5815caabdb8f5e53d3d1e10215c0baa95fcf0036d4b9649d10ea45a23b1772"
         }
       ],
       "name": "runtime/main.cpp",
@@ -1293,7 +1447,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "5c685cf77abd1b1abed3eddbf0c0466e0d86270a006b69e593d6281e52b329e1"
+          "content": "82f12e3dfd507a6f90aa253a57f1fb37e5e760a86277417bc3057866a4c025b8"
         }
       ],
       "name": "runtime/record_value.hpp",
@@ -1348,7 +1502,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "0b8f75dfdd47de994e6f75a7ef1ca8a78226eae63d45ae3240b82a7c09f24772"
+          "content": "51493cf89b95992b7d1a38bb51704cffbb06b1533701481289c9b17d08809265"
         }
       ],
       "name": "runtime/test_execute.cpp",
@@ -1458,7 +1612,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "383caae123d5b58f7c082a6e267419a7de21d30a2a0c1130c9d6c172fd941799"
+          "content": "627c231af287e172daeaeb032f477647bb7510f91a3ad16cc7e3a771233c12fc"
         }
       ],
       "name": "runtime/test_verify.cpp",
@@ -1491,7 +1645,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "b332c70673d0c8979c65e87f13ec92c45f60ad0623c31d58aa310dbce5a6d868"
+          "content": "466d02b645d1447993282e814f9d80dcdd2939715ada66afa093cbf652425ac3"
         }
       ],
       "name": "runtime/verify.cpp",
@@ -1502,7 +1656,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "b3fc1f74ac4373655e4af27873bbd4d72af0d0f4968c2d7d3b56fa551a3d853d"
+          "content": "c90632abf5ceb73ee1cc90f8f2038210914ba9f5c67d91b9262f1603777e062c"
         }
       ],
       "name": "runtime/vvm.hpp",
@@ -1535,7 +1689,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "2b484f3665e44d578c24d6ceb961b85474c1082843c73f5ae31e33a2f72b7f4d"
+          "content": "0690f26affbac2aa2e10669c5ef46161d957cea4f48f5075a6228bae44678b3b"
         }
       ],
       "name": "tests/test_bytecode.py",
@@ -1590,7 +1744,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "cbe4133a1c7bc582be32fa55fdcf085fe083bb2e245dde75796af83d95c2d3f7"
+          "content": "6619bd0d7ebd25fb2802e44dba794c83d4fdc5035375b0cd0648d1b015898f55"
         }
       ],
       "name": "tests/test_embed_v8.py",
@@ -1630,6 +1784,39 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:tests/test_rc3_collections.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c832e90af03f521c39d28282d6f73d8be20576d08c3123ee02cbd750cf8043fc"
+        }
+      ],
+      "name": "tests/test_rc3_collections.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/test_rc4_secure_host.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c4beb163a14f55639886a8360d71b9e6744319a1c688c7c3e5e2e56f116c903b"
+        }
+      ],
+      "name": "tests/test_rc4_secure_host.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/test_rc5_benchmark.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "123c1f978c3bf51984c412b9ac88836c05e6a596f23b040c14dc8818d9ab475e"
+        }
+      ],
+      "name": "tests/test_rc5_benchmark.py",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:tests/test_regressions.py",
       "hashes": [
         {
@@ -1656,7 +1843,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "1b4f6a26ffbcf5d503b35863fedf7b9a0f69503a5979e5feebe756a82723e5cb"
+          "content": "de75fda81128803eaee681910f84e1256e3e4222df667e96701b4919e5aa496e"
         }
       ],
       "name": "tests/test_structured_v10.py",
@@ -1799,7 +1986,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "7a622687e1ee33a4b6f3ed83fb58b8f556ee2df72f7064dd309bc8dea49550d4"
+          "content": "6514abd1d354ac572d916628e2c52f0eb47ba4b3b3f245e231df6e691392f4d7"
         }
       ],
       "name": "vanta/__init__.py",
@@ -1810,7 +1997,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "75e40a1f850fa4f11b73b958484fc90cae5f55b1d254a2af38b64a14015fcfe1"
+          "content": "988163b9f99895946dbc392c28f6b3176013f3a6eb2988a0c2c649177d0dad7c"
         }
       ],
       "name": "vanta/__main__.py",
@@ -1832,7 +2019,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "fce6316b5b7ec73e9829a671ba3ce4712776b67b2474f2e67078dc96b5576429"
+          "content": "763095534baac60c1ffa35824ee8711f8d8bf6b73cee9a1507fc1acb440f2863"
         }
       ],
       "name": "vanta/aot.py",
@@ -1843,7 +2030,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "104d33abd1e56d09c7e4523d95d15cccc7fca057bb54125aa52e2663b4155f4f"
+          "content": "92f658059ed5c67d40e568953d687e56110c3b41c6021a1db6c09e2382a46532"
         }
       ],
       "name": "vanta/bytecode.py",
@@ -1898,7 +2085,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "6d0415e55303497939d0197b5bdcb140d32a8b1aae9d3154cc91399102613e33"
+          "content": "b8836d1a7dfe7e8cb29850380fef58db453432dd538757b97b9f645f3e2e314c"
         }
       ],
       "name": "vanta/embed.py",
@@ -1953,7 +2140,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "9bc3994bc2aee19c88792815700171ca07abff318ba6257a66e2315cc311073f"
+          "content": "edc6cb082b22a1f74ffc24cc6131ed53e32450ffed75eddc2a4b19265b845719"
         }
       ],
       "name": "vanta/record_native.py",
@@ -1971,11 +2158,22 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:vanta/secure_stream.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4534198f40af561457de87554ac1099a2c2f8776d85e4a9a7a1051558b394707"
+        }
+      ],
+      "name": "vanta/secure_stream.py",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:vanta/security.py",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "422313416bb528007f87f8db8f6688c55da4118b0685cdd16e5bce444f750c47"
+          "content": "bfb2dede5ffb344520390fa67ff26cb3df09d5a0e48c6769768e425a455b268a"
         }
       ],
       "name": "vanta/security.py",
@@ -1986,7 +2184,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "e7d00030f3beef0b4ecb051adb7697fd97001b9288d457678f00d657df25ed88"
+          "content": "0e8fb78d9affe43f7db9bd9416e36d010d5b5a194b7a583600e1b7a2f5a15e4b"
         }
       ],
       "name": "vanta/structured.py",
@@ -2090,6 +2288,11 @@
         "file:benchmarks/parallel_packed.cpp",
         "file:benchmarks/prepared-embed-results.json",
         "file:benchmarks/prepared_embed.py",
+        "file:benchmarks/rc5-pack-results.json",
+        "file:benchmarks/rc5-results.json",
+        "file:benchmarks/rc5_measure.cpp",
+        "file:benchmarks/rc5_pack.cpp",
+        "file:benchmarks/rc5_run.py",
         "file:benchmarks/results.json",
         "file:benchmarks/simd.cpp",
         "file:benchmarks/tls_transport.cpp",
@@ -2113,6 +2316,8 @@
         "file:benchmarks/v08_vm_dispatch.py",
         "file:benchmarks/v10-paged-misses-results.txt",
         "file:benchmarks/v10_paged_misses.cpp",
+        "file:ci/fuzz.sh",
+        "file:ci/sanitize.sh",
         "file:ci/verify.sh",
         "file:docs/AGENTS.md",
         "file:docs/AOT-PERFORMANCE.md",
@@ -2120,6 +2325,10 @@
         "file:docs/COMPACT-DATA.md",
         "file:docs/EMBEDDING.md",
         "file:docs/GA-RELEASE-CHECKLIST.md",
+        "file:docs/RC3-LANGUAGE-RUNTIME.md",
+        "file:docs/RC4-HOST-SECURITY.md",
+        "file:docs/RC5-PERFORMANCE.md",
+        "file:docs/RC5-VERIFICATION.txt",
         "file:docs/RUNTIME-BENCHMARK.md",
         "file:docs/TEST-RESULTS.txt",
         "file:docs/USAGE.md",
@@ -2149,6 +2358,8 @@
         "file:examples/hello.vanta",
         "file:examples/host_demo.py",
         "file:examples/native_parallel.vanta",
+        "file:examples/rc3_collections.vanta",
+        "file:examples/rc4_secure_stream.py",
         "file:examples/rejected-immutable.vanta",
         "file:examples/rejected-taint.vanta",
         "file:examples/runtime_stress.vanta",
@@ -2173,6 +2384,7 @@
         "file:runtime/execute.cpp",
         "file:runtime/fast_codec.hpp",
         "file:runtime/float_text.hpp",
+        "file:runtime/fuzz_verify.cpp",
         "file:runtime/immutable_list.hpp",
         "file:runtime/main.cpp",
         "file:runtime/memory.hpp",
@@ -2212,6 +2424,9 @@
         "file:tests/test_integration.py",
         "file:tests/test_lang.py",
         "file:tests/test_nosql_v7.py",
+        "file:tests/test_rc3_collections.py",
+        "file:tests/test_rc4_secure_host.py",
+        "file:tests/test_rc5_benchmark.py",
         "file:tests/test_regressions.py",
         "file:tests/test_security.py",
         "file:tests/test_structured_v10.py",
@@ -2243,6 +2458,7 @@
         "file:vanta/project.py",
         "file:vanta/record_native.py",
         "file:vanta/runtime.py",
+        "file:vanta/secure_stream.py",
         "file:vanta/security.py",
         "file:vanta/structured.py",
         "file:vanta/supply.py",
@@ -2251,7 +2467,7 @@
         "pkg:pypi/cryptography@50.0.0",
         "pkg:pypi/zstandard@0.25.0"
       ],
-      "ref": "vanta:1.0.0rc2"
+      "ref": "vanta:1.0.0rc5"
     },
     {
       "dependsOn": [
@@ -2276,10 +2492,10 @@
   ],
   "metadata": {
     "component": {
-      "bom-ref": "vanta:1.0.0rc2",
+      "bom-ref": "vanta:1.0.0rc5",
       "name": "vanta",
       "type": "application",
-      "version": "1.0.0rc2"
+      "version": "1.0.0rc5"
     },
     "properties": [
       {
