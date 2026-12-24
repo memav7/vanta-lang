@@ -46,3 +46,15 @@ Benchmarks are microbenchmarks on one Linux shared execution environment, not
 production p99 measurements. Rust tooling was unavailable. A direct C++
 reference for checked reduction is a specific algorithmic baseline, not a
 language-wide ranking; C++ can implement the same proof optimization.
+
+## Verified integrated result
+
+`make -j2 test portability-regression` completed with exit code 0 against the
+selected hybrid VM and final AOT small-list path on Linux x86-64:
+256 Python tests run, 254 passed, two optional-driver skips (DuckDB and pymongo),
+210.442 seconds. All 16 regular native/embedding executables and two portability
+checks passed, including 64 native execution cases and 20 verifier groups.
+The generated AOT signed-prefix differential harness also passed GCC UBSan.
+The additional whole native-execute ASan/UBSan run is not a completed release
+gate in this record. Actual macOS/Windows/ARM and new external-service
+integration were not qualified here.

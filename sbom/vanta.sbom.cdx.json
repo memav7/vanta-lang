@@ -39,7 +39,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "3fe2d7757dc866460eee764cdfb1bde4f3ed37584d2e8808d95220f9dc267d20"
+          "content": "ec866e3c7a0051eaa45dd0643d3892162d1da43add35fd6588fecec775802360"
         }
       ],
       "name": "README.md",
@@ -189,6 +189,61 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:benchmarks/native-core-aot-sum-results.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "26f16e670f6b45c391b4fb7e0ea15613838d56cf5b5350bc55caafc35fca1776"
+        }
+      ],
+      "name": "benchmarks/native-core-aot-sum-results.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/native-core-slot-results.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ed31184c971906c279dafe8a95bb2dc597d82825118724dd3ba72628a89252a1"
+        }
+      ],
+      "name": "benchmarks/native-core-slot-results.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/native-core-vm-concurrent-wall-results.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8941f2beec854d7e640a43b1f7ab076468968691f10153d6fde23c1541dcb093"
+        }
+      ],
+      "name": "benchmarks/native-core-vm-concurrent-wall-results.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/native-core-vm-inline-experiment-results.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d24cba8bf039f09d8b16e3651694b89b789588d0505c0361f784bd7fd5b3fb2f"
+        }
+      ],
+      "name": "benchmarks/native-core-vm-inline-experiment-results.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/native-core-vm-results.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5c3ecf548195bc889da01935c09ca27c1ec332cd1107f92b5afd0811586efd1e"
+        }
+      ],
+      "name": "benchmarks/native-core-vm-results.json",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:benchmarks/native_compact.cpp",
       "hashes": [
         {
@@ -197,6 +252,50 @@
         }
       ],
       "name": "benchmarks/native_compact.cpp",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/native_core_aot_sum.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0f57aeffe58d2944c8517a59dd7ec574efc9614303f72f4f1bd6211235cdcb4a"
+        }
+      ],
+      "name": "benchmarks/native_core_aot_sum.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/native_core_slots.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0c429ae19b7cd88aede5c62404721482123d04603f0fd97102faeb53697b691f"
+        }
+      ],
+      "name": "benchmarks/native_core_slots.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/native_core_vm.cpp",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "588186e09cddbb34bd4233ce491941aef042780318b329ede5b682d7a1b6422b"
+        }
+      ],
+      "name": "benchmarks/native_core_vm.cpp",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/native_core_vm.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f3566e741601e0b5f88ff599f61c935c8b7cc530f1e1c96717fbbd9c40886b29"
+        }
+      ],
+      "name": "benchmarks/native_core_vm.py",
       "type": "file"
     },
     {
@@ -750,6 +849,61 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:docs/NATIVE-CORE-AOT-SUM.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "dfc8f292d8d369d28456443c13523150e5cbe006d99ff4edbd820c58d201c706"
+        }
+      ],
+      "name": "docs/NATIVE-CORE-AOT-SUM.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/NATIVE-CORE-GENERICS.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "27e6c97a1b6f49ff9965e50c8c8e611d9b2d4e8e81347db10ecc26fd447831d1"
+        }
+      ],
+      "name": "docs/NATIVE-CORE-GENERICS.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/NATIVE-CORE-SLOTS.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "70f3b8359af2047cdb6a19a4f90498a814412c3a6171fbcccf0c85a824851cc7"
+        }
+      ],
+      "name": "docs/NATIVE-CORE-SLOTS.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/NATIVE-CORE-VM.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bead51bfb814010c98096b579c43e347208c124bca749a398dc5e4cdc047c0be"
+        }
+      ],
+      "name": "docs/NATIVE-CORE-VM.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/NATIVE-CORE.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "40aa1f41db5faa8abd5bacdab91a5b968413136f51396c405e14ed4a7218344f"
+        }
+      ],
+      "name": "docs/NATIVE-CORE.md",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:docs/RC3-LANGUAGE-RUNTIME.md",
       "hashes": [
         {
@@ -1234,6 +1388,17 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:examples/native_core_generics.vanta",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "42a59f5b1df1ac05467e22503155224e1ee0d8efed604fe374baa9fdd3ca4d68"
+        }
+      ],
+      "name": "examples/native_core_generics.vanta",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:examples/native_parallel.vanta",
       "hashes": [
         {
@@ -1469,7 +1634,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "7ea9c45d28f29a967e396cb60792e59ffb5429767996131a135e1b0cf3d95af1"
+          "content": "81d7d1be6ce17eff901396b84ffc3c8fe7184a7a1fb777826a95657bad1cfeaa"
         }
       ],
       "name": "runtime/aot.hpp",
@@ -1535,7 +1700,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "6f7ab7b300854d58d1585c63a0fb3ff383a3752b3efab6ac209a8c38309771c1"
+          "content": "9e579335f39b4527f79096e7af943b50dd380e8c46c9d6d171ab085b23a0a072"
         }
       ],
       "name": "runtime/execute.cpp",
@@ -1733,7 +1898,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "0298d190f054ed9d0e71c1a244427842c73b8efa6d094dad96631a51944e8adf"
+          "content": "4291124baf0ab2c8f9a470b6a9b206a272ff61266ba8e8e37651072369ed65c8"
         }
       ],
       "name": "runtime/test_execute.cpp",
@@ -2158,6 +2323,39 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:tests/test_native_core_aot_sum.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "88ae59d4525685ea423803478776884ef09e98c059821c78750b3eb4ab17cf7a"
+        }
+      ],
+      "name": "tests/test_native_core_aot_sum.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/test_native_core_generics.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f477734eefd2346ff3f77a1ddafb2bc016667aeea08e4402c2b981663f16e04a"
+        }
+      ],
+      "name": "tests/test_native_core_generics.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/test_native_core_slots.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1ca52d6a41946614a63616c64a774730f92a5b7aad18c273b231def5252eb271"
+        }
+      ],
+      "name": "tests/test_native_core_slots.py",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:tests/test_nosql_v7.py",
       "hashes": [
         {
@@ -2272,7 +2470,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "31dd90fc0768364b6df1f3b405fcc13376a572cdd79f94441dbfb185fbfde27c"
+          "content": "9897708d3796a863170f07032565a8448fe7fa5029202a327b23f618b15774c7"
         }
       ],
       "name": "tests/test_structured_v8.py",
@@ -2448,7 +2646,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "763095534baac60c1ffa35824ee8711f8d8bf6b73cee9a1507fc1acb440f2863"
+          "content": "35cac0c53877b35afda2e9c4ae3860ff927f869b7b101975d0a7a40d99485767"
         }
       ],
       "name": "vanta/aot.py",
@@ -2481,7 +2679,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "92f658059ed5c67d40e568953d687e56110c3b41c6021a1db6c09e2382a46532"
+          "content": "8772614af2215333e798fbd0f9040d269c2ed98e0af3a74638095d002deffe77"
         }
       ],
       "name": "vanta/bytecode.py",
@@ -2690,7 +2888,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "0e8fb78d9affe43f7db9bd9416e36d010d5b5a194b7a583600e1b7a2f5a15e4b"
+          "content": "cd04793c424376896b0a31ae81b9e075c4159da2198e867a938f5e307466c8b5"
         }
       ],
       "name": "vanta/structured.py",
@@ -2785,7 +2983,16 @@
         "file:benchmarks/kernel_compare.cpp",
         "file:benchmarks/memory_arena.cpp",
         "file:benchmarks/native-compact-results.txt",
+        "file:benchmarks/native-core-aot-sum-results.json",
+        "file:benchmarks/native-core-slot-results.json",
+        "file:benchmarks/native-core-vm-concurrent-wall-results.json",
+        "file:benchmarks/native-core-vm-inline-experiment-results.json",
+        "file:benchmarks/native-core-vm-results.json",
         "file:benchmarks/native_compact.cpp",
+        "file:benchmarks/native_core_aot_sum.py",
+        "file:benchmarks/native_core_slots.py",
+        "file:benchmarks/native_core_vm.cpp",
+        "file:benchmarks/native_core_vm.py",
         "file:benchmarks/native_reference.cpp",
         "file:benchmarks/native_reference.rs",
         "file:benchmarks/packed_kernels.cpp",
@@ -2836,6 +3043,11 @@
         "file:docs/GA-ISOLATION.md",
         "file:docs/GA-PROMOTION.md",
         "file:docs/GA-RELEASE-CHECKLIST.md",
+        "file:docs/NATIVE-CORE-AOT-SUM.md",
+        "file:docs/NATIVE-CORE-GENERICS.md",
+        "file:docs/NATIVE-CORE-SLOTS.md",
+        "file:docs/NATIVE-CORE-VM.md",
+        "file:docs/NATIVE-CORE.md",
         "file:docs/RC3-LANGUAGE-RUNTIME.md",
         "file:docs/RC4-HOST-SECURITY.md",
         "file:docs/RC5-PERFORMANCE.md",
@@ -2880,6 +3092,7 @@
         "file:examples/fused_reduction.vanta",
         "file:examples/hello.vanta",
         "file:examples/host_demo.py",
+        "file:examples/native_core_generics.vanta",
         "file:examples/native_parallel.vanta",
         "file:examples/rc3_collections.vanta",
         "file:examples/rc4_secure_stream.py",
@@ -2964,6 +3177,9 @@
         "file:tests/test_http_app.py",
         "file:tests/test_integration.py",
         "file:tests/test_lang.py",
+        "file:tests/test_native_core_aot_sum.py",
+        "file:tests/test_native_core_generics.py",
+        "file:tests/test_native_core_slots.py",
         "file:tests/test_nosql_v7.py",
         "file:tests/test_project_lock.py",
         "file:tests/test_rc3_collections.py",
