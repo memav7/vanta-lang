@@ -1,5 +1,7 @@
 # Vanta — security-first embedded compute language
 
+**Native-core development checkpoint:** [new runtime, compiler and language implementation](docs/NATIVE-CORE.md), [typed generic example](docs/NATIVE-CORE-GENERICS.md), [lexical slot allocator](docs/NATIVE-CORE-SLOTS.md). This is a development continuation of 1.5 foundations, not a release tag.
+
 **Development checkpoint: 1.1–1.5 foundations.** See the [implementation status and test evidence](docs/V11-V15-IMPLEMENTATION.md) and [release roadmap](docs/V11-V15-DEVELOPMENT-PLAN.md). This branch retains 1.0.0 version metadata; it is not a new minor release or GA qualification.
 
 **1.0.0 promotion build (publication pending):** [release notes](docs/RELEASE-1.0.0.md), [RC6 hardening](docs/RC6-RELEASE.md), [strict Linux isolation](docs/GA-ISOLATION.md), [release trust](docs/RELEASE-TRUST.md), [compatibility policy](docs/COMPATIBILITY.md), [remaining GA gates](docs/GA-RELEASE-CHECKLIST.md). Earlier milestones: [RC3 language/runtime](docs/RC3-LANGUAGE-RUNTIME.md), [RC4 host security](docs/RC4-HOST-SECURITY.md), [RC5 performance](docs/RC5-PERFORMANCE.md). Vanta is an embedded compute DSL, not a certified production sandbox or general-purpose Java replacement.
