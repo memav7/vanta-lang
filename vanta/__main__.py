@@ -38,6 +38,7 @@ def main(argv=None):
     for name in ("check", "run"):
         p = commands.add_parser(name)
         p.add_argument("file", type=Path)
+        p.add_argument("--locked", type=Path, help="require matching local project lock")
         p.add_argument("--db-config", type=Path, help="trusted operator manifest for source-interpreter named reads only")
         if name == "run":
             p.add_argument("--max-steps", type=int, default=100_000)
@@ -46,9 +47,11 @@ def main(argv=None):
             p.add_argument("--allocation-mib", type=int, default=64)
     p = commands.add_parser("compile", help="compile checked source to VANTA-BC 3")
     p.add_argument("file", type=Path)
+    p.add_argument("--locked", type=Path)
     p.add_argument("-o", "--output", type=Path, required=True)
     p = commands.add_parser("aot", help="compile checked subset to a standalone native executable")
     p.add_argument("file", type=Path)
+    p.add_argument("--locked", type=Path)
     p.add_argument("-o", "--output", type=Path, required=True)
     p.add_argument("--emit-cpp", action="store_true")
     p.add_argument("--native-cpu", action="store_true", help="optimize for this CPU only")
@@ -65,6 +68,10 @@ def main(argv=None):
     commands.add_parser("repl",help="interactive checked expressions")
     p=commands.add_parser("test",help="run named zero-arg Bool tests in native VVM")
     p.add_argument("file",type=Path)
+    p.add_argument("--locked",type=Path)
+    p=commands.add_parser("lock",help="write deterministic local module integrity lock")
+    p.add_argument("file",type=Path)
+    p.add_argument("-o","--output",type=Path,required=True)
     p = commands.add_parser("sbom", help="write a scoped CycloneDX source inventory")
     p.add_argument("--root", type=Path, default=Path("."))
     p.add_argument("--output", type=Path, default=Path("build/vanta.sbom.cdx.json"))
@@ -82,6 +89,11 @@ def main(argv=None):
             p.add_argument("--wheelhouse", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
+        if args.command == "lock":
+            from .project import write_project_lock
+            write_project_lock(args.file,args.output)
+            print(f"Wrote {args.output} (unsigned local module lock)")
+            return 0
         if args.command == "fmt":
             from .tooling import format_source
             with args.file.open("rb") as f:raw=f.read(262145)
@@ -93,7 +105,7 @@ def main(argv=None):
         if args.command == "test":
             from .project import load_project
             from .tooling import run_tests
-            return run_tests(load_project(args.file),native_library(),sys.stdout)
+            return run_tests(load_project(args.file,lock=args.locked),native_library(),sys.stdout)
         if args.command == "repl":
             from .tooling import repl
             repl(native_library())
@@ -104,7 +116,7 @@ def main(argv=None):
         if args.command in ("check", "run", "compile", "aot"):
             from .lang import check, run
             from .project import load_project
-            source = load_project(args.file)
+            source = load_project(args.file,lock=args.locked)
             if args.command == "aot":
                 from .aot import emit_cpp, build_native
                 if args.emit_cpp:
