@@ -128,6 +128,71 @@ int main() {
         rejects(serialization_program,"step budget","serialization CRC work charged",lim);
         lim.steps=40000;
         check(run(serialization_program,lim).empty(),"serialization within budget");
+        // Inline/heap local tables and borrowed CALL argument tails: the
+        // caller holds one live operand underneath eight ordered arguments.
+        p=program({inst("PUSHI",{"99"}),inst("PUSHI",{"1"}),inst("PUSHI",{"2"}),inst("PUSHI",{"3"}),
+            inst("PUSHI",{"4"}),inst("PUSHI",{"5"}),inst("PUSHI",{"6"}),inst("PUSHI",{"7"}),
+            inst("PUSHI",{"8"}),inst("CALL",{"wide","8"}),inst("ADD"),inst("PRINT"),inst("RET")});
+        p.functions["wide"]=func("wide",{inst("LOAD",{"0"}),inst("LOAD",{"7"}),inst("SUB"),inst("RET")},
+                                "Int",std::vector<std::string>(8,"Int"),8);
+        check(run(p)=="92\n","grown caller stack, wide callee, argument order");
+        lim=Limits{};lim.stack_items=8;
+        rejects(p,"operand stack limit","grown caller still bounded",lim);
+        lim.stack_items=9;
+        check(run(p,lim)=="92\n","grown caller exact stack bound");
+        // The consumed argument is not live on the caller stack. The
+        // unrelated caller operand remains live during nested execution.
+        p=program({inst("PUSHI",{"9"}),inst("PUSHI",{"3"}),inst("CALL",{"twice","1"}),inst("ADD"),inst("PRINT"),inst("RET")});
+        p.functions["twice"]=func("twice",{inst("LOAD",{"0"}),inst("PUSHI",{"2"}),inst("MUL"),inst("RET")},"Int",{"Int"},1);
+        lim=Limits{};lim.stack_items=2;
+        rejects(p,"operand stack limit","nested stack counts caller prefix",lim);
+        lim.stack_items=3;
+        check(run(p,lim)=="15\n","nested stack excludes consumed arguments");
+        // Returning an immutable heap payload via a callee must keep its
+        // owner alive after the borrowed argument tail has been destroyed.
+        p=program({inst("PUSHS",{"616263"}),inst("CALL",{"echo","1"}),inst("DUP"),inst("ADD"),inst("PRINT"),inst("RET")});
+        p.functions["echo"]=func("echo",{inst("LOAD",{"0"}),inst("RET")},"String",{"String"},1);
+        check(run(p)=="abcabc\n","borrowed string ownership survives return");
+        p=program({inst("CALL",{"zero","0"}),inst("PRINT"),inst("RET")});
+        p.functions["zero"]=func("zero",{inst("PUSHI",{"42"}),inst("RET")},"Int");
+        check(run(p)=="42\n","zero-argument call on an empty stack");
+        p=program({inst("PUSHI",{"12"}),inst("CALL",{"recur","1"}),inst("PRINT"),inst("RET")});
+        p.functions["recur"]=func("recur",{inst("LOAD",{"0"}),inst("PUSHI",{"0"}),inst("EQ"),inst("JF",{"6"}),
+            inst("PUSHI",{"0"}),inst("RET"),inst("LOAD",{"0"}),inst("PUSHI",{"1"}),inst("SUB"),
+            inst("CALL",{"recur","1"}),inst("RET")},"Int",{"Int"},1);
+        lim=Limits{};lim.stack_items=2;
+        check(run(p,lim)=="0\n","recursive argument ownership and stack accounting");
+        lim.frame_depth=4;
+        rejects(p,"call depth","recycled locals cannot bypass recursion bound",lim);
+        // Budget boundaries deliberately calculated in the same test on
+        // baseline and optimized VM builds; neither optimization grants
+        // free ticks or allocation credits. Printed values are comparative.
+        auto minimum=[&](bool step_limit){
+            std::size_t lo=1,hi=65536;
+            while(lo<hi){
+                auto mid=lo+(hi-lo)/2;
+                Limits testlim;
+                if(step_limit)testlim.steps=mid;else testlim.allocation_bytes=mid;
+                try {run(p,testlim);hi=mid;}
+                catch(const Error& e){
+                    const auto expected=step_limit?"step budget":"allocation budget";
+                    if(std::string(e.what()).find(expected)==std::string::npos)throw;
+                    lo=mid+1;
+                }
+            }
+            return lo;
+        };
+        const auto required_steps=minimum(true),required_bytes=minimum(false);
+        lim=Limits{};lim.steps=required_steps;
+        check(run(p,lim)=="0\n","recursive exact fuel threshold");
+        --lim.steps;
+        rejects(p,"step budget","recursive fuel threshold minus one",lim);
+        lim=Limits{};lim.allocation_bytes=required_bytes;
+        check(run(p,lim)=="0\n","recursive exact allocation threshold");
+        --lim.allocation_bytes;
+        rejects(p,"allocation budget","recursive allocation threshold minus one",lim);
+        std::cout<<"recursive frame budget thresholds: steps="<<required_steps
+                 <<" allocation_bytes="<<required_bytes<<'\n';
         std::atomic<bool> cancelled{true};
         lim=Limits{};lim.cancel=&cancelled;
         rejects(program({inst("PUSHU"),inst("RET")}),"cancelled","pre-cancelled guest",lim);

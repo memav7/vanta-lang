@@ -1,0 +1,140 @@
+{
+  "baseline_ref": "491f80b",
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0, -std=c++17 -O2 -Wall -Wextra -Wpedantic -pthread",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "rounds": 9,
+  "workload": "100000 iterations per trial; prepared VM invocation only. Ordinary C++ operator new calls and requested bytes measured in a separate pass; not peak memory, process RSS or total allocator traffic.",
+  "cases": {
+    "call": {
+      "baseline": {
+        "median_ms": 68.130925,
+        "samples_ms": [
+          44.386724,
+          68.130925,
+          42.764723,
+          44.440786,
+          43.448582,
+          173.766686,
+          148.598365,
+          113.544716,
+          83.313028
+        ],
+        "new_calls": [
+          400004
+        ],
+        "new_bytes": [
+          12800160
+        ]
+      },
+      "candidate": {
+        "median_ms": 47.804719,
+        "samples_ms": [
+          40.660345,
+          43.06905,
+          39.801061,
+          52.683152,
+          41.429973,
+          47.804719,
+          87.011416,
+          106.763378,
+          77.493259
+        ],
+        "new_calls": [
+          200003
+        ],
+        "new_bytes": [
+          7200096
+        ]
+      },
+      "speedup": 1.4251924585102154
+    },
+    "wide": {
+      "baseline": {
+        "median_ms": 443.750983,
+        "samples_ms": [
+          503.86323,
+          1037.720889,
+          885.19847,
+          393.969223,
+          644.661455,
+          443.750983,
+          281.081202,
+          141.371511,
+          158.511757
+        ],
+        "new_calls": [
+          400006
+        ],
+        "new_bytes": [
+          52000448
+        ]
+      },
+      "candidate": {
+        "median_ms": 377.133235,
+        "samples_ms": [
+          431.485904,
+          774.412302,
+          268.924694,
+          1139.405661,
+          412.412027,
+          377.133235,
+          342.921547,
+          342.26195,
+          195.777106
+        ],
+        "new_calls": [
+          300005
+        ],
+        "new_bytes": [
+          32800384
+        ]
+      },
+      "speedup": 1.1766424749067792
+    },
+    "scalar": {
+      "baseline": {
+        "median_ms": 29.079583,
+        "samples_ms": [
+          16.5689,
+          46.351452,
+          51.935912,
+          71.337293,
+          24.276833,
+          66.193213,
+          23.292481,
+          29.079583,
+          28.1809
+        ],
+        "new_calls": [
+          4
+        ],
+        "new_bytes": [
+          160
+        ]
+      },
+      "candidate": {
+        "median_ms": 38.029564,
+        "samples_ms": [
+          22.848704,
+          63.299213,
+          42.65696,
+          65.363445,
+          38.029564,
+          21.337368,
+          43.960753,
+          21.375507,
+          37.363627
+        ],
+        "new_calls": [
+          3
+        ],
+        "new_bytes": [
+          96
+        ]
+      },
+      "speedup": 0.7646572808460281
+    }
+  },
+  "candidate_variant": "selected hybrid: borrowed CALL args, inline local table, vector operand stack",
+  "measurement_note": "concurrent builds: wall-time-only samples"
+}

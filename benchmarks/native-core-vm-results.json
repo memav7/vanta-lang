@@ -1,0 +1,214 @@
+{
+  "baseline_ref": "491f80b",
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0, -std=c++17 -O2 -Wall -Wextra -Wpedantic -pthread",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "rounds": 9,
+  "candidate_variant": "borrowed CALL args, inline local table, vector operand stack",
+  "workload": "100000 iterations per trial; prepared VM invocation only. CPU time is process CPU consumption for the single-thread guest workload. Ordinary C++ operator new calls and requested bytes measured in a separate pass; not peak memory, process RSS or total allocator traffic.",
+  "cases": {
+    "call": {
+      "baseline": {
+        "median_ms": 69.443059,
+        "samples_ms": [
+          40.682687,
+          76.810558,
+          80.842929,
+          47.308161,
+          100.579027,
+          86.107103,
+          69.443059,
+          39.000135,
+          46.024949
+        ],
+        "median_cpu_ms": 69.413,
+        "samples_cpu_ms": [
+          39.868,
+          76.833,
+          80.826,
+          47.329,
+          103.819,
+          86.13,
+          69.413,
+          39.023,
+          46.045
+        ],
+        "new_calls": [
+          400004
+        ],
+        "new_bytes": [
+          12800160
+        ]
+      },
+      "candidate": {
+        "median_ms": 57.626562,
+        "samples_ms": [
+          112.736367,
+          38.230477,
+          58.28857,
+          57.626562,
+          54.616971,
+          112.715575,
+          68.628101,
+          38.381193,
+          36.734935
+        ],
+        "median_cpu_ms": 57.643,
+        "samples_cpu_ms": [
+          112.746,
+          38.255,
+          58.277,
+          57.643,
+          54.638,
+          112.715,
+          68.652,
+          38.403,
+          36.757
+        ],
+        "new_calls": [
+          200003
+        ],
+        "new_bytes": [
+          7200096
+        ]
+      },
+      "speedup": 1.2050529580438967,
+      "cpu_speedup": 1.2041878458789446
+    },
+    "wide": {
+      "baseline": {
+        "median_ms": 130.729941,
+        "samples_ms": [
+          224.105944,
+          98.804665,
+          120.986725,
+          114.037665,
+          110.653862,
+          248.005199,
+          177.03098,
+          138.989874,
+          130.729941
+        ],
+        "median_cpu_ms": 130.75,
+        "samples_cpu_ms": [
+          224.143,
+          98.826,
+          121.007,
+          114.048,
+          110.675,
+          249.775,
+          177.049,
+          138.678,
+          130.75
+        ],
+        "new_calls": [
+          400006
+        ],
+        "new_bytes": [
+          52000448
+        ]
+      },
+      "candidate": {
+        "median_ms": 107.330219,
+        "samples_ms": [
+          145.946686,
+          160.079439,
+          101.49118,
+          101.51135,
+          96.786517,
+          107.330219,
+          102.903406,
+          116.604829,
+          152.343944
+        ],
+        "median_cpu_ms": 107.352,
+        "samples_cpu_ms": [
+          145.968,
+          160.098,
+          101.5,
+          101.534,
+          96.792,
+          107.352,
+          102.918,
+          116.484,
+          152.112
+        ],
+        "new_calls": [
+          300005
+        ],
+        "new_bytes": [
+          32800384
+        ]
+      },
+      "speedup": 1.2180161581520672,
+      "cpu_speedup": 1.217955883448841
+    },
+    "scalar": {
+      "baseline": {
+        "median_ms": 32.048001,
+        "samples_ms": [
+          31.477201,
+          32.048001,
+          31.509669,
+          39.14953,
+          24.174188,
+          49.332579,
+          40.43825,
+          40.080281,
+          18.355059
+        ],
+        "median_cpu_ms": 32.102,
+        "samples_cpu_ms": [
+          31.501,
+          32.102,
+          31.537,
+          39.204,
+          24.215,
+          49.353,
+          40.462,
+          39.898,
+          18.379
+        ],
+        "new_calls": [
+          4
+        ],
+        "new_bytes": [
+          160
+        ]
+      },
+      "candidate": {
+        "median_ms": 38.701595,
+        "samples_ms": [
+          38.701595,
+          48.931059,
+          31.668219,
+          21.55814,
+          42.842168,
+          22.777585,
+          38.728586,
+          40.902219,
+          20.276922
+        ],
+        "median_cpu_ms": 38.722,
+        "samples_cpu_ms": [
+          38.869,
+          49.022,
+          31.691,
+          21.597,
+          42.791,
+          22.8,
+          38.722,
+          40.927,
+          20.302
+        ],
+        "new_calls": [
+          3
+        ],
+        "new_bytes": [
+          96
+        ]
+      },
+      "speedup": 0.8280795920684924,
+      "cpu_speedup": 0.8290377563142398
+    }
+  }
+}

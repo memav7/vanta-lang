@@ -399,7 +399,7 @@ class Machine {
         // leave room for the GZIP wrapper and cap at the runtime policy.
         return std::min<std::size_t>(vd::MaxBytes,static_cast<std::size_t>(compressBound(static_cast<uLong>(input)))+32);
     }
-    Value compact_native(std::string_view name,const std::vector<Value>& a) {
+    Value compact_native(std::string_view name,const Value* a) {
         if(name=="bytesFromHex" || name=="asciiEncode" || name=="latin1Encode" || name=="utf8Encode") {
             const auto& text=a[0].text();need(text.size()<=vd::MaxText,"native text size exceeded");
             tick(1+text.size()/16);charge_bytes_owner();
@@ -543,7 +543,7 @@ class Machine {
         }
         throw Error("unknown compact native");
     }
-    Value native(const std::string& name,const std::vector<Value>& args) {
+    Value native(const std::string& name,const Value* args) {
         if(name=="__v8_collectionFail")throw Error(vr::collection_error(args[0].integer()));
         if(name=="__v8_recEmpty") return Value::Record(vr::Record{});
         if(name.rfind("__v8_recPush",0)==0) {
@@ -649,24 +649,29 @@ class Machine {
         }
         throw Error("unknown native");
     }
-    Value call(const std::string& name,std::vector<Value> args) {
+    Value call(const std::string& name,Value* args,std::size_t argc) {
         tick();
         auto found=program.functions.find(name);
         if(found==program.functions.end()) {
             const auto* spec=find_native(name);need(spec,"unknown function");
-            need(args.size()==spec->count,"native argument count mismatch");
-            for(std::size_t i=0;i<args.size();++i)
+            need(argc==spec->count,"native argument count mismatch");
+            for(std::size_t i=0;i<argc;++i)
                 need(conforms(args[i],spec->params[i]),spec->params[i]=="List[Int]"?"native expected List[Int]":"native argument type mismatch");
             return native(name,args);
         }
         const auto& fn=found->second;
-        need(args.size()==fn.argc && fn.params.size()==fn.argc && fn.locals>=fn.argc,"function argument count mismatch");
-        for(std::size_t i=0;i<args.size();++i)need(conforms(args[i],fn.params[i]),"function argument type mismatch");
+        need(argc==fn.argc && fn.params.size()==fn.argc && fn.locals>=fn.argc,"function argument count mismatch");
+        for(std::size_t i=0;i<argc;++i)need(conforms(args[i],fn.params[i]),"function argument type mismatch");
         need(frames<lim.frame_depth && frames<256,"call depth limit exceeded");
         ++frames;
         charge_array<std::optional<Value>>(fn.locals);
-        std::vector<std::optional<Value>> local(fn.locals);
-        for(std::size_t i=0;i<args.size();++i)local[i]=std::move(args[i]);
+        // Small local tables require no heap allocation. Preserve the original
+        // logical allocation charge and the definite-assignment state.
+        std::array<std::optional<Value>,4> inline_local;
+        std::vector<std::optional<Value>> large_local;
+        if(fn.locals>inline_local.size())large_local.resize(fn.locals);
+        auto* local=fn.locals>inline_local.size()?large_local.data():inline_local.data();
+        for(std::size_t i=0;i<argc;++i)local[i]=std::move(args[i]);
         std::vector<Value> stack;
         auto push=[&](Value v) {
             need(live_stack<lim.stack_items,"operand stack limit exceeded");
@@ -692,9 +697,9 @@ class Machine {
             else if(op==Op::PUSHS)push(decode(*ins.text));
             else if(op==Op::PUSHU)push({});
             else if(op==Op::LOAD) {
-                auto i=ins.operand.index;need(i<local.size() && local[i].has_value(),"uninitialized or invalid local");push(*local[i]);
+                auto i=ins.operand.index;need(i<fn.locals && local[i].has_value(),"uninitialized or invalid local");push(*local[i]);
             } else if(op==Op::STORE) {
-                auto i=ins.operand.index;need(i<local.size(),"invalid local");local[i]=pop();
+                auto i=ins.operand.index;need(i<fn.locals,"invalid local");local[i]=pop();
             } else if(op==Op::LIST) {
                 auto count=ins.operand.index;need(count<=stack.size() && count<=lim.list_items,"invalid or oversized collection");
                 charge_array<Value>(count);
@@ -743,10 +748,21 @@ class Machine {
             else if(op==Op::JF || op==Op::JT) {auto cond=boolean(pop());if(cond==(op==Op::JT))pc=target();}
             else if(op==Op::CALL) {
                 auto count=ins.operand.index;need(count<=stack.size(),"call argument stack underflow");
-                charge_array<Value>(count);std::vector<Value> actual(count);
-                for(std::size_t i=count;i>0;--i)actual[i-1]=pop();
+                // Borrow the contiguous tail of this frame until the
+                // synchronous call returns. The caller can neither push nor
+                // reallocate its stack while suspended; callee locals own
+                // moved argument values. Native calls may borrow immutable
+                // payloads until their result is constructed.
+                // Keep the old argument allocation charge and live-stack
+                // decrement, so configured limits and fuel are unchanged.
+                charge_array<Value>(count);
+                const auto begin=stack.size()-count;
+                Value* actual=count?stack.data()+begin:nullptr;
+                live_stack-=count;
                 checkpoint();
-                push(call(*ins.text,std::move(actual)));
+                auto result=call(*ins.text,actual,count);
+                stack.resize(begin);
+                push(std::move(result));
                 checkpoint();
             } else if(op==Op::RET) {
                 need(stack.size()==1,"invalid return stack shape");
@@ -775,7 +791,7 @@ public:
         // Retain prior logical metadata charge in O(1), no copy per invocation.
         charge(code_charge);
     }
-    void run(){call("main",{});checkpoint();}
+    void run(){call("main",nullptr,0);checkpoint();}
     HostValue run_host(const std::string& name,const std::vector<HostValue>& input){
         need(name.rfind("__v8_",0)!=0,"internal guest function cannot be host entrypoint");
         auto f=program.functions.find(name);
@@ -801,7 +817,7 @@ public:
                 default:throw Error("unknown host argument kind");
             }
         }
-        const auto result=call(name,std::move(actual));
+        const auto result=call(name,actual.data(),actual.size());
         checkpoint();
         HostValue out;
         switch(result.tag()){
