@@ -71,7 +71,8 @@ class PackedInts:
     def from_values(cls, values: Iterable[int]):
         # Avoid building Python integer copies; reusable exact list/tuple inputs
         # are inspected and encoded directly; iterators use a bounded int64 array.
-        if type(values) in (list,tuple):
+        staged=type(values) not in (list,tuple)
+        if not staged:
             if len(values)>MAX_COUNT:raise DataError("count limit")
             vals=values
             if not all(type(x) is int for x in vals):raise DataError("expected signed integers")
@@ -81,14 +82,31 @@ class PackedInts:
             for x in values:
                 if len(vals)>=MAX_COUNT:raise DataError("count limit")
                 if type(x) is not int or not -(1<<63)<=x<(1<<63):raise DataError("expected signed 64-bit integer")
-                vals.append(x);lo=min(lo,x);hi=max(hi,x)
+                vals.append(x)
+                if x<lo:lo=x
+                if x>hi:hi=x
         width=_signed_width(lo,hi)
-        if len(vals)*width>MAX_BYTES:raise DataError("payload limit")
-        payload=_native_array(vals,width).tobytes()
-        prefix=PREFIX.pack(b"VPK1",width,0,0,len(vals))
+        count=len(vals)
+        if count>MAX_COUNT or count*width>MAX_BYTES:raise DataError("payload limit")
+        # A staged int64 array is exclusively owned by this call. Reuse it
+        # when it already has the required width (including endian conversion).
+        # Narrowing still needs a typed array, but the int64 staging buffer can
+        # be dropped before allocating the final immutable frame.
+        if staged and width==8:
+            packed=vals
+            if packed.itemsize!=width:raise DataError("unsupported host array representation")
+            if sys.byteorder!="little":packed.byteswap()
+        else:
+            packed=_native_array(vals,width)
+        if len(packed)!=count:raise DataError("input count changed during packing")
+        del vals
+        # CRC may read the contiguous buffer directly; join copies once into
+        # the immutable wire frame. No intermediate full-size payload bytes.
+        payload=memoryview(packed).cast("B")
+        prefix=PREFIX.pack(b"VPK1",width,0,0,count)
         checksum=zlib.crc32(payload,zlib.crc32(prefix))
         frame=b"".join((prefix,struct.pack("<I",checksum),payload))
-        return cls._make(frame,HEADER.size,width,len(vals))
+        return cls._make(frame,HEADER.size,width,count)
 
     def __len__(self):return self.count
 

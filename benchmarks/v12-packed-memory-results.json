@@ -1,0 +1,140 @@
+{
+  "baseline_identity": "e324539e639f1c8a7f251b51684e357a460053da",
+  "baseline_data_py_sha256": "37c4a43151d3041304e2dc8d3c4d36320bda6c9d8560c8f7dc31c005c57c15a2",
+  "candidate_data_py_sha256": "729b82da1ae7c80c10080ad1e582053c4af3869db1701004543bc404113a8a4e",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.16",
+  "logical_cpus": 9,
+  "count": 500000,
+  "rounds": 9,
+  "memory_rounds": 1,
+  "cases": {
+    "wide_iterable": {
+      "baseline": {
+        "median_ms": 219.688623,
+        "samples_ms": [
+          412.144993,
+          222.203658,
+          279.126879,
+          211.392615,
+          269.177346,
+          210.363717,
+          174.867865,
+          219.688623,
+          200.370949
+        ],
+        "median_traced_peak_bytes": 12201163,
+        "traced_peak_bytes": [
+          12201163
+        ]
+      },
+      "candidate": {
+        "median_ms": 163.34512,
+        "samples_ms": [
+          159.249824,
+          163.34512,
+          147.591562,
+          218.260963,
+          211.117806,
+          348.687617,
+          123.647429,
+          160.241833,
+          168.984038
+        ],
+        "median_traced_peak_bytes": 8201442,
+        "traced_peak_bytes": [
+          8201442
+        ]
+      },
+      "wire_size_bytes": 4000016,
+      "wire_sha256": "d77a4b1ccade1f532d4e29747e43e6f95c02213b730068494a34ee124b1ccff9",
+      "median_speedup": 1.3449353307891905,
+      "median_peak_reduction_pct": 32.781473372661274
+    },
+    "narrow_iterable": {
+      "baseline": {
+        "median_ms": 243.296258,
+        "samples_ms": [
+          265.832988,
+          243.296258,
+          334.577063,
+          249.211132,
+          178.058728,
+          213.653748,
+          228.295644,
+          244.025502,
+          211.137316
+        ],
+        "median_traced_peak_bytes": 5225994,
+        "traced_peak_bytes": [
+          5225994
+        ]
+      },
+      "candidate": {
+        "median_ms": 144.76672,
+        "samples_ms": [
+          144.76672,
+          170.226309,
+          121.30958,
+          140.078503,
+          134.735625,
+          158.316155,
+          172.016983,
+          181.288645,
+          142.612091
+        ],
+        "median_traced_peak_bytes": 4726077,
+        "traced_peak_bytes": [
+          4726077
+        ]
+      },
+      "wire_size_bytes": 500016,
+      "wire_sha256": "51362ab9f2f405eab7541babde23a070b42530a724f80bee5f55c52fb338d351",
+      "median_speedup": 1.6806090377677965,
+      "median_peak_reduction_pct": 9.565969650941042
+    },
+    "wide_list": {
+      "baseline": {
+        "median_ms": 56.649084,
+        "samples_ms": [
+          48.757793,
+          56.649084,
+          52.998257,
+          66.046962,
+          58.263029,
+          60.513262,
+          53.84997,
+          52.80114,
+          71.001551
+        ],
+        "median_traced_peak_bytes": 8000603,
+        "traced_peak_bytes": [
+          8000603
+        ]
+      },
+      "candidate": {
+        "median_ms": 62.68774,
+        "samples_ms": [
+          62.68774,
+          59.399975,
+          49.083804,
+          70.562704,
+          76.528772,
+          110.450374,
+          54.106376,
+          50.378884,
+          64.126951
+        ],
+        "median_traced_peak_bytes": 8000962,
+        "traced_peak_bytes": [
+          8000962
+        ]
+      },
+      "wire_size_bytes": 4000016,
+      "wire_sha256": "d77a4b1ccade1f532d4e29747e43e6f95c02213b730068494a34ee124b1ccff9",
+      "median_speedup": 0.9036708613199328,
+      "median_peak_reduction_pct": -0.00448716178018671
+    }
+  },
+  "notes": "Alternated seeded order; independent struct/zlib oracle; byte equality every run; median timings exclude comparison and tracing. Traced allocation peak includes output, excludes precreated input/oracle; not RSS, not C++/Rust comparison. Shared host noise and native zlib allocations not fully captured."
+}
