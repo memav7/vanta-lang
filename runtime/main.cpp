@@ -14,7 +14,7 @@ std::uint64_t number(std::string_view s, std::uint64_t lo, std::uint64_t hi) {
     return n;
 }
 void usage(std::ostream& out) {
-    out << "VVM 1.0.0-rc6 - Vanta bytecode VM\n"
+    out << "VVM 1.0.0 - Vanta bytecode VM\n"
            "Usage: vvm verify FILE.vbc | vvm run FILE.vbc [--max-steps N] [--allocation-mib N] [--timeout-ms N] [--sandbox strict]\n"
            "Limits are VM semantics; strict Linux syscall policy is optional on this trusted-host CLI.\n";
 }
@@ -22,7 +22,7 @@ void usage(std::ostream& out) {
 int main(int argc,char** argv) {
     try {
         if(argc==2 && std::string_view(argv[1])=="--version"){
-            std::cout<<"VVM 1.0.0-rc6 (VANTA-BC 3; reads VBC 2/3)\n"; return 0;
+            std::cout<<"VVM 1.0.0 (VANTA-BC 3; reads VBC 2/3)\n"; return 0;
         }
         if(argc<3){usage(std::cerr);return 1;}
         const std::string mode(argv[1]);

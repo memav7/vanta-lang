@@ -39,7 +39,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "5cdaae583b2a691d7d1194db3a4cd5a175744d78e2a8f2ddd50d8e921082be16"
+          "content": "12015f1b31a365b199b3489c0b11e34412e6a7f1492c757fb3f0a4cb6468ffd7"
         }
       ],
       "name": "README.md",
@@ -50,7 +50,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "1b44dd94aeda875f58d11bc24923380bb577f687096cddd07d78f7a815af9f97"
+          "content": "a09a8b5671e7be3e6ebb838d169c4f473b3305b3895f855acdd552d1253579a5"
         }
       ],
       "name": "SECURITY.md",
@@ -677,7 +677,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "213723d40e14b7d8cc8dd749b43fcfd0b1b974a3cbbb85997469155fef50f846"
+          "content": "4371f2be27461060c4587b93d83a75adb42d48a93f9a948d04a89a945da68bc2"
         }
       ],
       "name": "docs/COMPATIBILITY.md",
@@ -721,7 +721,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "6dff7ebd4626633bfacc469194f3be59a07e46bb77c8bdff7bdea79d5d3f4390"
+          "content": "dc85af6116bd1792f421404d3874bf5352bcaa2fa6f57f4f0d79433f90d9eed9"
         }
       ],
       "name": "docs/GA-RELEASE-CHECKLIST.md",
@@ -791,6 +791,17 @@
         }
       ],
       "name": "docs/RC6-VERIFICATION.txt",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/RELEASE-1.0.0.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cc37e8f36913b173da4ea31415e5dfe44dc8cd9b48d468102b4a9cc89b4c5fbd"
+        }
+      ],
+      "name": "docs/RELEASE-1.0.0.md",
       "type": "file"
     },
     {
@@ -1304,7 +1315,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "28f47f5d4097109d195a75a24f534e74962a3930f12b1a6dae28c424a48bc7dd"
+          "content": "382e0d5e7b09ebc89f8ca31c355c8a8a4d3bdc87effa8a8e920fd9ee544e1f2d"
         }
       ],
       "name": "pyproject.toml",
@@ -1436,7 +1447,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "02a8513efb568f519416f476057652b5b8ca8c1ef3ae926f3f09a67fa506fcf8"
+          "content": "8cd79275120ec227317923860dffc92a7013a7e618f248914d31022d6cf5897a"
         }
       ],
       "name": "runtime/main.cpp",
@@ -2173,7 +2184,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "7337c3a776011722db656407d807db1d67dbb1e828217dc8c090f58c96b62ab4"
+          "content": "7d9415e6897e69ac7e304fe8fd02081b222a74e9b1f95c86c1d78169955ed4cc"
         }
       ],
       "name": "vanta/__init__.py",
@@ -2532,6 +2543,7 @@
         "file:docs/RC5-VERIFICATION.txt",
         "file:docs/RC6-RELEASE.md",
         "file:docs/RC6-VERIFICATION.txt",
+        "file:docs/RELEASE-1.0.0.md",
         "file:docs/RELEASE-TRUST.md",
         "file:docs/RUNTIME-BENCHMARK.md",
         "file:docs/TEST-RESULTS.txt",
@@ -2683,7 +2695,7 @@
         "pkg:pypi/cryptography@50.0.0",
         "pkg:pypi/zstandard@0.25.0"
       ],
-      "ref": "vanta:1.0.0rc6"
+      "ref": "vanta:1.0.0"
     },
     {
       "dependsOn": [
@@ -2708,10 +2720,10 @@
   ],
   "metadata": {
     "component": {
-      "bom-ref": "vanta:1.0.0rc6",
+      "bom-ref": "vanta:1.0.0",
       "name": "vanta",
       "type": "application",
-      "version": "1.0.0rc6"
+      "version": "1.0.0"
     },
     "properties": [
       {
