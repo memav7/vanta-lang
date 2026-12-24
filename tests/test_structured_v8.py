@@ -89,7 +89,7 @@ class StructuredV8(unittest.TestCase):
                      'fn id[T](x:T)->T{return x;} fn main(){print(id[Unit]("bad"));}',
                      'fn id[T](x:T)->T{return x;} fn main(){print(id(1));}',
                      'fn id[T](x:T)->T{return x+1;} fn main(){}',
-                     'fn id[T](x:List[T])->Int{return len(x);} fn main(){}'):
+                     'fn id[T](x:List[List[T]])->Int{return len(x);} fn main(){}'):
             with self.subTest(text=text),self.assertRaises(VantaError):
                 check(text)
         funcs=check("enum E{A,B} fn get()->E{return E.A;} fn main(){print(get()==E.A);}")

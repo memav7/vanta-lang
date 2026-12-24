@@ -30,6 +30,15 @@ ORDERED_MAP_NAMES={p:n for n,p in ORDERED_MAP_TYPES.items()}
 ORDERED_SET_TYPES={PREFIX+"sortedSet_"+k:k for k in SCALARS}
 ORDERED_SET_NAMES={k:n for n,k in ORDERED_SET_TYPES.items()}
 ORDERED_TYPES=set(ORDERED_MAP_TYPES)|set(ORDERED_SET_TYPES)
+# These parameterized types already have checked scalar implementations. A
+# dependent type spelling (e.g. Result[T,String]) exists only while parsing a
+# generic template, and is replaced by a concrete nominal type before checking.
+SCALAR_APPLICATIONS = {
+    "Result": (2, RESULT_NAMES),
+    "Option": (1, {(t,): n for t,n in OPTION_NAMES.items()}),
+    "SortedMap": (2, ORDERED_MAP_NAMES),
+    "SortedSet": (1, {(t,): n for t,n in ORDERED_SET_NAMES.items()}),
+}
 PARAMETRIC = {
     "Tuple": (("Int", "Int"), PAIR),
     "Result": (("Int", "Int"), RESULT),
@@ -87,18 +96,14 @@ class Parser(l.Parser):
                 while self.accept(","):
                     args.append(self.type_name())
                 wanted, result = PARAMETRIC[name]
-                if name == "Result":
-                    result=RESULT_NAMES.get(tuple(args))
-                    if result is None:
-                        raise l.ParseError(f"{t.location()}: Result supports scalar Int/Bool/Float/String parameters")
-                elif name == "Option":
-                    result=OPTION_NAMES.get(args[0]) if len(args)==1 else None
-                    if result is None:
-                        raise l.ParseError(f"{t.location()}: Option supports scalar Int/Bool/Float/String parameters")
-                elif name in ("SortedMap","SortedSet"):
-                    result=(ORDERED_MAP_NAMES.get(tuple(args)) if name=="SortedMap" else
-                            ORDERED_SET_NAMES.get(args[0]) if len(args)==1 else None)
-                    if result is None:raise l.ParseError(f"{t.location()}: invalid scalar parameters for {name}")
+                if name in SCALAR_APPLICATIONS:
+                    arity, concrete = SCALAR_APPLICATIONS[name]
+                    if len(args)==arity and "T" in args and all(a in (*SCALARS,"T") for a in args):
+                        result=f"{name}[{','.join(args)}]"
+                    else:
+                        result=concrete.get(tuple(args))
+                        if result is None:
+                            raise l.ParseError(f"{t.location()}: invalid scalar parameters for {name}")
                 elif tuple(args) != wanted:
                     raise l.ParseError(f"{t.location()}: supports {name}[{','.join(wanted)}] only")
             else:
@@ -179,17 +184,34 @@ class Parser(l.Parser):
 
     def specialize(self,funcs):
         """Bounded eager monomorphization for all four scalar types.
-        
+
         All specializations are checked, even if not referenced by main.
+        Dependent scalar container/signature types are resolved before checking.
         No conditional constraints or runtime type erasure/inference.
         """
         def typ(t,chosen):
+            if t is None:
+                return None
             if t=="T":
                 if chosen is None:
                     raise l.TypeError("T is valid only inside generic functions")
                 return chosen
-            if t and "List[T]" in t:
-                raise l.TypeError("nested generic type parameters are not supported in v0.8")
+            inner=l._inner(t)
+            if inner is not None:
+                resolved=typ(inner,chosen)
+                # AOT currently supports only one list level. Keep dependent
+                # nested list types out of this cross-engine generic subset.
+                if l._inner(inner) is not None and resolved!=inner:
+                    raise l.TypeError("nested generic lists are not supported by AOT")
+                return f"List[{resolved}]"
+            for base,(_,concrete) in SCALAR_APPLICATIONS.items():
+                prefix=base+"["
+                if t.startswith(prefix) and t.endswith("]"):
+                    args=tuple(typ(a,chosen) for a in t[len(prefix):-1].split(","))
+                    resolved=concrete.get(args)
+                    if resolved is None:
+                        raise l.TypeError(f"invalid dependent scalar parameters for {base}")
+                    return resolved
             return t
         def ex(e,chosen):
             if e is None:

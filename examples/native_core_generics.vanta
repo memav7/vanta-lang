@@ -1,0 +1,56 @@
+// Scalar templates can now use typed lists, checked result values and sorted
+// collection signatures. Every Int/Bool/Float/String specialization is checked.
+fn first[T](items:List[T])->Option[T] {
+    if len(items)==0 { return None(); }
+    return Some(items[0]);
+}
+
+fn requireFirst[T](items:List[T])->Result[T,Int] {
+    match first[T](items) {
+        Some(item) { return Ok(item); }
+        None { return Err(1); }
+    }
+}
+
+fn checkedFirst[T](items:List[T])->Result[T,Int] {
+    let item = requireFirst[T](items)?;
+    return Ok(item);
+}
+
+fn copyFirst[T](items:List[T])->List[T] {
+    let copied:List[T] = [items[0]];
+    return copied;
+}
+
+fn createLabels[T](keys:List[T], labels:List[String])->SortedMap[T,String] {
+    let table:SortedMap[T,String] = sortedMap(keys,labels);
+    return table;
+}
+
+fn lookupLabel[T](table:SortedMap[T,String], key:T)->Option[String] {
+    return sortedMapFind(table,key);
+}
+
+fn createSet[T](keys:List[T])->SortedSet[T] {
+    let values:SortedSet[T] = sortedSet(keys);
+    return values;
+}
+
+fn contains[T](values:SortedSet[T], key:T)->Bool {
+    return sortedSetContains(values,key);
+}
+
+fn main() {
+    match checkedFirst[Int]([42]) { Ok(value) { print(value); } Err(code) { print(code); } }
+    match checkedFirst[Bool]([]) { Ok(value) { print(value); } Err(code) { print(code); } }
+    match checkedFirst[Float]([2.5]) { Ok(value) { print(value); } Err(code) { print(code); } }
+    match checkedFirst[String](["approved"]) { Ok(value) { print(value); } Err(code) { print(code); } }
+    print(copyFirst[String](["copied","list"])[0]);
+    let labels = createLabels[Bool]([false,true],["pending","ready"]);
+    match lookupLabel[Bool](labels,true) {
+        Some(label) { print(label); }
+        None { print("absent"); }
+    }
+    print(contains[String](createSet[String](["alpha","beta"]),"beta"));
+    print(contains[Float](createSet[Float]([0.5,1.5]),2.5));
+}
