@@ -39,7 +39,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "12015f1b31a365b199b3489c0b11e34412e6a7f1492c757fb3f0a4cb6468ffd7"
+          "content": "3fe2d7757dc866460eee764cdfb1bde4f3ed37584d2e8808d95220f9dc267d20"
         }
       ],
       "name": "README.md",
@@ -596,6 +596,28 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:benchmarks/v12-packed-memory-results.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c6331f3b9483b87f96a116bceeb2ce7a4e30f7864b6ea1d794d17d5459da1b03"
+        }
+      ],
+      "name": "benchmarks/v12-packed-memory-results.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/v12_packed_memory.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1b98a89748bc969949c7b2cf6697a12723f191040a804c69c5991716232e80e4"
+        }
+      ],
+      "name": "benchmarks/v12_packed_memory.py",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:ci/fuzz.sh",
       "hashes": [
         {
@@ -1014,6 +1036,94 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:docs/V11-DB-POOL.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ff8c1c52ad6ff2c5a74c92f9f4c465042d543fea0d343e01c49922ac49f82973"
+        }
+      ],
+      "name": "docs/V11-DB-POOL.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/V11-HTTP-ADAPTER.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2f93ad37f4b03b4defb746d30d88721c224fc1cc79efb04ff9b1c03a089092fb"
+        }
+      ],
+      "name": "docs/V11-HTTP-ADAPTER.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/V11-V15-DEVELOPMENT-PLAN.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3cbfb985206690b097b0e227f3915aaf1131644f9a4bba8effaed312d22ee0a2"
+        }
+      ],
+      "name": "docs/V11-V15-DEVELOPMENT-PLAN.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/V11-V15-IMPLEMENTATION.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e9de54f7ca3a1985578b67ff8d49d577c45486725cfeba8ff00241ae1f9e9f2a"
+        }
+      ],
+      "name": "docs/V11-V15-IMPLEMENTATION.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/V12-PACKED-MEMORY.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a9daba7913c7d805a5d30cedf28b29e93f17678f5d29473cee99fe03e5deb652"
+        }
+      ],
+      "name": "docs/V12-PACKED-MEMORY.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/V13-PROJECT-LOCK.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b1c454615952f227cb16ded5ed2c8fed57e6759f27e4b5377b3f5d28c1c8c4a2"
+        }
+      ],
+      "name": "docs/V13-PROJECT-LOCK.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/V14-REPLAY-LEDGER.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ef8d3ab94af2c4126bef145305460545b57e8452ba34324189c3b920162ce44f"
+        }
+      ],
+      "name": "docs/V14-REPLAY-LEDGER.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/V15-EVENT-QUEUE.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2d58f661f239a1eca8ee05316e520838e024c2c38fe79d4ecfdcd90a97bdeb79"
+        }
+      ],
+      "name": "docs/V15-EVENT-QUEUE.md",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:docs/VBC-SPEC.md",
       "hashes": [
         {
@@ -1308,6 +1418,39 @@
         }
       ],
       "name": "examples/v10_structured.vanta",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:examples/v11_async_stream.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0439cc605a25f90680f6e8be724fa2a413e2f91079365d4333424293ff4559e0"
+        }
+      ],
+      "name": "examples/v11_async_stream.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:examples/v11_db_pool.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a7bc750f2d59c608be06d89bc0ffbe0fe66b7210802386a4cdbbd44c8116908c"
+        }
+      ],
+      "name": "examples/v11_db_pool.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:examples/v11_http.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "76f18c648b30859679a801eba33b8a1053a879d92b579d6c9d7bcebd616d4661"
+        }
+      ],
+      "name": "examples/v11_http.py",
       "type": "file"
     },
     {
@@ -1861,6 +2004,28 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:tests/test_async_runtime.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "14d0181ae9b31890874f65483feaebe07d4214b7c1198f7b10ec22c209712a95"
+        }
+      ],
+      "name": "tests/test_async_runtime.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/test_async_vm.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "95ecdf545408702bef2faad6465f5b988cb646a683a264190dd1476245c3c382"
+        }
+      ],
+      "name": "tests/test_async_vm.py",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:tests/test_bytecode.py",
       "hashes": [
         {
@@ -1916,6 +2081,17 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:tests/test_db_pool_v11.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "80fd641958796a65aa1c5b315bab4171ab0981917f664fbbe8175ba0bb91323d"
+        }
+      ],
+      "name": "tests/test_db_pool_v11.py",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:tests/test_embed_v8.py",
       "hashes": [
         {
@@ -1927,6 +2103,17 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:tests/test_event_queue.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "30657712fb3bf1871f6d57e7a0ef3069415e78654f47730f19f483e27800ab85"
+        }
+      ],
+      "name": "tests/test_event_queue.py",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:tests/test_ga_compat.py",
       "hashes": [
         {
@@ -1935,6 +2122,17 @@
         }
       ],
       "name": "tests/test_ga_compat.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/test_http_app.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f1c823a22d45fc6349c74b9f80702d945f62e9f4ac574b123823f61fc142e3a0"
+        }
+      ],
+      "name": "tests/test_http_app.py",
       "type": "file"
     },
     {
@@ -1968,6 +2166,17 @@
         }
       ],
       "name": "tests/test_nosql_v7.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/test_project_lock.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "dcb4bf5ccd0656c8f2b7cd60c9f3caa8887f524ac71466eb9d0fa5a0a7223bea"
+        }
+      ],
+      "name": "tests/test_project_lock.py",
       "type": "file"
     },
     {
@@ -2023,6 +2232,17 @@
         }
       ],
       "name": "tests/test_release.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/test_replay.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f3872c9f0f8d6b6bfeddf70f45c61c23b9874a389d8be357cf4b211baf989bd4"
+        }
+      ],
+      "name": "tests/test_replay.py",
       "type": "file"
     },
     {
@@ -2158,6 +2378,17 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:tests/test_v12_packed_memory.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7a17f839aeb366525ab189c5481a0b5b714ea058785a8047bb83ed29e3517673"
+        }
+      ],
+      "name": "tests/test_v12_packed_memory.py",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:tests/test_vm_data_v6.py",
       "hashes": [
         {
@@ -2195,7 +2426,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "cd6241190f599fb80565b64aca7595bad52d47971664add31a9c3cb561f362bf"
+          "content": "240016de6eda53587d008c0417ab3fcedd654821ba05b3272ce8b8fad9bc5d83"
         }
       ],
       "name": "vanta/__main__.py",
@@ -2221,6 +2452,28 @@
         }
       ],
       "name": "vanta/aot.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:vanta/async_runtime.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "089b671d02f05844b8eb6b62e36f0d54db791a785d5b226f40b7686f036a58f3"
+        }
+      ],
+      "name": "vanta/async_runtime.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:vanta/async_vm.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8a530b925d26f57b83a13ff050b75b80bb9173a89efc3ef4e8ed4c6b7701aa40"
+        }
+      ],
+      "name": "vanta/async_vm.py",
       "type": "file"
     },
     {
@@ -2250,7 +2503,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "37c4a43151d3041304e2dc8d3c4d36320bda6c9d8560c8f7dc31c005c57c15a2"
+          "content": "729b82da1ae7c80c10080ad1e582053c4af3869db1701004543bc404113a8a4e"
         }
       ],
       "name": "vanta/data.py",
@@ -2279,6 +2532,17 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:vanta/db_pool.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2e26550fe00dceb2b112053c9e637e29266d57103dc0e30186dfcd60711a208c"
+        }
+      ],
+      "name": "vanta/db_pool.py",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:vanta/embed.py",
       "hashes": [
         {
@@ -2290,11 +2554,33 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:vanta/event_queue.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "03b7329fa07a0dd66e84a9ce766ae53112d1593b3eee76a3d1b42db1eec7b5b5"
+        }
+      ],
+      "name": "vanta/event_queue.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:vanta/http_app.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "34f159f4d2d0bcbd4d3310b2faaa388bb4846eb636ccd4af9bef832d1218979b"
+        }
+      ],
+      "name": "vanta/http_app.py",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:vanta/isolation.py",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "237fdfca90a78155c8d7d83e5e6815a2f114d692a955174fbb5f37f48dcef928"
+          "content": "3ac2c5a6afe712ba8a2325ef05fcd929b3b7ac873e1538cf903a34b48aab0447"
         }
       ],
       "name": "vanta/isolation.py",
@@ -2327,7 +2613,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "d82e757ca10a2e0d7b71da24bb479de3cde5919078652dc77a2c65a47134f06c"
+          "content": "81858930627892e7a76752e020e9bca8f59d644de8ba4001d29bc5d431e8ab82"
         }
       ],
       "name": "vanta/project.py",
@@ -2353,6 +2639,17 @@
         }
       ],
       "name": "vanta/release.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:vanta/replay.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7439feaa279b90c885a6fa788fecc5223e39fd735a1a603b0abbd683109730f1"
+        }
+      ],
+      "name": "vanta/replay.py",
       "type": "file"
     },
     {
@@ -2525,6 +2822,8 @@
         "file:benchmarks/v08_vm_dispatch.py",
         "file:benchmarks/v10-paged-misses-results.txt",
         "file:benchmarks/v10_paged_misses.cpp",
+        "file:benchmarks/v12-packed-memory-results.json",
+        "file:benchmarks/v12_packed_memory.py",
         "file:ci/fuzz.sh",
         "file:ci/sanitize.sh",
         "file:ci/verify.sh",
@@ -2563,6 +2862,14 @@
         "file:docs/V10-RC2-VERIFICATION.txt",
         "file:docs/V10-RELEASE.md",
         "file:docs/V10-VERIFICATION.txt",
+        "file:docs/V11-DB-POOL.md",
+        "file:docs/V11-HTTP-ADAPTER.md",
+        "file:docs/V11-V15-DEVELOPMENT-PLAN.md",
+        "file:docs/V11-V15-IMPLEMENTATION.md",
+        "file:docs/V12-PACKED-MEMORY.md",
+        "file:docs/V13-PROJECT-LOCK.md",
+        "file:docs/V14-REPLAY-LEDGER.md",
+        "file:docs/V15-EVENT-QUEUE.md",
         "file:docs/VBC-SPEC.md",
         "file:examples/benchmark_runtime.py",
         "file:examples/compact_compute.vanta",
@@ -2590,6 +2897,9 @@
         "file:examples/v08_structured.vanta",
         "file:examples/v08_tests.vanta",
         "file:examples/v10_structured.vanta",
+        "file:examples/v11_async_stream.py",
+        "file:examples/v11_db_pool.py",
+        "file:examples/v11_http.py",
         "file:pyproject.toml",
         "file:runtime/aot.hpp",
         "file:runtime/columnar.hpp",
@@ -2640,21 +2950,28 @@
         "file:tests/fixtures/rc2/v08_structured.stdout.txt",
         "file:tests/fixtures/rc2/v08_structured.vbc",
         "file:tests/test_aot.py",
+        "file:tests/test_async_runtime.py",
+        "file:tests/test_async_vm.py",
         "file:tests/test_bytecode.py",
         "file:tests/test_compute.py",
         "file:tests/test_data.py",
         "file:tests/test_database_v7.py",
         "file:tests/test_db_bridge_v7.py",
+        "file:tests/test_db_pool_v11.py",
         "file:tests/test_embed_v8.py",
+        "file:tests/test_event_queue.py",
         "file:tests/test_ga_compat.py",
+        "file:tests/test_http_app.py",
         "file:tests/test_integration.py",
         "file:tests/test_lang.py",
         "file:tests/test_nosql_v7.py",
+        "file:tests/test_project_lock.py",
         "file:tests/test_rc3_collections.py",
         "file:tests/test_rc4_secure_host.py",
         "file:tests/test_rc5_benchmark.py",
         "file:tests/test_regressions.py",
         "file:tests/test_release.py",
+        "file:tests/test_replay.py",
         "file:tests/test_security.py",
         "file:tests/test_structured_v10.py",
         "file:tests/test_structured_v8.py",
@@ -2667,24 +2984,31 @@
         "file:tests/test_v10_isolation.py",
         "file:tests/test_v10_paged_concurrency.py",
         "file:tests/test_v10_verifier_fuzz.py",
+        "file:tests/test_v12_packed_memory.py",
         "file:tests/test_vm_data_v6.py",
         "file:tests/test_vm_integration.py",
         "file:vanta/__init__.py",
         "file:vanta/__main__.py",
         "file:vanta/_isolation_child.py",
         "file:vanta/aot.py",
+        "file:vanta/async_runtime.py",
+        "file:vanta/async_vm.py",
         "file:vanta/bytecode.py",
         "file:vanta/compute.py",
         "file:vanta/data.py",
         "file:vanta/database.py",
         "file:vanta/db_bridge.py",
+        "file:vanta/db_pool.py",
         "file:vanta/embed.py",
+        "file:vanta/event_queue.py",
+        "file:vanta/http_app.py",
         "file:vanta/isolation.py",
         "file:vanta/lang.py",
         "file:vanta/nosql.py",
         "file:vanta/project.py",
         "file:vanta/record_native.py",
         "file:vanta/release.py",
+        "file:vanta/replay.py",
         "file:vanta/runtime.py",
         "file:vanta/secure_stream.py",
         "file:vanta/security.py",
