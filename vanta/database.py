@@ -194,7 +194,12 @@ def _sqlite(p: ConnectionProfile, _secret: Mapping[str, str], writable: bool) ->
         uri = Path(p.database).resolve().as_uri() + ("?mode=rw" if writable else "?mode=ro")
         conn = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=p.connect_timeout)
     try:
-        conn.enable_load_extension(False)
+        # Some Python builds (notably macOS) omit loadable extension support.
+        # In that case the disabling API does not exist; no extension can be
+        # enabled through it. The SQL authorizers also deny load_extension.
+        disable_extension = getattr(conn, "enable_load_extension", None)
+        if disable_extension is not None:
+            disable_extension(False)
         conn.execute("PRAGMA trusted_schema = OFF")
         conn.execute("PRAGMA foreign_keys = ON")
         if not writable:
@@ -225,6 +230,16 @@ def _read_authorizer(action: int, arg1: str | None, arg2: str | None, *_: Any) -
                                  (arg2 or arg1 or "").lower() == "load_extension"):
         return sqlite3.SQLITE_DENY
     return sqlite3.SQLITE_OK
+
+
+def _write_authorizer(action: int, arg1: str | None, arg2: str | None,
+                      database: str | None, source: str | None) -> int:
+    """Permit registered DML, but not schema/attachment/transaction control."""
+    if action in (sqlite3.SQLITE_INSERT, sqlite3.SQLITE_UPDATE, sqlite3.SQLITE_DELETE):
+        if database != "main" or (arg1 or "").lower().startswith("sqlite_"):
+            return sqlite3.SQLITE_DENY
+        return sqlite3.SQLITE_OK
+    return _read_authorizer(action, arg1, arg2, database, source)
 
 
 def _postgres(p: ConnectionProfile, secret: Mapping[str,str], writable: bool) -> Any:
@@ -389,6 +404,15 @@ class DatabaseRegistry:
         self._providers = _providers()
         self._profiles: dict[str, ConnectionProfile] = {}
         self._ops: dict[tuple[str, str], _Operation] = {}
+        self._sealed = False
+
+    def seal(self) -> None:
+        """Close capability registration after trusted, single-threaded bootstrap."""
+        self._sealed = True
+
+    def _require_unsealed(self) -> None:
+        if self._sealed:
+            raise DatabaseError("database registry is sealed")
 
     def driver_status(self) -> tuple[DriverStatus, ...]:
         out = []
@@ -412,6 +436,7 @@ class DatabaseRegistry:
         transaction behavior and safe cursor semantics. This is an extension
         point, not built-in support for non-SQL systems such as MongoDB/Redis.
         """
+        self._require_unsealed()
         if not _name(name) or name in self._providers or not callable(factory) or not callable(cursor_factory):
             raise DatabaseError("invalid or duplicate driver")
         if paramstyle not in ("qmark", "format", "numeric", "named", "pyformat", "driver-native"):
@@ -424,6 +449,7 @@ class DatabaseRegistry:
                                           integration="trusted external adapter; host must verify")
 
     def add_profile(self, p: ConnectionProfile) -> None:
+        self._require_unsealed()
         if type(p) is not ConnectionProfile or not _name(p.name) or p.name in self._profiles:
             raise DatabaseError("invalid or duplicate database profile")
         if type(p.driver) is not str or p.driver not in self._providers:
@@ -467,6 +493,7 @@ class DatabaseRegistry:
 
     def _register(self, profile: str, operation: str, sql: str, params: tuple[type, ...],
                   columns: tuple[tuple[str, type], ...], write: bool) -> None:
+        self._require_unsealed()
         p, provider = self._profile(profile)
         if not _name(operation) or (profile, operation) in self._ops:
             raise DatabaseError("invalid or duplicate query operation")
@@ -613,6 +640,7 @@ class DatabaseRegistry:
             yield tx
             if tx._failed:
                 raise DatabaseError("transaction failed and cannot commit")
+            tx._check_deadline()
             _call(conn.commit, failure="database commit failed")
         except BaseException:
             _quiet(conn.rollback)
@@ -635,16 +663,26 @@ class _Transaction:
         self._conn = connection
         self._failed = False
         self._active = True
+        self._deadline = time.monotonic() + profile.statement_timeout
+
+    def _check_deadline(self) -> None:
+        if time.monotonic() >= self._deadline:
+            self._failed = True
+            raise DatabaseError("database transaction deadline exceeded")
 
     def execute(self, operation: str, args: Sequence[Any] = ()) -> int:
         if not self._active or self._failed:
             raise DatabaseError("transaction is inactive or failed")
         cursor = None
         try:
+            self._check_deadline()
             op = self._registry._operation(self._profile.name, operation, True)
             bound = _params(op, args)
+            if self._profile.driver == "sqlite":
+                self._conn.set_authorizer(_write_authorizer)
             cursor = _call(self._provider.cursor, self._conn, False)
             _call(cursor.execute, op.sql, bound, failure="database write failed")
+            self._check_deadline()
             count = _call(lambda: cursor.rowcount)
             if _call(lambda: cursor.description) is not None or type(count) is not int or count < 0:
                 raise DatabaseError("database write must report a changed row count")
@@ -655,3 +693,5 @@ class _Transaction:
         finally:
             if cursor is not None:
                 _quiet(cursor.close)
+            if self._profile.driver == "sqlite":
+                _quiet(lambda: self._conn.set_authorizer(None))

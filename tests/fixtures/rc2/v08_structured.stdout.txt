@@ -1,0 +1,8 @@
+80
+true
+approved
+20
+1000
+true
+42
+true

@@ -53,6 +53,49 @@ int main() {
         bad=vd::pack({1,2,3});bad.payload.owner.reset();
         rejects([&]{vd::packedSumSquares(bad);},"packed null owner");
 
+        // The native host API exposes these metadata fields publicly. Even
+        // malformed zero-length views must fail before any pointer use.
+        vd::Bytes invalid;invalid.owner.reset();
+        rejects([&]{(void)invalid.data();},"null owner");
+        rejects([&]{(void)invalid.slice(0,0);},"null owner slice");
+        rejects([&]{(void)vd::utf8Decode(invalid);},"null owner utf8");
+        rejects([&]{(void)vd::decode8(invalid,true);},"null owner decode8");
+        rejects([&]{(void)vd::toHex(invalid);},"null owner hex");
+        rejects([&]{(void)vd::gzip(invalid);},"null owner gzip");
+        rejects([&]{(void)vd::gunzip(invalid,0);},"null owner gunzip");
+        invalid=vd::Bytes(std::vector<vd::Octet>{1,2});
+        invalid.offset=std::numeric_limits<std::size_t>::max();
+        rejects([&]{(void)invalid.at(0);},"offset overflow");
+        rejects([&]{(void)vd::getle(invalid,0,1);},"integer read invalid view");
+        invalid.offset=1;
+        rejects([&]{(void)invalid.data();},"invalid view extent");
+        rejects([&]{(void)vd::deserialize(invalid);},"deserialize invalid view");
+        std::vector<vd::Octet> le;
+        rejects([&]{vd::addle(le,1,9);},"integer write width overflow");
+        const auto wide=vd::Bytes(std::vector<vd::Octet>(9));
+        rejects([&]{(void)vd::getle(wide,0,9);},"integer read width overflow");
+        rejects([&]{(void)vd::crc(0,nullptr,1);},"checksum null view");
+        const auto valid=vd::pack({1,2,3});
+        bad=valid;bad.width=0;bad.payload=vd::Bytes();
+        rejects([&]{(void)vd::packedAt(bad,0);},"invalid zero width");
+        bad=valid;bad.count=std::numeric_limits<std::size_t>::max();
+        rejects([&]{(void)vd::unpack(bad);},"invalid count overflow");
+        bad=valid;bad.payload.offset=std::numeric_limits<std::size_t>::max();
+        rejects([&]{(void)vd::packedAt(bad,0);},"packed invalid view");
+        rejects([&]{(void)vd::serialize(bad);},"serialize invalid payload");
+        bad=valid;bad.frame.owner.reset();
+        rejects([&]{(void)vd::serialize(bad);},"serialize null frame owner");
+        bad=valid;bad.frame=vd::pack({4,5,6}).frame;
+        rejects([&]{(void)vd::serialize(bad);},"unrelated frame");
+        bad=valid;bad.payload=valid.frame.slice(0,3);
+        rejects([&]{(void)vd::serialize(bad);},"same owner but unrelated offset");
+        auto corrupt=std::vector<vd::Octet>(valid.frame.data(),valid.frame.data()+valid.frame.size);
+        corrupt.back()^=1;
+        bad=valid;bad.frame=vd::Bytes(std::move(corrupt));bad.payload=bad.frame.slice(vd::Header,3);
+        rejects([&]{(void)vd::serialize(bad);},"corrupt shared frame");
+        bad=valid;bad.frame=vd::Bytes();
+        check(vd::unpack(vd::deserialize(vd::serialize(bad)))==std::vector<I>{1,2,3},"payload-only frame roundtrip");
+
         // Deterministic randomized differential agreement at SIMD tail sizes.
         std::mt19937_64 rng(87203);
         for(unsigned n:{1u,7u,15u,31u,37u,64u,99u,2003u}) {

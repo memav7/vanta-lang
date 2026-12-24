@@ -22,12 +22,20 @@ struct Bytes {
     std::size_t offset=0,size=0;
     Bytes():owner(std::make_shared<const std::vector<Octet>>()){}
     explicit Bytes(std::vector<Octet> b):owner(std::make_shared<const std::vector<Octet>>(std::move(b))),size(owner->size()){need(size<=MaxBytes+Header,"byte size limit");}
+    // These fields remain public for native host interoperability. Reject
+    // inconsistent views before doing pointer arithmetic; bytecode guests
+    // can create views only through the validated constructors/operations.
+    void validate()const {
+        need(owner&&offset<=owner->size()&&size<=owner->size()-offset&&size<=MaxBytes+Header,
+             "invalid immutable byte view");
+    }
     Bytes slice(std::size_t pos,std::size_t n)const {
+        validate();
         need(pos<=size&&n<=size-pos,"slice out of bounds");
         auto b=*this;b.offset+=pos;b.size=n;return b;
     }
-    const Octet* data()const{return offset?owner->data()+offset:owner->data();}
-    Octet at(std::size_t pos)const{need(pos<size,"byte index out of bounds");return (*owner)[offset+pos];}
+    const Octet* data()const{validate();return offset?owner->data()+offset:owner->data();}
+    Octet at(std::size_t pos)const{validate();need(pos<size,"byte index out of bounds");return (*owner)[offset+pos];}
 };
 inline std::size_t utf8step(std::string_view s,std::size_t& i) {
     need(i<s.size(),"invalid UTF-8");
@@ -48,6 +56,7 @@ inline Bytes utf8Encode(std::string_view s){
     return Bytes(std::vector<Octet>(s.begin(),s.end()));
 }
 inline std::string utf8Decode(const Bytes& b){
+    b.validate();
     need(b.size<=MaxText,"text limit");
     std::string s;if(b.size)s.assign(reinterpret_cast<const char*>(b.data()),b.size);
     for(std::size_t i=0;i<s.size();)utf8step(s,i);
@@ -59,6 +68,7 @@ inline Bytes encode8(std::string_view s,bool ascii){
     return Bytes(std::move(out));
 }
 inline std::string decode8(const Bytes& b,bool ascii){
+    b.validate();
     need(b.size<=MaxText,"text limit");std::string out;out.reserve(b.size);
     for(std::size_t i=0;i<b.size;++i){
         auto v=b.at(i);need(!ascii||v<=127,"invalid ASCII");
@@ -75,12 +85,13 @@ inline Bytes fromHex(std::string_view s){
     return Bytes(std::move(out));
 }
 inline std::string toHex(const Bytes& b){
+    b.validate();
     need(b.size<=MaxText/2,"hex text limit");static constexpr char h[]="0123456789abcdef";
     std::string out;out.reserve(b.size*2);
     for(std::size_t i=0;i<b.size;++i){auto v=b.at(i);out.push_back(h[v>>4]);out.push_back(h[v&15]);}return out;
 }
-inline void addle(std::vector<Octet>&b,std::uint64_t v,unsigned w){for(unsigned j=0;j<w;++j)b.push_back(static_cast<Octet>(v>>(8*j)));}
-inline std::uint64_t getle(const Bytes& b,std::size_t i,unsigned w){need(i<=b.size&&w<=b.size-i,"frame length");std::uint64_t v=0;for(unsigned j=0;j<w;++j)v|=std::uint64_t(b.at(i+j))<<(8*j);return v;}
+inline void addle(std::vector<Octet>&b,std::uint64_t v,unsigned w){need(w<=8,"invalid integer encoding width");for(unsigned j=0;j<w;++j)b.push_back(static_cast<Octet>(v>>(8*j)));}
+inline std::uint64_t getle(const Bytes& b,std::size_t i,unsigned w){need(w<=8&&i<=b.size&&w<=b.size-i,"frame length");const auto* data=b.data();std::uint64_t v=0;for(unsigned j=0;j<w;++j)v|=std::uint64_t(data[i+j])<<(8*j);return v;}
 inline unsigned width_for(I lo,I hi){
     if(lo>=-128&&hi<=127)return 1;
     if(lo>=-32768&&hi<=32767)return 2;
@@ -92,6 +103,11 @@ struct Packed {
     std::size_t count=0;
     unsigned width=1;
 };
+inline void validatePackedExtent(const Packed& p) {
+    need(p.width==1||p.width==2||p.width==4||p.width==8,"invalid packed width");
+    need(p.count<=MaxCount&&p.payload.size==p.count*p.width,"invalid packed extent");
+    p.payload.validate();
+}
 inline uLong crc(uLong initial,const Octet* p,std::size_t n);
 namespace wire_detail {
 // Dispatch once by width: each row writes exactly W bytes. Explicit shifts
@@ -129,6 +145,7 @@ inline Packed pack(const std::vector<I>& xs) {
     return {frame.slice(Header,frame.size-Header),frame,xs.size(),w};
 }
 inline I packedAt(const Packed& p,I index){
+    validatePackedExtent(p);
     need(index>=0&&static_cast<std::uint64_t>(index)<p.count,"packed index limit");
     auto u=getle(p.payload,static_cast<std::size_t>(index)*p.width,p.width);
     const auto sign=std::uint64_t(1)<<(p.width*8-1);
@@ -146,8 +163,7 @@ template<unsigned W> inline void unpack_fixed(const Octet* data,std::vector<I>& 
     }
 }
 inline std::vector<I> unpack(const Packed&p){
-    need((p.width==1||p.width==2||p.width==4||p.width==8)&&p.count<=MaxCount
-        &&p.payload.size==p.count*p.width,"packed size limit");
+    validatePackedExtent(p);
     std::vector<I> out(p.count);
     switch(p.width){
         case 1:unpack_fixed<1>(p.payload.data(),out);break;
@@ -158,12 +174,19 @@ inline std::vector<I> unpack(const Packed&p){
     return out;
 }
 inline uLong crc(uLong initial,const Octet* p,std::size_t n){
-    need(n<=MaxBytes+Header,"checksum size limit");
+    need(n<=MaxBytes+Header&&(!n||p),"checksum size or view limit");
     return n?crc32(initial,reinterpret_cast<const Bytef*>(p),static_cast<uInt>(n)):initial;
 }
+inline Packed deserialize(const Bytes&b);
 inline Bytes serialize(const Packed&p){
-    if(p.frame.size)return p.frame;
-    need(p.count<=MaxCount&&p.payload.size==p.count*p.width,"packed count limit");
+    validatePackedExtent(p);
+    p.frame.validate();
+    if(p.frame.size){
+        const auto parsed=deserialize(p.frame);
+        need(parsed.count==p.count&&parsed.width==p.width&&parsed.payload.owner==p.payload.owner&&
+             parsed.payload.offset==p.payload.offset,"inconsistent packed frame");
+        return p.frame;
+    }
     std::vector<Octet> b; b.reserve(Header+p.payload.size);
     for(char c:std::string("VPK1"))b.push_back(static_cast<Octet>(c));
     b.push_back(static_cast<Octet>(p.width));b.push_back(0);addle(b,0,2);addle(b,p.count,4);
@@ -173,6 +196,7 @@ inline Bytes serialize(const Packed&p){
     return Bytes(std::move(b));
 }
 inline Packed deserialize(const Bytes&b){
+    b.validate();
     need(b.size>=Header&&b.size<=MaxBytes+Header,"frame size limit");
     need(b.at(0)=='V'&&b.at(1)=='P'&&b.at(2)=='K'&&b.at(3)=='1',"frame magic");
     auto w=b.at(4);need((w==1||w==2||w==4||w==8)&&b.at(5)==0&&getle(b,6,2)==0,"frame flags or width");
@@ -187,6 +211,7 @@ struct ZGuard {
     ~ZGuard(){if(ready){if(inflate_mode)inflateEnd(&z);else deflateEnd(&z);}}
 };
 inline Bytes gzip(const Bytes& b,int level=3){
+    b.validate();
     need(b.size<=MaxBytes&&level>=0&&level<=9,"gzip input or level limit");
     ZGuard g(false);need(deflateInit2(&g.z,level,Z_DEFLATED,31,8,Z_DEFAULT_STRATEGY)==Z_OK,"gzip initialization failed");g.ready=true;
     g.z.next_in=const_cast<Bytef*>(reinterpret_cast<const Bytef*>(b.data()));g.z.avail_in=static_cast<uInt>(b.size);
@@ -194,11 +219,13 @@ inline Bytes gzip(const Bytes& b,int level=3){
     for(;;){g.z.next_out=buf.data();g.z.avail_out=buf.size();
         auto status=deflate(&g.z,Z_FINISH);auto n=buf.size()-g.z.avail_out;
         need(n<=MaxBytes-out.size(),"gzip output limit");out.insert(out.end(),buf.data(),buf.data()+n);
-        if(status==Z_STREAM_END)break;need(status==Z_OK,"gzip failed");
+        if(status==Z_STREAM_END)break;
+        need(status==Z_OK,"gzip failed");
     }
     return Bytes(std::move(out));
 }
 inline Bytes gunzip(const Bytes& b,I max_output){
+    b.validate();
     need(b.size<=MaxBytes&&max_output>=0&&static_cast<std::uint64_t>(max_output)<=MaxBytes,"gzip policy limit");
     ZGuard g(true);need(inflateInit2(&g.z,31)==Z_OK,"gzip initialization failed");g.ready=true;
     g.z.next_in=const_cast<Bytef*>(reinterpret_cast<const Bytef*>(b.data()));g.z.avail_in=static_cast<uInt>(b.size);

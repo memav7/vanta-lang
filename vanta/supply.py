@@ -8,14 +8,17 @@ from __future__ import annotations
 import hashlib
 import importlib.metadata as metadata
 import json
+import math
 import os
 from pathlib import Path
 import platform
 import re
+import stat
 import sys
 import tempfile
 from typing import Any
 from urllib.parse import quote
+from datetime import datetime, timedelta, timezone
 from . import __version__
 
 NAME = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.-]*$")
@@ -35,19 +38,43 @@ def sha256_file(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def read_json(path: Path) -> Any:
-    with path.open("rb") as stream:
-        raw = stream.read(MAX_INPUT + 1)
-    if len(raw) > MAX_INPUT:
-        raise ValueError("JSON input exceeds limit")
+def _strict_json(raw: bytes) -> Any:
     def pairs(items):
         result = {}
         for k, v in items:
             if k in result:
-                raise ValueError(f"duplicate JSON key: {k}")
+                raise ValueError("duplicate JSON key")
             result[k] = v
         return result
-    return json.loads(raw, object_pairs_hook=pairs)
+    def finite(value):
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError("non-finite JSON number")
+        return number
+    def invalid_constant(_):
+        raise ValueError("non-finite JSON constant")
+    return json.loads(raw, object_pairs_hook=pairs, parse_float=finite,
+                      parse_constant=invalid_constant)
+
+
+def _read_bounded(path: Path, limit: int, label: str) -> bytes:
+    """Read a bounded, immutable regular-file snapshot; no final symlink on POSIX."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    with os.fdopen(os.open(path, flags), "rb") as stream:
+        metadata = os.fstat(stream.fileno())
+        if not stat.S_ISREG(metadata.st_mode):
+            raise ValueError(f"{label} must be a regular file")
+        if metadata.st_size > limit:
+            raise ValueError(f"{label} exceeds limit")
+        raw = stream.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError(f"{label} exceeds limit")
+    return raw
+
+
+def read_json(path: Path) -> Any:
+    raw = _read_bounded(path, MAX_INPUT, "JSON input")
+    return _strict_json(raw)
 
 
 def atomic_json(path: Path, data: Any) -> None:
@@ -73,31 +100,44 @@ def verify_signed_json(path: Path, signature: Path, public_key: Path) -> Any:
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
     except ImportError as exc:
         raise RuntimeError("cryptography is required for signed advisory verification") from exc
-    with path.open("rb") as stream:
-        raw = stream.read(MAX_INPUT + 1)
-    if len(raw) > MAX_INPUT:
-        raise ValueError("signed input exceeds limit")
-    with public_key.open("rb") as stream:
-        key_bytes = stream.read(8193)
-    if len(key_bytes) > 8192:
-        raise ValueError("public key exceeds limit")
+    raw = _read_bounded(path, MAX_INPUT, "signed input")
+    key_bytes = _read_bounded(public_key, 8192, "public key")
     key = load_pem_public_key(key_bytes)
     if not isinstance(key, Ed25519PublicKey):
         raise ValueError("only Ed25519 trust roots supported")
-    with signature.open("rb") as stream:
-        sig = stream.read(65)
+    sig = _read_bounded(signature, 64, "Ed25519 signature")
     if len(sig) != 64:
         raise ValueError("invalid Ed25519 signature size")
     key.verify(sig, raw)
     # Parse the same immutable bytes, not a second read of the path.
-    def pairs(items):
-        result = {}
-        for k, v in items:
-            if k in result:
-                raise ValueError(f"duplicate JSON key: {k}")
-            result[k] = v
-        return result
-    return json.loads(raw, object_pairs_hook=pairs)
+    return _strict_json(raw)
+
+
+def validate_advisory_freshness(feed: dict, *, max_age_days: int,
+                                now: datetime | None = None) -> datetime:
+    """Check explicit UTC timestamp freshness after signature verification.
+
+    The trusted clock and maximum age are operator policy, not authenticity
+    evidence. Feed producers must publish an RFC3339 UTC seconds timestamp.
+    Older but still fresh signed feeds can be replayed within the age window;
+    persistent anti-rollback state belongs to the deployment system.
+    """
+    if type(max_age_days) is not int or not 1 <= max_age_days <= 30:
+        raise ValueError("advisory maximum age must be 1–30 days")
+    if not isinstance(feed, dict) or feed.get("schema") != "vanta-advisories-1":
+        raise ValueError("invalid advisory dataset")
+    timestamp = feed.get("as_of")
+    if (not isinstance(timestamp, str) or not
+            re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", timestamp)):
+        raise ValueError("advisory timestamp must be UTC RFC3339 with second precision")
+    as_of = datetime.strptime(timestamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    now = datetime.now(timezone.utc) if now is None else now
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("trusted clock must be timezone-aware")
+    age = now - as_of
+    if age < timedelta(0) or age > timedelta(days=max_age_days):
+        raise ValueError("advisory timestamp is in the future or too old")
+    return as_of
 
 
 def sbom(root: Path) -> dict:
@@ -109,6 +149,7 @@ def sbom(root: Path) -> dict:
     root = root.resolve()
     components = []
     paths = [p for p in root.rglob("*") if p.is_file() and not p.is_symlink()
+             and p.name != "vanta.sbom.cdx.json"
              and not any((part.startswith(".") and part != ".github") or part in ("__pycache__", "dist", "build", ".venv") for part in p.relative_to(root).parts)
              and (p.suffix in (".py", ".vanta", ".md", ".toml", ".txt", ".json", ".yaml", ".yml", ".c", ".h", ".cpp", ".hpp", ".sh", ".vbc", ".rs", ".jsonl") or p.name == "Makefile")]
     for p in sorted(paths):
@@ -233,6 +274,7 @@ def stage_patch(bom: dict, feed: dict, wheelhouse: Path) -> dict:
     the responsibility of the trusted deployment system.
     """
     from email.parser import BytesParser
+    from io import BytesIO
     from zipfile import ZipFile
     try:
         from packaging.version import Version
@@ -264,21 +306,26 @@ def stage_patch(bom: dict, feed: dict, wheelhouse: Path) -> dict:
         path = wheelhouse / file
         if path.is_symlink() or not path.is_file():
             raise ValueError("approved wheel missing or symlinked")
-        with path.open("rb") as stream:
-            # Verify and inspect the same open file. No extraction or import.
-            if os.fstat(stream.fileno()).st_size > 128 * 1024 * 1024:
-                raise ValueError("wheel exceeds staging inspection size")
-            if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
-                raise ValueError("wheel hash mismatch")
-            stream.seek(0)
-            with ZipFile(stream) as wheel:
-                metadata_files = [info for info in wheel.infolist() if info.filename.endswith(".dist-info/METADATA")]
-                if len(metadata_files) != 1 or metadata_files[0].file_size > MAX_INPUT:
-                    raise ValueError("invalid wheel metadata")
-                result = BytesParser().parsebytes(wheel.read(metadata_files[0]))
-                if canonical_name(result["Name"]) != name or Version(result["Version"]) != Version(new):
-                    raise ValueError("wheel metadata disagrees with proposed patch")
-                requirements = result.get_all("Requires-Dist", [])
+        # Read a bounded immutable snapshot; even a concurrent write between
+        # hash verification and ZIP inspection cannot alter inspected bytes.
+        # O_NOFOLLOW where available also prevents a final symlink swap.
+        raw = _read_bounded(path, 128 * 1024 * 1024, "wheel staging input")
+        if hashlib.sha256(raw).hexdigest() != digest:
+            raise ValueError("wheel hash mismatch")
+        with ZipFile(BytesIO(raw)) as wheel:
+            metadata_files = [info for info in wheel.infolist() if info.filename.endswith(".dist-info/METADATA")]
+            if len(metadata_files) != 1 or metadata_files[0].file_size > MAX_INPUT:
+                raise ValueError("invalid wheel metadata")
+            with wheel.open(metadata_files[0]) as metadata_stream:
+                raw_metadata = metadata_stream.read(MAX_INPUT + 1)
+            if len(raw_metadata) > MAX_INPUT:
+                raise ValueError("wheel metadata exceeds limit")
+            result = BytesParser().parsebytes(raw_metadata)
+            if len(result.get_all("Name", [])) != 1 or len(result.get_all("Version", [])) != 1:
+                raise ValueError("wheel metadata must have exactly one Name and Version")
+            if canonical_name(result["Name"]) != name or Version(result["Version"]) != Version(new):
+                raise ValueError("wheel metadata disagrees with proposed patch")
+            requirements = result.get_all("Requires-Dist", [])
         artifacts.append({"name":name,"old":old,"version":new,"wheel":file,"sha256":digest,
                           "requires_dist":requirements})
     return {"schema":"vanta-stage-1","status":"STAGED_MANIFEST_ONLY","artifacts":artifacts,

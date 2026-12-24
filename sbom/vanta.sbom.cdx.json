@@ -6,7 +6,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "ab2b719606a1344da601ea4e9ae6f9282e2aad574a1de1decb8378ea95189d84"
+          "content": "8e7496485e248272653ec59555a67971f49417ac385f69515c87673775521f88"
         }
       ],
       "name": ".github/workflows/verify.yml",
@@ -28,7 +28,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "2e2bc42e455a185ff23b1c9b0f7e3e7c3968ec95c524068375227cd520cd4770"
+          "content": "1c5a3cd4e28fd421c0ed6ddc9d9a49a2e5974836fa747282d39471a47999aa59"
         }
       ],
       "name": "Makefile",
@@ -39,7 +39,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "6f80a7740d8a95c16cf0b4cf1a3bbd9f448b2534a5bfdb258af7e9e8a8e5ffc3"
+          "content": "5cdaae583b2a691d7d1194db3a4cd5a175744d78e2a8f2ddd50d8e921082be16"
         }
       ],
       "name": "README.md",
@@ -50,7 +50,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "26d953c1a5dfb018abbec95d1a4f8cd7f6105362009f6bcec7c44be930ce32aa"
+          "content": "1b44dd94aeda875f58d11bc24923380bb577f687096cddd07d78f7a815af9f97"
         }
       ],
       "name": "SECURITY.md",
@@ -600,7 +600,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "f862408b4ff9aee1b806d495d513f9c12218260af94007a70671eef793b6c534"
+          "content": "2f7e4deb48522a7cacbfcba1955fc7728d89ddf6fdc6e689aa51ee1bdf726d36"
         }
       ],
       "name": "ci/fuzz.sh",
@@ -611,7 +611,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "6d64bcc04eeaa2bb164c72eec107b83560faa9cfd369910d60666169172c9884"
+          "content": "bcfecac368636ab45fe6f5dbeb18848fc927e99452b0fb13cc4b070fc10a110f"
         }
       ],
       "name": "ci/sanitize.sh",
@@ -673,6 +673,17 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:docs/COMPATIBILITY.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "213723d40e14b7d8cc8dd749b43fcfd0b1b974a3cbbb85997469155fef50f846"
+        }
+      ],
+      "name": "docs/COMPATIBILITY.md",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:docs/EMBEDDING.md",
       "hashes": [
         {
@@ -684,11 +695,33 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:docs/GA-ISOLATION.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6c41073c063c2956bb5aa0ad84b7a92715673c26052fdaed37c8ee0b459bde31"
+        }
+      ],
+      "name": "docs/GA-ISOLATION.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/GA-PROMOTION.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3db179e9a978331c93702f53ba36e192c0ce5fc68390d5114bc71b4745e17a49"
+        }
+      ],
+      "name": "docs/GA-PROMOTION.md",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:docs/GA-RELEASE-CHECKLIST.md",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "b16235d178ea18e9f851a28fe42fc622298bcfc093026d34056eeb9cee59f3c7"
+          "content": "6dff7ebd4626633bfacc469194f3be59a07e46bb77c8bdff7bdea79d5d3f4390"
         }
       ],
       "name": "docs/GA-RELEASE-CHECKLIST.md",
@@ -736,6 +769,39 @@
         }
       ],
       "name": "docs/RC5-VERIFICATION.txt",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/RC6-RELEASE.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8f8f2f021e514484803e9ba3e7f90301b9c20e87336d71d608018130eefa337e"
+        }
+      ],
+      "name": "docs/RC6-RELEASE.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/RC6-VERIFICATION.txt",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e2d6dcb9a25931348b724a001051906641fcf571d7b11e025122cd1606b1405a"
+        }
+      ],
+      "name": "docs/RC6-VERIFICATION.txt",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/RELEASE-TRUST.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "367536b42d5835f2729ce29f9804de2cdacd04a6620e96b803d3137a12b554e8"
+        }
+      ],
+      "name": "docs/RELEASE-TRUST.md",
       "type": "file"
     },
     {
@@ -1238,7 +1304,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "36bcac2a3faaeb631d9b0431436020cf9b79ab3625f5ba51c6c1869dd2951eb1"
+          "content": "28f47f5d4097109d195a75a24f534e74962a3930f12b1a6dae28c424a48bc7dd"
         }
       ],
       "name": "pyproject.toml",
@@ -1282,7 +1348,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "debce44555ff071d3425a66b0cebcf999961b73953a776968573effd69377ccc"
+          "content": "f63a63cf7f10ae1319aff006bccccb1fc78bbf498f51ec6ed2fb16700fb3be2a"
         }
       ],
       "name": "runtime/data.hpp",
@@ -1315,7 +1381,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "5943345703342e5126c5a714f3875484b3b64174b6d7328dd34f3ab4cf6f3edb"
+          "content": "6f7ab7b300854d58d1585c63a0fb3ff383a3752b3efab6ac209a8c38309771c1"
         }
       ],
       "name": "runtime/execute.cpp",
@@ -1370,7 +1436,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "bd5815caabdb8f5e53d3d1e10215c0baa95fcf0036d4b9649d10ea45a23b1772"
+          "content": "02a8513efb568f519416f476057652b5b8ca8c1ef3ae926f3f09a67fa506fcf8"
         }
       ],
       "name": "runtime/main.cpp",
@@ -1454,11 +1520,22 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:runtime/sandbox.hpp",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fba93a0f5629c849a4b5905c3d57740ad325434a0466a131cb5cac889fe9cbdd"
+        }
+      ],
+      "name": "runtime/sandbox.hpp",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:runtime/simd.hpp",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "208946fe8afc62c38923672fd3888db409247c55718156d05b388abfab1a4bb8"
+          "content": "1ec55729a59b939d4ffe3f5046ece600b6c86abbd248c4c244f25e5d32616026"
         }
       ],
       "name": "runtime/simd.hpp",
@@ -1502,7 +1579,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "51493cf89b95992b7d1a38bb51704cffbb06b1533701481289c9b17d08809265"
+          "content": "0298d190f054ed9d0e71c1a244427842c73b8efa6d094dad96631a51944e8adf"
         }
       ],
       "name": "runtime/test_execute.cpp",
@@ -1546,7 +1623,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "7c94aef441ac030f37247691be806116a1053cbb8e23d7a3fd5570572445ab24"
+          "content": "6c5898f430ddce62fe6e1f8d987652f3a9ddd09baa254fcc3533e74cec5d7a25"
         }
       ],
       "name": "runtime/test_packed_kernels.cpp",
@@ -1586,6 +1663,17 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:runtime/test_sandbox.cpp",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9f43b001bb85a6266a5d07a4dd4e7d9cf096cccd954383875ac6be4fc1a57047"
+        }
+      ],
+      "name": "runtime/test_sandbox.cpp",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:runtime/test_simd.cpp",
       "hashes": [
         {
@@ -1612,7 +1700,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "627c231af287e172daeaeb032f477647bb7510f91a3ad16cc7e3a771233c12fc"
+          "content": "f35c668ace6511b87c4a3e5b336799b14816a2eeddfa50fec0b99a23e788cb7e"
         }
       ],
       "name": "runtime/test_verify.cpp",
@@ -1645,7 +1733,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "466d02b645d1447993282e814f9d80dcdd2939715ada66afa093cbf652425ac3"
+          "content": "0226f888e106b58846b978ad839daed58ee40d60b3ef6c543be99b487752d4bd"
         }
       ],
       "name": "runtime/verify.cpp",
@@ -1671,6 +1759,83 @@
         }
       ],
       "name": "runtime/work_pool.hpp",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/fixtures/rc2/README.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "887aad3a2128c75594408b193473b11ff954935b893645bc3d68141df1623b6d"
+        }
+      ],
+      "name": "tests/fixtures/rc2/README.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/fixtures/rc2/embedding.stdout.txt",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "924fc2b938da5dde0eb6245bbc384d8bb9837467d18cd2c08afa0ebd502a403c"
+        }
+      ],
+      "name": "tests/fixtures/rc2/embedding.stdout.txt",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/fixtures/rc2/embedding.vbc",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c916498adafc670dec8179189b6f30b8538d4ab8aca511121c545f850f3b5324"
+        }
+      ],
+      "name": "tests/fixtures/rc2/embedding.vbc",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/fixtures/rc2/v07_simd.stdout.txt",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e5efd3faa8edce10d6b7b728ffa7b457f29b7d94cd9e5b032421a3371313eb57"
+        }
+      ],
+      "name": "tests/fixtures/rc2/v07_simd.stdout.txt",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/fixtures/rc2/v07_simd.vbc",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f9a6ca742642477d10bb60b471c4de0fb6249e1495d3c6f4cbf673accc4e843f"
+        }
+      ],
+      "name": "tests/fixtures/rc2/v07_simd.vbc",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/fixtures/rc2/v08_structured.stdout.txt",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0b06b1acdb9ab6e4bb2c66a00e95da7af5dcc6c8592a7a9351ceec03b9663a5c"
+        }
+      ],
+      "name": "tests/fixtures/rc2/v08_structured.stdout.txt",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/fixtures/rc2/v08_structured.vbc",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bbac9aa6b9c79ab64731b1cabe0c3ecd5b02bbbf7525d4ba5035c27cefdf5c8a"
+        }
+      ],
+      "name": "tests/fixtures/rc2/v08_structured.vbc",
       "type": "file"
     },
     {
@@ -1722,7 +1887,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "2c17185498ac1d2cad608ae881f51ea08db5dd48c95834f0d36e6265a5e3ef16"
+          "content": "12b9b2331825565522662a9e2c6b5360bf1c9c98413ae96d5979445b89f255d7"
         }
       ],
       "name": "tests/test_database_v7.py",
@@ -1748,6 +1913,17 @@
         }
       ],
       "name": "tests/test_embed_v8.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/test_ga_compat.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "422154a52bafbaf321ab2c1be94f787b55c9d6762c0076950be352e0875948c8"
+        }
+      ],
+      "name": "tests/test_ga_compat.py",
       "type": "file"
     },
     {
@@ -1828,6 +2004,17 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:tests/test_release.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "dc05ed32e788c55a51adcd893f2f7d5464d2490167b65b57719bfb7c2ae785fa"
+        }
+      ],
+      "name": "tests/test_release.py",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:tests/test_security.py",
       "hashes": [
         {
@@ -1865,7 +2052,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "3ea2dae74c927762a5f00bc2e644b0c9ec1ddd457218cab28f3ee7cb87b10318"
+          "content": "fd74e55c1d4e12976e8ab0b8da71de79fa8d079bf795ed233996ce9c634c7ada"
         }
       ],
       "name": "tests/test_supply.py",
@@ -1931,7 +2118,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "67a72d210e8f55cf836579c7e02fbd7d183319e0d23cbddd709fc076a17bad1b"
+          "content": "f4aef36058554a62e53099ede74f493e8403ab3ac7a96e62b8239909ef7f6270"
         }
       ],
       "name": "tests/test_v10_isolation.py",
@@ -1986,7 +2173,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "6514abd1d354ac572d916628e2c52f0eb47ba4b3b3f245e231df6e691392f4d7"
+          "content": "7337c3a776011722db656407d807db1d67dbb1e828217dc8c090f58c96b62ab4"
         }
       ],
       "name": "vanta/__init__.py",
@@ -1997,7 +2184,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "988163b9f99895946dbc392c28f6b3176013f3a6eb2988a0c2c649177d0dad7c"
+          "content": "cd6241190f599fb80565b64aca7595bad52d47971664add31a9c3cb561f362bf"
         }
       ],
       "name": "vanta/__main__.py",
@@ -2008,7 +2195,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "766479d321cd7931ddd9f79aa0586786fb3f4c35384614d6e93117a351fc9676"
+          "content": "b0684b6ca3a7cc6c2ec995b600f0aea9feb523bbc5b59ff6f874c5894b62055b"
         }
       ],
       "name": "vanta/_isolation_child.py",
@@ -2063,7 +2250,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "199321b8e8e8e755c6af0405943d61e2156e2c47978c61f969afafbad53398d1"
+          "content": "6286c2fad5374005e6db9c780d43f9ede0b244748c82bfb045183b76a4aec1cd"
         }
       ],
       "name": "vanta/database.py",
@@ -2096,7 +2283,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "e2c3b7e49cb139e353740658d6e5a494bdeb469ac45e16edd402963b27144ac5"
+          "content": "237fdfca90a78155c8d7d83e5e6815a2f114d692a955174fbb5f37f48dcef928"
         }
       ],
       "name": "vanta/isolation.py",
@@ -2144,6 +2331,17 @@
         }
       ],
       "name": "vanta/record_native.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:vanta/release.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d32e0f6d0a393bb340d9df6da219565ac0d068ec503cab5c294fd3017447771d"
+        }
+      ],
+      "name": "vanta/release.py",
       "type": "file"
     },
     {
@@ -2195,7 +2393,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "74e2c5b03fd3d7387c4bdfdb5ee3812b667a2be4a4b2ad51aeee03bddddb9ec9"
+          "content": "ce51f00d82db3de230fd6ab2c0eafc45089b4e1993f59fb3695f16b00edf8ae3"
         }
       ],
       "name": "vanta/supply.py",
@@ -2323,12 +2521,18 @@
         "file:docs/AOT-PERFORMANCE.md",
         "file:docs/ARCHITECTURE.md",
         "file:docs/COMPACT-DATA.md",
+        "file:docs/COMPATIBILITY.md",
         "file:docs/EMBEDDING.md",
+        "file:docs/GA-ISOLATION.md",
+        "file:docs/GA-PROMOTION.md",
         "file:docs/GA-RELEASE-CHECKLIST.md",
         "file:docs/RC3-LANGUAGE-RUNTIME.md",
         "file:docs/RC4-HOST-SECURITY.md",
         "file:docs/RC5-PERFORMANCE.md",
         "file:docs/RC5-VERIFICATION.txt",
+        "file:docs/RC6-RELEASE.md",
+        "file:docs/RC6-VERIFICATION.txt",
+        "file:docs/RELEASE-TRUST.md",
         "file:docs/RUNTIME-BENCHMARK.md",
         "file:docs/TEST-RESULTS.txt",
         "file:docs/USAGE.md",
@@ -2394,6 +2598,7 @@
         "file:runtime/parallel.hpp",
         "file:runtime/parallel_packed.hpp",
         "file:runtime/record_value.hpp",
+        "file:runtime/sandbox.hpp",
         "file:runtime/simd.hpp",
         "file:runtime/test_columnar.cpp",
         "file:runtime/test_compact_text.cpp",
@@ -2406,6 +2611,7 @@
         "file:runtime/test_paged_data.cpp",
         "file:runtime/test_parallel.cpp",
         "file:runtime/test_parallel_packed.cpp",
+        "file:runtime/test_sandbox.cpp",
         "file:runtime/test_simd.cpp",
         "file:runtime/test_tls_transport.cpp",
         "file:runtime/test_verify.cpp",
@@ -2414,6 +2620,13 @@
         "file:runtime/verify.cpp",
         "file:runtime/vvm.hpp",
         "file:runtime/work_pool.hpp",
+        "file:tests/fixtures/rc2/README.md",
+        "file:tests/fixtures/rc2/embedding.stdout.txt",
+        "file:tests/fixtures/rc2/embedding.vbc",
+        "file:tests/fixtures/rc2/v07_simd.stdout.txt",
+        "file:tests/fixtures/rc2/v07_simd.vbc",
+        "file:tests/fixtures/rc2/v08_structured.stdout.txt",
+        "file:tests/fixtures/rc2/v08_structured.vbc",
         "file:tests/test_aot.py",
         "file:tests/test_bytecode.py",
         "file:tests/test_compute.py",
@@ -2421,6 +2634,7 @@
         "file:tests/test_database_v7.py",
         "file:tests/test_db_bridge_v7.py",
         "file:tests/test_embed_v8.py",
+        "file:tests/test_ga_compat.py",
         "file:tests/test_integration.py",
         "file:tests/test_lang.py",
         "file:tests/test_nosql_v7.py",
@@ -2428,6 +2642,7 @@
         "file:tests/test_rc4_secure_host.py",
         "file:tests/test_rc5_benchmark.py",
         "file:tests/test_regressions.py",
+        "file:tests/test_release.py",
         "file:tests/test_security.py",
         "file:tests/test_structured_v10.py",
         "file:tests/test_structured_v8.py",
@@ -2457,6 +2672,7 @@
         "file:vanta/nosql.py",
         "file:vanta/project.py",
         "file:vanta/record_native.py",
+        "file:vanta/release.py",
         "file:vanta/runtime.py",
         "file:vanta/secure_stream.py",
         "file:vanta/security.py",
@@ -2467,7 +2683,7 @@
         "pkg:pypi/cryptography@50.0.0",
         "pkg:pypi/zstandard@0.25.0"
       ],
-      "ref": "vanta:1.0.0rc5"
+      "ref": "vanta:1.0.0rc6"
     },
     {
       "dependsOn": [
@@ -2492,10 +2708,10 @@
   ],
   "metadata": {
     "component": {
-      "bom-ref": "vanta:1.0.0rc5",
+      "bom-ref": "vanta:1.0.0rc6",
       "name": "vanta",
       "type": "application",
-      "version": "1.0.0rc5"
+      "version": "1.0.0rc6"
     },
     "properties": [
       {

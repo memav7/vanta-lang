@@ -75,6 +75,8 @@ def main(argv=None):
         p.add_argument("--signature", type=Path)
         p.add_argument("--public-key", type=Path)
         p.add_argument("--allow-unsigned", action="store_true", help="for explicit offline/testing datasets; not production trust")
+        p.add_argument("--max-advisory-age-days", type=int, choices=range(1, 31), metavar="1..30",
+                       help="require an authenticated UTC as_of timestamp no older than this many days")
         p.add_argument("--output", type=Path)
         if name == "stage-patch":
             p.add_argument("--wheelhouse", type=Path, required=True)
@@ -139,6 +141,8 @@ def main(argv=None):
             return 0
         if args.command == "stage-patch" and args.allow_unsigned:
             raise ValueError("patch staging always requires an authenticated advisory feed")
+        if args.allow_unsigned and args.max_advisory_age_days is not None:
+            raise ValueError("advisory freshness policy requires an authenticated advisory feed")
         if not args.allow_unsigned:
             if not args.signature or not args.public_key:
                 raise ValueError("signed advisory dataset required; explicit --allow-unsigned is for offline testing only")
@@ -146,9 +150,12 @@ def main(argv=None):
         else:
             print("WARNING: unsigned advisory dataset, authenticity not established", file=sys.stderr)
             feed = supply.read_json(args.advisories)
-        report = supply.audit(supply.read_json(args.sbom), feed)
+        if args.max_advisory_age_days is not None:
+            supply.validate_advisory_freshness(feed, max_age_days=args.max_advisory_age_days)
+        bom = supply.read_json(args.sbom)
+        report = supply.audit(bom, feed)
         result = (report if args.command == "audit" else
-                  supply.stage_patch(supply.read_json(args.sbom), feed, args.wheelhouse) if args.command == "stage-patch" else
+                  supply.stage_patch(bom, feed, args.wheelhouse) if args.command == "stage-patch" else
                   supply.patch_plan(report))
         if args.output:
             supply.atomic_json(args.output, result)

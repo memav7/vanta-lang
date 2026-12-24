@@ -1,9 +1,10 @@
-"""Optional POSIX process containment for the native compute VM.
+"""Resource-limited native VM subprocess with strict Linux syscall policy.
 
-No network/syscall sandbox: deploy with a dedicated UID, filesystem/network
-restriction and OS/container policy when executing untrusted tenant code.
-Never pass secrets in CLI, environment, or input bytecode. The launcher is a
-separate process (does not use unsafe preexec_fn in a multithreaded host).
+Strict mode is fail-closed; resource-only mode requires explicit opt-out and
+trusted workloads. Non-Linux trusted mode has no OS address-space cap;
+process_mib applies only on Linux. Use dedicated UID/container/cgroup policy as additional
+tenant isolation. The selected native executable must be a trusted compatible
+VVM. No credentials in CLI, environment, or guest bytes.
 """
 from dataclasses import dataclass
 from enum import Enum
@@ -15,6 +16,7 @@ class FailureCode(str,Enum):
     TIMEOUT="timeout"
     OUTPUT_LIMIT="output_limit"
     LAUNCH_FAILED="launch_failed"
+    POLICY_UNAVAILABLE="policy_unavailable"
 
 class IsolatedFailure(RuntimeError):
     def __init__(self,code:FailureCode):
@@ -26,10 +28,14 @@ class IsolatedResult:
     stdout:str
 
 def run_isolated(bytecode:bytes,*,executable=None,timeout:float=2,steps:int=1_000_000,
-                 allocation_mib:int=64,process_mib:int=256,output_bytes:int=1_000_000):
+                 allocation_mib:int=64,process_mib:int=256,output_bytes:int=1_000_000,
+                 strict:bool=True):
     if os.name!="posix":raise NotImplementedError("POSIX isolation launcher required")
     if type(bytecode) is not bytes or not 1<=len(bytecode)<=4*1024*1024:raise ValueError("invalid bytecode size")
     if type(timeout) not in (float,int) or not .05<=timeout<=30:raise ValueError("invalid timeout")
+    if type(strict) is not bool:raise ValueError("strict must be bool")
+    if strict and not sys.platform.startswith("linux"):
+        raise IsolatedFailure(FailureCode.POLICY_UNAVAILABLE)
     if any(type(v) is not int or not lo<=v<=hi for v,lo,hi in (
         (steps,1,100_000_000),(allocation_mib,1,256),(process_mib,64,1024),(output_bytes,1,1_000_000))):
         raise ValueError("invalid isolation limit")
@@ -44,7 +50,7 @@ def run_isolated(bytecode:bytes,*,executable=None,timeout:float=2,steps:int=1_00
         root=Path(tmp);artifact=root/"program.vbc";artifact.write_bytes(bytecode)
         with (root/"stdout").open("w+b") as stdout,(root/"stderr").open("w+b") as stderr:
             args=[sys.executable,"-I",str(launcher),str(vm),str(artifact),str(timeout),str(steps),
-                  str(allocation_mib),str(process_mib),str(output_bytes)]
+                  str(allocation_mib),str(process_mib),str(output_bytes),"strict" if strict else "trusted"]
             try:
                 proc=subprocess.Popen(args,stdin=subprocess.DEVNULL,stdout=stdout,stderr=stderr,
                                       env=env,cwd=root,start_new_session=True,close_fds=True)
@@ -55,10 +61,19 @@ def run_isolated(bytecode:bytes,*,executable=None,timeout:float=2,steps:int=1_00
                 except ProcessLookupError:pass
                 proc.wait()
                 raise IsolatedFailure(FailureCode.TIMEOUT) from None
+            except BaseException:
+                # Cancellation of the waiting host must not leave a detached
+                # guest consuming resources after its temporary directory ends.
+                try:os.killpg(proc.pid,signal.SIGKILL)
+                except ProcessLookupError:pass
+                proc.wait()
+                raise
             # If child reached file cap, fail closed even if it returned an exit
             # status; no partial data returned and no guest diagnostics exposed.
             outsize=os.fstat(stdout.fileno()).st_size
             if status!=0:
+                if strict and status==125:raise IsolatedFailure(FailureCode.POLICY_UNAVAILABLE)
+                if status==125:raise IsolatedFailure(FailureCode.LAUNCH_FAILED)
                 if outsize>=output_bytes or status==-signal.SIGXFSZ:
                     raise IsolatedFailure(FailureCode.OUTPUT_LIMIT)
                 raise IsolatedFailure(FailureCode.REJECTED)

@@ -449,8 +449,11 @@ class Machine {
         if(name=="packedSerialize") {
             const auto& p=a[0].packed();charge_owner<vd::Bytes>();
             // All VM-created packed values retain their validated wire frame;
-            // serializing copies only the shared reference, no payload bytes.
+            // serializing returns a shared reference, but validating the
+            // public native Packed metadata rechecks the wire CRC. Charge its
+            // proportional work just as we charge packedDeserialize.
             need(p.frame.size!=0,"missing packed frame");
+            tick(1+p.frame.size/16);
             return Value::Bytes(vd::serialize(p));
         }
         if(name=="packedCount")return Value::Int(static_cast<vd::I>(a[0].packed().count));

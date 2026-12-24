@@ -1,5 +1,5 @@
 name: Verify Vanta
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-14, macos-15-intel]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -20,12 +20,54 @@ jobs:
       - name: macOS dependencies
         if: runner.os == 'macOS'
         run: brew install zstd openssl@3
-      - run: python -m pip install '.[crypto,compression,inventory,db-mongodb]'
+      - run: python -m pip install '.[crypto,compression,inventory,db-mongodb,db-duckdb]'
       - run: bash ci/verify.sh
-  sanitizer-fuzz:
-    runs-on: ubuntu-latest
+  sanitizer:
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev libzstd-dev clang
       - run: bash ci/sanitize.sh
+        env:
+          CXX: ${{ matrix.compiler }}
+  verifier-fuzz:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang
       - run: bash ci/fuzz.sh
+        env:
+          VANTA_FUZZ_RUNS: 100000
+  attested-source:
+    if: github.event_name != 'pull_request'
+    needs: [verify, sanitizer, verifier-fuzz]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Package exact tested commit
+        run: |
+          mkdir release
+          git archive --format=zip --prefix=vanta/ HEAD > release/vanta-source.zip
+          git rev-parse HEAD > release/COMMIT.txt
+          version=$(python3 -c 'import re; from vanta import __version__; print(re.sub(r"rc([0-9]+)$", r"-rc\1", __version__))')
+          python3 -m vanta.release manifest --archive release/vanta-source.zip --version "$version" --commit "$(git rev-parse HEAD)" --output release/vanta-source.manifest.json
+          (cd release && sha256sum vanta-source.zip vanta-source.manifest.json COMMIT.txt > SHA256SUMS)
+      - name: Attest source archive provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: release/vanta-source.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-vanta-source
+          path: release/
+          if-no-files-found: error

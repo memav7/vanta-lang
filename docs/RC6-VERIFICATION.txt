@@ -1,0 +1,15 @@
+RC6 integrated local Linux x86-64 verification (GCC 14.2, Python 3.12)
+
+make -j2 test portability-regression: exit 0.
+Python: 201 tests, 199 passed, 2 skipped (optional DuckDB and PyMongo drivers not installed).
+Native: 17 test suites including C11 embedding and strict sandbox denial suite passed.
+Verifier: 20 test groups (also portable macro/parser build).
+VVM: 51 execution checks. Packed kernel: 116 checks. AVX512: 1287 checks. Scalar SIMD: 893 checks.
+Fortified ASan/UBSan targeted runs: verifier 20 groups, packed kernels 116 checks, VM 49 pre-final regression checks, arena, SIMD 1287 checks passed with detect_leaks=0 (local container limitation). Final 51 VM checks passed optimized. Public GCC/Clang sanitizer reruns and libFuzzer campaign still needed.
+Strict sandbox: native denial checks for filesystem, sockets, process creation, exec, signals and executable mapping; pthread inheritance; Python isolation tests and guest SIMD/threaded execution passed on Linux x86-64.
+Golden RC2 bytecode and newly emitted VBC3, scalar embedding ABI migration: passed.
+Release manifest and supply tests (14 targeted): passed; production signing roots, live CVE feeds and deployed SBOM not verified.
+
+Public RC5 workflow run 51455116760 (and repeat 51455122399): Linux x86-64 and ARM64 passed; GCC sanitizer failed in AVX512 horizontal sum; macOS Intel failed SQLite and process-isolation tests; macOS ARM64 cancelled. Local fixes do not establish a public runner pass. RC6 CI jobs, exact-commit provenance, independent security review and live integration evidence remain pending.
+
+Historical RC5 performance results are not measurements of RC6. CRC validation adds proportional CPU cost to packed serialization; no new performance claim is made.

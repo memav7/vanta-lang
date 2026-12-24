@@ -129,11 +129,16 @@ std::vector<std::string> tokenize(std::string line) {
     for (unsigned char c : line)
         if ((c < 32 && c != '\t') || c > 126) bad("illegal byte in bytecode text");
     std::vector<std::string> words;
-    std::istringstream input(line);
-    std::string word;
-    while (input >> word) {
+    // A host application may set a custom global locale. VBC's delimiters
+    // are ASCII space and tab, not the host locale's whitespace classes.
+    std::size_t pos=0;
+    while (pos<line.size()) {
+        while(pos<line.size()&&(line[pos]==' '||line[pos]=='\t'))++pos;
+        if(pos==line.size())break;
+        const auto start=pos;
+        while(pos<line.size()&&line[pos]!=' '&&line[pos]!='\t')++pos;
         if (words.size() >= MAX_PARAMS + 5) bad("too many fields on line");
-        words.push_back(std::move(word));
+        words.emplace_back(line.substr(start,pos-start));
     }
     return words;
 }
@@ -465,12 +470,12 @@ Program load(std::istream& input) {
     Program program;
     Function current;
     bool active=false, done=false;
-    if (!std::getline(stream, line)) bad("missing or unsupported header");
+    if (!std::getline(stream, line, '\n')) bad("missing or unsupported header");
     const auto header=tokenize(line);
     if(header.size()!=2 || header[0]!="VANTA-BC" || (header[1]!="2" && header[1]!="3"))
         bad("missing or unsupported header");
     ++line_count;
-    while (std::getline(stream, line)) {
+    while (std::getline(stream, line, '\n')) {
         if (++line_count > MAX_LINES) bad("line count limit exceeded");
         auto parts = tokenize(std::move(line));
         if (done) bad("trailing content after DONE");

@@ -7,7 +7,7 @@ all: runtime
 runtime: $(RUNTIME)/vvm
 $(RUNTIME):
 	mkdir -p $(RUNTIME)
-$(RUNTIME)/vvm: runtime/main.cpp $(SOURCES) runtime/vvm.hpp runtime/record_value.hpp runtime/parallel.hpp runtime/data.hpp runtime/packed_kernels.hpp runtime/paged_data.hpp runtime/simd.hpp runtime/columnar.hpp runtime/fast_codec.hpp runtime/float_text.hpp runtime/numeric.hpp runtime/work_pool.hpp | $(RUNTIME)
+$(RUNTIME)/vvm: runtime/main.cpp runtime/sandbox.hpp $(SOURCES) runtime/vvm.hpp runtime/record_value.hpp runtime/parallel.hpp runtime/data.hpp runtime/packed_kernels.hpp runtime/paged_data.hpp runtime/simd.hpp runtime/columnar.hpp runtime/fast_codec.hpp runtime/float_text.hpp runtime/numeric.hpp runtime/work_pool.hpp | $(RUNTIME)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/main.cpp $(SOURCES) -lz -lzstd $(LDFLAGS) -o $@
 $(RUNTIME)/test_verify: runtime/test_verify.cpp runtime/verify.cpp runtime/vvm.hpp runtime/float_text.hpp | $(RUNTIME)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_verify.cpp runtime/verify.cpp $(LDFLAGS) -o $@
@@ -37,7 +37,9 @@ $(RUNTIME)/test_parallel_packed: runtime/test_parallel_packed.cpp runtime/parall
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_parallel_packed.cpp -lz $(LDFLAGS) -o $@
 $(RUNTIME)/test_tls_transport: runtime/test_tls_transport.cpp runtime/tls_transport.hpp | $(RUNTIME)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_tls_transport.cpp -lssl -lcrypto $(LDFLAGS) -o $@
-native-tests: $(RUNTIME)/test_float_portable $(RUNTIME)/test_verify $(RUNTIME)/test_execute $(RUNTIME)/test_parallel $(RUNTIME)/test_memory $(RUNTIME)/test_packed_kernels $(RUNTIME)/test_paged_data $(RUNTIME)/test_columnar $(RUNTIME)/test_fast_codec $(RUNTIME)/test_compact_text $(RUNTIME)/test_simd $(RUNTIME)/test_simd_scalar $(RUNTIME)/test_work_pool $(RUNTIME)/test_parallel_packed $(RUNTIME)/test_tls_transport
+$(RUNTIME)/test_sandbox: runtime/test_sandbox.cpp runtime/sandbox.hpp | $(RUNTIME)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_sandbox.cpp $(LDFLAGS) -o $@
+native-tests: $(RUNTIME)/test_float_portable $(RUNTIME)/test_verify $(RUNTIME)/test_execute $(RUNTIME)/test_parallel $(RUNTIME)/test_memory $(RUNTIME)/test_packed_kernels $(RUNTIME)/test_paged_data $(RUNTIME)/test_columnar $(RUNTIME)/test_fast_codec $(RUNTIME)/test_compact_text $(RUNTIME)/test_simd $(RUNTIME)/test_simd_scalar $(RUNTIME)/test_work_pool $(RUNTIME)/test_parallel_packed $(RUNTIME)/test_tls_transport $(RUNTIME)/test_sandbox
 	$(RUNTIME)/test_float_portable
 	$(RUNTIME)/test_verify
 	$(RUNTIME)/test_execute
@@ -53,6 +55,7 @@ native-tests: $(RUNTIME)/test_float_portable $(RUNTIME)/test_verify $(RUNTIME)/t
 	$(RUNTIME)/test_work_pool
 	$(RUNTIME)/test_parallel_packed
 	$(RUNTIME)/test_tls_transport
+	$(RUNTIME)/test_sandbox
 test: runtime native-tests embed $(RUNTIME)/test_embed
 	$(RUNTIME)/test_embed
 	python3 -m unittest discover -s tests -v

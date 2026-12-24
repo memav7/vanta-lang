@@ -5,8 +5,29 @@
 #include <string>
 #include <functional>
 #include <vector>
+#include <array>
+#include <algorithm>
+#include <locale>
 
 namespace {
+struct AlteredWhitespace : std::ctype<char> {
+    static const mask* table() {
+        static const auto masks=[] {
+            std::array<mask,table_size> out{};
+            std::copy_n(classic_table(),table_size,out.begin());
+            out['$']|=space;
+            out[' ']=static_cast<mask>(out[' ']&~space);
+            return out;
+        }();
+        return masks.data();
+    }
+    AlteredWhitespace():std::ctype<char>(table()){}
+};
+struct LocaleGuard {
+    std::locale old=std::locale();
+    LocaleGuard(){std::locale::global(std::locale(old,new AlteredWhitespace));}
+    ~LocaleGuard(){std::locale::global(old);}
+};
 std::size_t passed=0;
 void require(bool result) {
     if (!result) throw std::runtime_error("test assertion failed");
@@ -40,6 +61,12 @@ int main() {
             accepts(program("PUSHU\nRET\n"));
             accepts(program("PUSHI -9223372036854775808\nRET\n","Int"));
             accepts(program("PUSHI 9223372036854775807\nRET\n","Int"));
+        });
+        test("VBC grammar independent of host locale", []{
+            LocaleGuard changed;
+            accepts(program("PUSHI 42\nRET\n","Int"));
+            accepts("VANTA-BC\t3\r\nFUNC main 0 0 Unit\r\nPUSHU\r\nRET\r\nEND\r\nDONE\r\n");
+            rejects("VANTA-BC$3\nFUNC$main$0$0$Unit\nPUSHU\nRET\nEND\nDONE\n");
         });
         test("valid call and typed signatures", []{
             auto p=parse("VANTA-BC 2\nFUNC helper 1 1 List[Int] List[Int]\nLOAD 0\nRET\nEND\n"

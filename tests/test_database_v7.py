@@ -1,5 +1,6 @@
 """Real SQLite integration and explicit fake DB-API provider contract tests."""
 from contextlib import closing
+import importlib.util
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -107,6 +108,57 @@ class SQLiteIntegration(unittest.TestCase):
             with self.assertRaises(DatabaseError):
                 self.registry.add_profile(profile)
 
+    def test_sealed_registry_preserves_registered_capabilities(self):
+        self.registry.seal()
+        self.registry.seal()
+        self.assertEqual(self.registry.read("analytics", "merchant_amounts", (7,)),
+                         ((100,), (250,), (40,)))
+        with self.assertRaisesRegex(DatabaseError, "sealed"):
+            self.registry.add_profile(ConnectionProfile("extra", "sqlite", self.path))
+        with self.assertRaisesRegex(DatabaseError, "sealed"):
+            self.registry.register_read("analytics", "new", "SELECT 1 AS x", (), (("x", int),))
+        with self.assertRaisesRegex(DatabaseError, "sealed"):
+            self.registry.register_driver("other", lambda *_: None)
+
+    def test_transaction_deadline_rolls_back_before_commit(self):
+        with patch("vanta.database.time.monotonic", return_value=100.0) as clock:
+            with self.assertRaisesRegex(DatabaseError, "deadline"):
+                with self.registry.transaction("ledger") as tx:
+                    self.assertEqual(tx.execute("insert", (5, 7, 60, "e")), 1)
+                    clock.return_value = 106.0
+        self.assertEqual(self.registry.read("ledger", "merchant_amounts", (7,)),
+                         ((100,), (250,), (40,)))
+
+    def test_write_policy_blocks_system_table_modification(self):
+        with closing(sqlite3.connect(self.path)) as conn:
+            conn.execute("CREATE TABLE sequence_test (id INTEGER PRIMARY KEY AUTOINCREMENT, val INTEGER)")
+            conn.commit()
+        self.registry.register_write("ledger", "auto_insert", "INSERT INTO sequence_test(val) VALUES (?)", (int,))
+        self.registry.register_write("ledger", "tamper_sequence", "UPDATE sqlite_sequence SET seq=?", (int,))
+        self.assertEqual(self.registry.execute("ledger", "auto_insert", (1,)), 1)
+        with self.assertRaises(DatabaseError):
+            self.registry.execute("ledger", "tamper_sequence", (100,))
+        self.assertEqual(self.registry.execute("ledger", "auto_insert", (2,)), 1)
+        with closing(sqlite3.connect(self.path)) as conn:
+            self.assertEqual(conn.execute("SELECT id FROM sequence_test ORDER BY id").fetchall(), [(1,), (2,)])
+
+    def test_sqlite_build_without_loadable_extension_api(self):
+        # Several macOS Python builds omit the optional extension API.
+        original = sqlite3.connect
+        class WithoutExtensionAPI:
+            def __init__(self, *args, **kwargs):
+                self._connection = original(*args, **kwargs)
+            def __getattr__(self, name):
+                if name == "enable_load_extension":
+                    raise AttributeError(name)
+                return getattr(self._connection, name)
+        with patch("vanta.database.sqlite3.connect", side_effect=WithoutExtensionAPI):
+            self.assertEqual(self.registry.read("analytics", "merchant_amounts", (7,)),
+                             ((100,), (250,), (40,)))
+            self.registry.register_read("analytics", "extension", "SELECT load_extension('x') AS x", (), (("x", int),))
+            with self.assertRaises(DatabaseError):
+                self.registry.read("analytics", "extension")
+
 
 class FakeDriverContract(unittest.TestCase):
     """No vendor integration is exercised here; this is an adapter contract."""
@@ -188,6 +240,27 @@ class FakeDriverContract(unittest.TestCase):
         with self.assertRaises(DatabaseError) as exc:
             registry.read("remote","read")
         self.assertNotIn("sensitive diagnostic",str(exc.exception))
+
+
+@unittest.skipUnless(importlib.util.find_spec("duckdb") is not None, "optional DuckDB driver unavailable")
+class DuckDBIntegration(unittest.TestCase):
+    def test_real_read_and_external_access_disabled(self):
+        import duckdb
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "analytics.duckdb"
+            with closing(duckdb.connect(str(path))) as conn:
+                conn.execute("CREATE TABLE metric (id BIGINT, amount BIGINT)")
+                conn.execute("INSERT INTO metric VALUES (1, 10), (2, 20)")
+            csv = Path(temp) / "external.csv"
+            csv.write_text("id\n1\n", encoding="utf-8")
+            registry = DatabaseRegistry()
+            registry.add_profile(ConnectionProfile("analytics", "duckdb", str(path)))
+            registry.register_read("analytics", "amount", "SELECT amount FROM metric WHERE id=?", (int,), (("amount", int),))
+            registry.register_read("analytics", "external", "SELECT id FROM read_csv_auto(?)", (str,), (("id", int),))
+            registry.seal()
+            self.assertEqual(registry.read("analytics", "amount", (2,)), ((20,),))
+            with self.assertRaises(DatabaseError):
+                registry.read("analytics", "external", (str(csv),))
 
 
 if __name__ == "__main__":

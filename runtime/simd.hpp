@@ -134,8 +134,11 @@ VD_AVX2 inline __m256i accumulate2(__m256i total,__m256i x) {
         widen2<Correct>(_mm256_extracti128_si256(x,1))));
 }
 VD_AVX2 inline I horizontal2(__m256i total) {
-    std::array<I,4> lanes{};std::memcpy(lanes.data(),&total,sizeof(total));
-    return lanes[0]+lanes[1]+lanes[2]+lanes[3];
+    // Reduce in registers. Taking the address of a target-specific vector
+    // parameter can trigger misaligned vector spills in instrumented builds.
+    const auto pair=_mm_add_epi64(_mm256_castsi256_si128(total),
+                                  _mm256_extracti128_si256(total,1));
+    return _mm_cvtsi128_si64(_mm_add_epi64(pair,_mm_srli_si128(pair,8)));
 }
 template<unsigned W>
 VD_AVX2 inline I sum2(const Octet* d,std::size_t n) {
@@ -143,7 +146,7 @@ VD_AVX2 inline I sum2(const Octet* d,std::size_t n) {
     __m256i total=_mm256_setzero_si256(),ones=_mm256_set1_epi16(1);
     std::size_t i=0;
     for(;n-i>=block;i+=block){
-        __m256i x;std::memcpy(&x,d+i*W,32);
+        const auto x=_mm256_loadu_si256(reinterpret_cast<const __m256i_u*>(d+i*W));
         if constexpr(W==1){
             auto lo=_mm256_cvtepi8_epi16(_mm256_castsi256_si128(x));
             auto hi=_mm256_cvtepi8_epi16(_mm256_extracti128_si256(x,1));
@@ -162,7 +165,8 @@ VD_AVX2 inline I dot2(const Octet* a,const Octet* b,std::size_t n) {
     __m256i total=_mm256_setzero_si256();
     std::size_t i=0;
     for(;n-i>=block;i+=block){
-        __m256i x,y;std::memcpy(&x,a+i*W,32);std::memcpy(&y,b+i*W,32);
+        const auto x=_mm256_loadu_si256(reinterpret_cast<const __m256i_u*>(a+i*W));
+        const auto y=_mm256_loadu_si256(reinterpret_cast<const __m256i_u*>(b+i*W));
         if constexpr(W==1){
             auto xl=_mm256_cvtepi8_epi16(_mm256_castsi256_si128(x));
             auto xh=_mm256_cvtepi8_epi16(_mm256_extracti128_si256(x,1));
@@ -192,8 +196,8 @@ VD_AVX512 inline __m512i accumulate512(__m512i total,__m512i x) {
         widen512<Correct>(_mm512_extracti64x4_epi64(x,1))));
 }
 VD_AVX512 inline I horizontal512(__m512i total) {
-    std::array<I,8> lanes{};std::memcpy(lanes.data(),&total,sizeof(total));
-    I sum=0;for(I x:lanes)sum+=x;return sum;
+    return horizontal2(_mm256_add_epi64(_mm512_castsi512_si256(total),
+                                       _mm512_extracti64x4_epi64(total,1)));
 }
 template<unsigned W>
 VD_AVX512 inline I sum512(const Octet* d,std::size_t n) {
@@ -201,7 +205,7 @@ VD_AVX512 inline I sum512(const Octet* d,std::size_t n) {
     __m512i total=_mm512_setzero_si512(),ones=_mm512_set1_epi16(1);
     std::size_t i=0;
     for(;n-i>=block;i+=block){
-        __m512i x;std::memcpy(&x,d+i*W,64);
+        const auto x=_mm512_loadu_si512(d+i*W);
         if constexpr(W==1){
             auto lo=_mm512_cvtepi8_epi16(_mm512_castsi512_si256(x));
             auto hi=_mm512_cvtepi8_epi16(_mm512_extracti64x4_epi64(x,1));
@@ -220,7 +224,8 @@ VD_AVX512 inline I dot512(const Octet* a,const Octet* b,std::size_t n) {
     __m512i total=_mm512_setzero_si512();
     std::size_t i=0;
     for(;n-i>=block;i+=block){
-        __m512i x,y;std::memcpy(&x,a+i*W,64);std::memcpy(&y,b+i*W,64);
+        const auto x=_mm512_loadu_si512(a+i*W);
+        const auto y=_mm512_loadu_si512(b+i*W);
         if constexpr(W==1){
             auto xl=_mm512_cvtepi8_epi16(_mm512_castsi512_si256(x));
             auto xh=_mm512_cvtepi8_epi16(_mm512_extracti64x4_epi64(x,1));
@@ -243,13 +248,15 @@ VD_AVX2 inline std::size_t write_add2(const Octet* a,const Octet* b,Octet* out,s
     constexpr std::size_t block=32/W;
     std::size_t i=0;
     for(;n-i>=block;i+=block){
-        __m256i x,y,z;std::memcpy(&x,a+i*W,32);std::memcpy(&y,b+i*W,32);
+        const auto x=_mm256_loadu_si256(reinterpret_cast<const __m256i_u*>(a+i*W));
+        const auto y=_mm256_loadu_si256(reinterpret_cast<const __m256i_u*>(b+i*W));
+        __m256i z;
         if(width==W){
             if constexpr(W==1)z=_mm256_add_epi8(x,y);
             else if constexpr(W==2)z=_mm256_add_epi16(x,y);
             else if constexpr(W==4)z=_mm256_add_epi32(x,y);
             else z=_mm256_add_epi64(x,y);
-            std::memcpy(out+i*width,&z,32);
+            _mm256_storeu_si256(reinterpret_cast<__m256i_u*>(out+i*width),z);
         }else{
             if constexpr(W<=4){
                 auto xl=_mm256_castsi256_si128(x),xh=_mm256_extracti128_si256(x,1);
@@ -265,7 +272,8 @@ VD_AVX2 inline std::size_t write_add2(const Octet* a,const Octet* b,Octet* out,s
                     zl=_mm256_add_epi64(_mm256_cvtepi32_epi64(xl),_mm256_cvtepi32_epi64(yl));
                     zh=_mm256_add_epi64(_mm256_cvtepi32_epi64(xh),_mm256_cvtepi32_epi64(yh));
                 }
-                std::memcpy(out+i*width,&zl,32);std::memcpy(out+i*width+32,&zh,32);
+                _mm256_storeu_si256(reinterpret_cast<__m256i_u*>(out+i*width),zl);
+                _mm256_storeu_si256(reinterpret_cast<__m256i_u*>(out+i*width+32),zh);
             }else return i; // output width 16 is not supported
         }
     }

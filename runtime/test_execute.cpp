@@ -107,6 +107,27 @@ int main() {
             inst("PUSHI",{"4"}),inst("PUSHI",{"6"}),inst("LIST",{"2"}),inst("CALL",{"packInts","1"}),
             inst("CALL",{"packedParallelDot","2"}),inst("PRINT"),inst("RET")});
         check(run(p)=="42\n","packed parallel dot VM serial SIMD parity");
+        // Host frame consistency checks revalidate the CRC each time the
+        // immutable frame is serialized. Repeated calls must charge work
+        // proportionally even though the byte buffer is not copied.
+        std::vector<Instr> serialization;
+        for(unsigned i=0;i<2048;++i)serialization.push_back(inst("PUSHI",{"0"}));
+        serialization.push_back(inst("LIST",{"2048"}));
+        serialization.push_back(inst("CALL",{"packInts","1"}));
+        serialization.push_back(inst("STORE",{"0"}));
+        for(unsigned i=0;i<100;++i){
+            serialization.push_back(inst("LOAD",{"0"}));
+            serialization.push_back(inst("CALL",{"packedSerialize","1"}));
+            serialization.push_back(inst("POP"));
+        }
+        serialization.push_back(inst("PUSHU"));
+        serialization.push_back(inst("RET"));
+        Program serialization_program;
+        serialization_program.functions["main"]=func("main",std::move(serialization),"Unit",{},1);
+        lim=Limits{};lim.steps=10000;
+        rejects(serialization_program,"step budget","serialization CRC work charged",lim);
+        lim.steps=40000;
+        check(run(serialization_program,lim).empty(),"serialization within budget");
         std::atomic<bool> cancelled{true};
         lim=Limits{};lim.cancel=&cancelled;
         rejects(program({inst("PUSHU"),inst("RET")}),"cancelled","pre-cancelled guest",lim);

@@ -1,16 +1,21 @@
 import json
+import contextlib
+import io
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from vanta.supply import atomic_json, audit, patch_plan, read_json, sbom, verify_signed_json
+from vanta.supply import atomic_json, audit, patch_plan, read_json, sbom, verify_signed_json, validate_advisory_freshness
 
 class SupplyTests(unittest.TestCase):
     def test_sbom_hashes_sources(self):
         with tempfile.TemporaryDirectory() as t:
             root = Path(t)
             (root / "main.vanta").write_text("fn main() {}")
+            (root / "vanta.sbom.cdx.json").write_text("{}")
             result = sbom(root)
             self.assertEqual(result["bomFormat"], "CycloneDX")
+            self.assertNotIn("vanta.sbom.cdx.json", [x["name"] for x in result["components"]])
             item = next(x for x in result["components"] if x["name"] == "main.vanta")
             self.assertEqual(len(item["hashes"][0]["content"]), 64)
 
@@ -34,6 +39,49 @@ class SupplyTests(unittest.TestCase):
             p.write_text('{"a":1,"a":2}')
             with self.assertRaises(ValueError):
                 read_json(p)
+            for content in ('{"a":NaN}', '{"a":Infinity}', '{"a":-Infinity}', '{"a":1e999}'):
+                p.write_text(content)
+                with self.assertRaisesRegex(ValueError, "non-finite"):
+                    read_json(p)
+
+    def test_advisory_freshness(self):
+        now = datetime(2026, 12, 24, tzinfo=timezone.utc)
+        feed = {"schema":"vanta-advisories-1", "as_of":"2026-12-23T00:00:00Z", "advisories":[]}
+        self.assertEqual(validate_advisory_freshness(feed,max_age_days=1,now=now), now-timedelta(days=1))
+        for timestamp in ("2026-12-22T23:59:59Z", "2026-12-24T00:00:01Z", "2026-12-23", None):
+            with self.subTest(timestamp=timestamp), self.assertRaises(ValueError):
+                validate_advisory_freshness(dict(feed, as_of=timestamp), max_age_days=1, now=now)
+        for value in (0, 31, True):
+            with self.assertRaises(ValueError):
+                validate_advisory_freshness(feed,max_age_days=value,now=now)
+
+    def test_freshness_cli_requires_signature_and_preserves_legacy(self):
+        from vanta.__main__ import main
+        try:
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+            from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+        except ImportError:
+            self.skipTest("optional cryptography unavailable")
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t); advisory = root / "feed.json"; bom = root / "bom.json"
+            sig = root / "feed.sig"; pub = root / "public.pem"
+            key = Ed25519PrivateKey.generate()
+            pub.write_bytes(key.public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo))
+            atomic_json(bom, {"components": []})
+            feed = {"schema":"vanta-advisories-1", "advisories":[]}
+            atomic_json(advisory, feed)
+            sig.write_bytes(key.sign(advisory.read_bytes()))
+            args = ["audit", "--sbom", str(bom), "--advisories", str(advisory)]
+            signed = ["--signature", str(sig), "--public-key", str(pub)]
+            freshness = ["--max-advisory-age-days", "1"]
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(main(args + signed), 0)
+                self.assertEqual(main(args + signed + freshness), 1)
+                self.assertEqual(main(args + ["--allow-unsigned"] + freshness), 1)
+                feed["as_of"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                atomic_json(advisory, feed)
+                sig.write_bytes(key.sign(advisory.read_bytes()))
+                self.assertEqual(main(args + signed + freshness), 0)
 
     def test_signed_advisories_reject_tampering(self):
         try:
