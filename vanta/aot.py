@@ -98,6 +98,12 @@ class Lower:
         if e.kind!="binary" or e.value!="+":return None
         a,b=e.children
         def name(x,n):return x.kind=="name" and x.value==n
+        # Reversed addition is safe only for these exact Int names; no
+        # expression is dropped/reordered and the checked prefix order is
+        # unchanged. Use its own helper to retain general-loop fuel timing
+        # if the full loop cannot fit in the remaining execution budget.
+        if name(a,s.value) and name(b,stmt.value):
+            return ("reduceSumReversed",stmt.value)
         if not name(a,stmt.value):return None
         if name(b,s.value):return ("reduceSum",stmt.value)
         if b.kind=="binary" and b.value=="*" and all(name(x,s.value) for x in b.children):

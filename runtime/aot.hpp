@@ -141,7 +141,64 @@ inline I reduceSquares(I initial,const L& v) {
     return total;
 }
 inline I sumSquares(const L& v){return reduceSquares(0,v);}
-inline I reduceSum(I initial,const L&v){bound(v);tick(v.size()*2);I total=initial;for(auto x:v)total=add(total,x);return total;}
+inline bool trySumBlock(I& initial,const I* values,std::size_t count) {
+    // Prove that all signed prefixes stay in range, or perform the
+    // original checked additions in their original order. The unsigned
+    // candidate is modular; never use it without a proof. For negative x,
+    // u ^ sign_mask is |x|-1; for nonnegative x it is x. OR of these
+    // magnitudes plus one bounds every |x|. OR and unsigned addition
+    // are vectorizable.
+    if(count<256)return false;
+    constexpr auto hi=static_cast<std::uint64_t>(std::numeric_limits<I>::max());
+    constexpr auto lo=static_cast<std::uint64_t>(std::numeric_limits<I>::min());
+    const auto start=static_cast<std::uint64_t>(initial);
+    // Unsigned differences compute exact positive and negative headroom.
+    const auto room=std::min(hi-start,start-lo);
+    const auto per=room/count;
+    // Cheap rejection; not the proof. Check every element below.
+    if(!per||magnitude(values[0])>per||magnitude(values[count/2])>per
+            ||magnitude(values[count-1])>per)return false;
+    std::uint64_t upper=0, candidate=start;
+    for(std::size_t i=0;i<count;++i) {
+        const auto u=static_cast<std::uint64_t>(values[i]);
+        const auto sign_mask=std::uint64_t(0)-(u>>63);
+        upper|=u^sign_mask;
+        candidate+=u;
+    }
+    if(upper>=per)return false; // upper+1 <= floor(room/count)
+    // Convert bits to signed without an out-of-range signed cast.
+    initial=candidate<=hi?static_cast<I>(candidate):-1-static_cast<I>(~candidate);
+    return true;
+}
+inline I reduceSum(I initial,const L&v) {
+    bound(v);tick(v.size()*2);
+    const auto& xs=v.values();I total=initial;
+    if(xs.size()<256){for(I x:xs)total=add(total,x);return total;}
+    // A failed proof rescans just one block, not a whole list. Abandon
+    // speculation after two successive unprovable blocks.
+    constexpr std::size_t block_size=4096;
+    unsigned failed=0;
+    for(std::size_t offset=0;offset<xs.size();) {
+        const auto count=std::min(block_size,xs.size()-offset);
+        if(trySumBlock(total,xs.data()+offset,count))failed=0;
+        else {
+            if(++failed==2) {
+                for(;offset<xs.size();++offset)total=add(total,xs[offset]);
+                return total;
+            }
+            for(std::size_t i=0;i<count;++i)total=add(total,xs[offset+i]);
+        }
+        offset+=count;
+    }
+    return total;
+}
+// Reversed source spelling used to lower as a general loop. Preserve
+// its per-iteration fuel/trap ordering when there is insufficient fuel.
+inline I reduceSumReversed(I initial,const L&v) {
+    bound(v);
+    if(v.size()*2<=fuel)return reduceSum(initial,v);
+    I total=initial;for(I x:v){tick();tick();total=add(x,total);}return total;
+}
 inline I parse(const char* p){
     std::size_t n=0;while(n<=21&&p[n])++n;need(n<=21,"invalid integer argument");const std::string_view s(p,n);
     I x=0;auto [end,err]=std::from_chars(s.data(),s.data()+s.size(),x);
