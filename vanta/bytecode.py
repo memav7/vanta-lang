@@ -105,7 +105,8 @@ def native_signatures(*, compact: bool = False) -> dict[str, lang.Native]:
 class _LowerFunction:
     function: lang.Function
     code: list[list[str]] = field(default_factory=list)
-    locals: int = 0
+    locals: int = 0  # peak physical frame slots
+    next_slot: int = 0  # current lexical live range high end
     scopes: list[dict[str, int]] = field(default_factory=list)
 
     def __post_init__(self):
@@ -121,10 +122,11 @@ class _LowerFunction:
             self.scopes[0][name] = self.slot()
 
     def slot(self) -> int:
-        if self.locals >= MAX_LOCALS_PER_FUNCTION:
-            raise CompileError("function local slot limit exceeded")
-        result = self.locals
-        self.locals += 1
+        if self.next_slot >= MAX_LOCALS_PER_FUNCTION:
+            raise CompileError("function live local slot limit exceeded")
+        result = self.next_slot
+        self.next_slot += 1
+        self.locals = max(self.locals, self.next_slot)
         return result
 
     def lookup(self, name: str) -> int:
@@ -149,6 +151,7 @@ class _LowerFunction:
         self.code[branch][1] = str(target)
 
     def block(self, statements: tuple[lang.Stmt, ...], *, scoped=True):
+        checkpoint = self.next_slot
         if scoped:
             self.scopes.append({})
         try:
@@ -157,6 +160,10 @@ class _LowerFunction:
         finally:
             if scoped:
                 self.scopes.pop()
+                # No closures or references to local bindings escape the
+                # lexical scope. A subsequent binding always STOREs before
+                # LOAD, even if the verifier joins different slot types.
+                self.next_slot = checkpoint
 
     def statement(self, stmt: lang.Stmt):
         kind = stmt.kind
@@ -201,6 +208,8 @@ class _LowerFunction:
         elif kind == "for":
             # Freeze the iteration source by evaluating it once. A later
             # assignment to the user's var cannot alter the iteration list.
+            # The loop owns its three hidden slots until its backedge ends.
+            checkpoint = self.next_slot
             self.expression(stmt.expr)
             collection_slot = self.slot()
             self.emit("STORE", collection_slot)
@@ -232,6 +241,7 @@ class _LowerFunction:
             self.emit("STORE", index_slot)
             self.emit("JMP", test)
             self.patch(exit_loop)
+            self.next_slot = checkpoint
         else:
             raise CompileError(f"unsupported statement kind: {kind}")
 

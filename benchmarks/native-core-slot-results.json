@@ -1,0 +1,71 @@
+{
+  "baseline_ref": "491f80b6d6d7dbd816d4a6b1190aecb5b21777f7",
+  "baseline_compiler_sha256": "92f658059ed5c67d40e568953d687e56110c3b41c6021a1db6c09e2382a46532",
+  "candidate_compiler_sha256": "8772614af2215333e798fbd0f9040d269c2ed98e0af3a74638095d002deffe77",
+  "library_sha256": "d76dd4a851be505d75f15b7712d3e8c59c61f8c46b037190ccaa66ce546109fb",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.16",
+  "branches": 240,
+  "rounds": 9,
+  "calls_per_round": 100,
+  "results": {
+    "baseline": {
+      "artifact_bytes": 15007,
+      "frame_slots": 241,
+      "minimum_logical_budget_bytes": 54367,
+      "prepare_samples_ms": [
+        3.016821,
+        4.179642,
+        1.783365,
+        2.766675,
+        1.901432,
+        2.704241,
+        1.844216,
+        1.616244,
+        2.201284
+      ],
+      "invoke_samples_us": [
+        47.59605,
+        53.782759999999996,
+        53.40560000000001,
+        59.20474,
+        56.95273,
+        57.00401,
+        60.96677,
+        61.62006,
+        55.12589
+      ],
+      "prepare_median_ms": 2.201284,
+      "invoke_median_us": 56.95273
+    },
+    "candidate": {
+      "artifact_bytes": 14261,
+      "frame_slots": 2,
+      "minimum_logical_budget_bytes": 46719,
+      "prepare_samples_ms": [
+        0.875478,
+        1.07592,
+        1.002719,
+        0.894146,
+        1.048218,
+        0.819574,
+        1.202771,
+        1.014257,
+        0.893425
+      ],
+      "invoke_samples_us": [
+        45.46275,
+        49.51274,
+        57.562259999999995,
+        54.8062,
+        51.78536,
+        50.79166,
+        58.99562,
+        57.43706,
+        55.28022
+      ],
+      "prepare_median_ms": 1.002719,
+      "invoke_median_us": 54.8062
+    }
+  }
+}
