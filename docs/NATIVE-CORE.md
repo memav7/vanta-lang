@@ -55,6 +55,7 @@ selected hybrid VM and final AOT small-list path on Linux x86-64:
 210.442 seconds. All 16 regular native/embedding executables and two portability
 checks passed, including 64 native execution cases and 20 verifier groups.
 The generated AOT signed-prefix differential harness also passed GCC UBSan.
-The additional whole native-execute ASan/UBSan run is not a completed release
-gate in this record. Actual macOS/Windows/ARM and new external-service
+The exact final native-execute binary passed all 64 cases under ASan/UBSan
+with leak detection disabled. LeakSanitizer itself could not run under this
+environment's ptrace restrictions, so leak testing remains unqualified. Actual macOS/Windows/ARM and new external-service
 integration were not qualified here.
