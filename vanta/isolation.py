@@ -27,9 +27,7 @@ class IsolatedFailure(RuntimeError):
 class IsolatedResult:
     stdout:str
 
-def run_isolated(bytecode:bytes,*,executable=None,timeout:float=2,steps:int=1_000_000,
-                 allocation_mib:int=64,process_mib:int=256,output_bytes:int=1_000_000,
-                 strict:bool=True):
+def _validate_launch(bytecode,executable,timeout,steps,allocation_mib,process_mib,output_bytes,strict):
     if os.name!="posix":raise NotImplementedError("POSIX isolation launcher required")
     if type(bytecode) is not bytes or not 1<=len(bytecode)<=4*1024*1024:raise ValueError("invalid bytecode size")
     if type(timeout) not in (float,int) or not .05<=timeout<=30:raise ValueError("invalid timeout")
@@ -43,6 +41,25 @@ def run_isolated(bytecode:bytes,*,executable=None,timeout:float=2,steps:int=1_00
     vm=Path(executable).resolve()
     launcher=Path(__file__).resolve().with_name("_isolation_child.py")
     if not vm.is_file() or not os.access(vm,os.X_OK):raise IsolatedFailure(FailureCode.LAUNCH_FAILED)
+    return vm,launcher
+
+def _isolated_result(status,stdout,output_bytes,strict):
+    outsize=os.fstat(stdout.fileno()).st_size
+    if status!=0:
+        if strict and status==125:raise IsolatedFailure(FailureCode.POLICY_UNAVAILABLE)
+        if status==125:raise IsolatedFailure(FailureCode.LAUNCH_FAILED)
+        if outsize>=output_bytes or status==-signal.SIGXFSZ:
+            raise IsolatedFailure(FailureCode.OUTPUT_LIMIT)
+        raise IsolatedFailure(FailureCode.REJECTED)
+    if outsize>output_bytes:raise IsolatedFailure(FailureCode.OUTPUT_LIMIT)
+    stdout.seek(0)
+    try:return IsolatedResult(stdout.read(output_bytes+1).decode("utf-8","strict"))
+    except UnicodeError:raise IsolatedFailure(FailureCode.REJECTED) from None
+
+def run_isolated(bytecode:bytes,*,executable=None,timeout:float=2,steps:int=1_000_000,
+                 allocation_mib:int=64,process_mib:int=256,output_bytes:int=1_000_000,
+                 strict:bool=True):
+    vm,launcher=_validate_launch(bytecode,executable,timeout,steps,allocation_mib,process_mib,output_bytes,strict)
     # No inherited application secrets. Dedicated temporary directory contains
     # only verified-size input and bounded output files.
     env={"PATH":"/usr/bin:/bin","LANG":"C","LC_ALL":"C"}
@@ -68,16 +85,4 @@ def run_isolated(bytecode:bytes,*,executable=None,timeout:float=2,steps:int=1_00
                 except ProcessLookupError:pass
                 proc.wait()
                 raise
-            # If child reached file cap, fail closed even if it returned an exit
-            # status; no partial data returned and no guest diagnostics exposed.
-            outsize=os.fstat(stdout.fileno()).st_size
-            if status!=0:
-                if strict and status==125:raise IsolatedFailure(FailureCode.POLICY_UNAVAILABLE)
-                if status==125:raise IsolatedFailure(FailureCode.LAUNCH_FAILED)
-                if outsize>=output_bytes or status==-signal.SIGXFSZ:
-                    raise IsolatedFailure(FailureCode.OUTPUT_LIMIT)
-                raise IsolatedFailure(FailureCode.REJECTED)
-            if outsize>output_bytes:raise IsolatedFailure(FailureCode.OUTPUT_LIMIT)
-            stdout.seek(0)
-            try:return IsolatedResult(stdout.read(output_bytes+1).decode("utf-8","strict"))
-            except UnicodeError:raise IsolatedFailure(FailureCode.REJECTED) from None
+            return _isolated_result(status,stdout,output_bytes,strict)
