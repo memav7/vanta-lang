@@ -281,16 +281,26 @@ class Parser:
         elif self.accept("true") or self.accept("false"):
             expr = Expr("literal", token, token.kind == "true")
         elif self.accept("id"):
-            # Explicit generic instantiation f[Int](x), distinct from normal
-            # list indexing because an invocation immediately follows ']'.
-            type_arg = None
-            if (self.cur.kind == "[" and self.i + 3 < len(self.tokens)
-                    and self.tokens[self.i + 1].kind == "id"
-                    and self.tokens[self.i + 2].kind == "]"
-                    and self.tokens[self.i + 3].kind == "("):
-                self.need("[")
-                type_arg = self.need("id").value
-                self.need("]")
+            # Explicit scalar type instantiation f[Int,String](x), distinct
+            # from indexing because an invocation immediately follows ']'.
+            type_args = None
+            if self.cur.kind == "[":
+                j = self.i + 1
+                while j < len(self.tokens) and self.tokens[j].kind == "id":
+                    j += 1
+                    if self.tokens[j].kind != ",":
+                        break
+                    j += 1
+                if (j + 1 < len(self.tokens) and self.tokens[j].kind == "]"
+                        and self.tokens[j + 1].kind == "("):
+                    self.need("[")
+                    args = [self.need("id").value]
+                    while self.accept(","):
+                        if len(args) >= 2:
+                            raise ParseError(f"{token.location()}: at most two generic type arguments")
+                        args.append(self.need("id").value)
+                    self.need("]")
+                    type_args = tuple(args)
             if self.accept("("):
                 args: list[Expr] = []
                 if self.cur.kind != ")":
@@ -299,7 +309,7 @@ class Parser:
                         if not self.accept(","):
                             break
                 self.need(")")
-                expr = Expr("generic_call", token, (token.value,type_arg), tuple(args)) if type_arg is not None else Expr("call", token, token.value, tuple(args))
+                expr = Expr("generic_call", token, (token.value,type_args), tuple(args)) if type_args is not None else Expr("call", token, token.value, tuple(args))
             else:
                 expr = Expr("name", token, token.value)
         else:

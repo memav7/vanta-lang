@@ -8,6 +8,7 @@ values. Tuple/map/set remain Int-only. No implicit dynamic coercion.
 from __future__ import annotations
 
 from dataclasses import replace
+from itertools import product
 from . import lang as l
 from .record_native import TYPE as RECORD_TYPE
 
@@ -51,6 +52,11 @@ PARAMETRIC = {
 MAX_FIELDS = 32
 MAX_DECLS = 64
 MAX_COLLECTION = 256
+MAX_SPECIALIZED_FUNCTIONS = 512
+MAX_SPECIALIZED_NODES = 200_000
+MAX_CLOSURES = 128
+MAX_CAPTURES = 8
+MAX_CLOSURE_PARAMETERS = 16
 BUILTIN_TYPES = set(PARAMETRIC)
 SIGNATURES = {
     "sortedMap": ((), None),
@@ -78,6 +84,8 @@ class Parser(l.Parser):
         self.enums = {}
         self.enum_payloads = {}
         self.templates = {}
+        self.type_params = ()
+        self.closure_names=set()
         for t in self.tokens:
             if t.kind == "id" and t.value.startswith(PREFIX):
                 raise l.ParseError(f"{t.location()}: reserved implementation identifier")
@@ -98,7 +106,8 @@ class Parser(l.Parser):
                 wanted, result = PARAMETRIC[name]
                 if name in SCALAR_APPLICATIONS:
                     arity, concrete = SCALAR_APPLICATIONS[name]
-                    if len(args)==arity and "T" in args and all(a in (*SCALARS,"T") for a in args):
+                    if (len(args)==arity and any(a in self.type_params for a in args)
+                            and all(a in (*SCALARS,*self.type_params) for a in args)):
                         result=f"{name}[{','.join(args)}]"
                     else:
                         result=concrete.get(tuple(args))
@@ -155,14 +164,18 @@ class Parser(l.Parser):
                 continue
             self.need("fn")
             name = self.need("id")
-            generic = False
+            generic = ()
             if self.accept("["):
-                if self.need("id").value != "T":
-                    raise l.ParseError("generic function uses one type parameter T")
+                names = [self.need("id").value]
+                if self.accept(","):
+                    names.append(self.need("id").value)
                 self.need("]")
-                generic = True
+                if tuple(names) not in (("T",), ("T","U")):
+                    raise l.ParseError("generic function takes T or T,U")
+                generic = tuple(names)
                 if len(self.templates)>=MAX_DECLS:
                     raise l.ParseError("generic declaration limit exceeded")
+            self.type_params=generic
             self.need("(")
             params = []
             if self.cur.kind != ")":
@@ -177,32 +190,43 @@ class Parser(l.Parser):
             if name.value in funcs or name.value in self.templates:
                 raise l.ParseError(f"{name.location()}: duplicate function {name.value}")
             fn=l.Function(name.value,name,tuple(params),result,self.block())
-            (self.templates if generic else funcs)[name.value]=fn
+            if generic:
+                self.templates[name.value]=(generic,fn)
+            else:
+                funcs[name.value]=fn
+            self.type_params=()
         if set(self.templates)&(set(self.records)|set(self.enums)|set(SIGNATURES)|l._BUILTINS|{"main"}):
             raise l.TypeError("reserved generic function name")
-        return self.specialize(funcs)
+        specialized=self.specialize(funcs)
+        return self.lift_closures(specialized) if self.closure_names else specialized
 
     def specialize(self,funcs):
-        """Bounded eager monomorphization for all four scalar types.
+        """Bounded eager monomorphization across one or two scalar parameters.
 
-        All specializations are checked, even if not referenced by main.
-        Dependent scalar container/signature types are resolved before checking.
-        No conditional constraints or runtime type erasure/inference.
+        All Cartesian-product specializations are checked, even unused ones.
+        This is deliberately explicit; no inference, specialization-dependent
+        constraints, or runtime type erasure. T,U are lexical type parameters.
         """
+        projected=len(funcs)+sum(len(SCALARS)**len(params) for params,_ in self.templates.values())
+        if self.templates and projected>MAX_SPECIALIZED_FUNCTIONS:
+            raise l.TypeError("generic specialization function limit exceeded")
+        nodes=0
+        def charge(chosen):
+            nonlocal nodes
+            if chosen:
+                nodes+=1
+                if nodes>MAX_SPECIALIZED_NODES:
+                    raise l.TypeError("generic specialization node limit exceeded")
         def typ(t,chosen):
             if t is None:
                 return None
+            if t in chosen:
+                return chosen[t]
             if t=="T":
-                if chosen is None:
-                    raise l.TypeError("T is valid only inside generic functions")
-                return chosen
+                raise l.TypeError("T is valid only inside generic functions")
             inner=l._inner(t)
             if inner is not None:
                 resolved=typ(inner,chosen)
-                # AOT currently supports only one list level. Keep dependent
-                # nested list types out of this cross-engine generic subset.
-                if l._inner(inner) is not None and resolved!=inner:
-                    raise l.TypeError("nested generic lists are not supported by AOT")
                 return f"List[{resolved}]"
             for base,(_,concrete) in SCALAR_APPLICATIONS.items():
                 prefix=base+"["
@@ -213,40 +237,174 @@ class Parser(l.Parser):
                         raise l.TypeError(f"invalid dependent scalar parameters for {base}")
                     return resolved
             return t
+        def specialize_name(f,args):
+            return PREFIX+"generic_"+f+"_"+"_".join(args)
         def ex(e,chosen):
             if e is None:
                 return None
+            charge(chosen)
             k,val=e.kind,e.value
             if k=="generic_call":
-                f,t=val
-                t=typ(t,chosen)
-                if f not in self.templates or t not in SCALARS:
-                    raise l.TypeError(f"{e.token.location()}: expected declared generic function instantiated with Int, Bool, Float or String")
-                k,val="call",PREFIX+"generic_"+f+"_"+t
+                f,args=val
+                args=tuple(typ(t,chosen) for t in args)
+                if (f not in self.templates or len(args)!=len(self.templates[f][0])
+                        or any(t not in SCALARS for t in args)):
+                    raise l.TypeError(f"{e.token.location()}: expected declared generic function instantiated with matching scalar type arguments")
+                k,val="call",specialize_name(f,args)
             elif k=="call" and val in self.templates:
                 raise l.TypeError(f"{e.token.location()}: generic function requires explicit scalar type argument")
             return replace(e,kind=k,value=val,children=tuple(ex(c,chosen) for c in e.children))
         def block(ss,chosen):
             out=[]
             for s in ss:
+                charge(chosen)
                 val=s.value
                 if s.kind in ("let","var"):
                     val=(val[0],typ(val[1],chosen))
+                elif s.kind=="closure":
+                    name,params,result,captures=val
+                    val=(name,tuple((n,typ(t,chosen)) for n,t in params),
+                         typ(result,chosen),tuple((n,typ(t,chosen)) for n,t in captures))
                 elif s.kind=="match":
                     val=tuple((enum,tag,b,block(body,chosen),tok) for enum,tag,b,body,tok in val)
                 out.append(replace(s,value=val,expr=ex(s.expr,chosen),body=block(s.body,chosen),alternate=block(s.alternate,chosen)))
             return tuple(out)
         def one(fn,chosen):
-            n=fn.name if chosen is None else PREFIX+"generic_"+fn.name+"_"+chosen
+            n=specialize_name(fn.name,tuple(chosen.values())) if chosen else fn.name
             return replace(fn,name=n,params=tuple((k,typ(t,chosen)) for k,t in fn.params),result=typ(fn.result,chosen),body=block(fn.body,chosen))
-        out={n:one(fn,None) for n,fn in funcs.items()}
-        for name,fn in self.templates.items():
-            for chosen in SCALARS:
-                s=one(fn,chosen)
+        out={n:one(fn,{}) for n,fn in funcs.items()}
+        for name,(params,fn) in self.templates.items():
+            for args in product(SCALARS,repeat=len(params)):
+                s=one(fn,dict(zip(params,args)))
+                if s.name in out:
+                    raise l.TypeError("generic specialization name collision")
                 out[s.name]=s
         return out
 
+    def lift_closures(self,funcs):
+        """Lift explicitly typed, non-escaping local closures before checking.
+
+        A declaration becomes immutable capture snapshots in its lexical
+        block. Each direct call is rewritten to a hidden function, with
+        capture snapshots prepended as parameters. User source cannot name
+        the hidden functions/locals. No heap closure, dynamic dispatch,
+        mutable reference capture, recursion through the local name, or
+        passing/returning closure values.
+        """
+        reserved=set(funcs)|set(self.templates)|set(self.records)|set(self.enums)|set(SIGNATURES)|l._BUILTINS
+        hidden={}
+        counter=0
+        def err(token,msg):
+            raise l.TypeError(f"{token.location()}: {msg}")
+        def expr(e,env):
+            if e is None:
+                return None
+            if e.kind=="name" and env.get(e.value) is not None:
+                err(e.token,"local closure may only be used as a direct call")
+            children=tuple(expr(c,env) for c in e.children)
+            if e.kind=="call" and env.get(e.value) is not None:
+                target,aliases=env[e.value]
+                return replace(e,value=target,children=tuple(l.Expr("name",e.token,a) for a in aliases)+children)
+            return replace(e,children=children)
+        def block(ss,outer,bindings=(),inside=False):
+            nonlocal counter
+            env=dict(outer)
+            local=set(bindings)
+            env.update((n,None) for n in bindings)
+            out=[]
+            for s in ss:
+                if s.kind=="closure":
+                    if inside:
+                        err(s.token,"nested closure declarations are not supported")
+                    name,params,result,captures=s.value
+                    if name in local or name in reserved:
+                        err(s.token,"duplicate or reserved closure name")
+                    counter+=1
+                    if counter>MAX_CLOSURES or len(funcs)+counter>MAX_SPECIALIZED_FUNCTIONS:
+                        err(s.token,"closure lifting limit exceeded")
+                    target=PREFIX+"closure_"+str(counter)
+                    aliases=[]
+                    for i,(n,t) in enumerate(captures):
+                        if env.get(n) is not None:
+                            err(s.token,"closures cannot capture other local closures")
+                        leaf=t
+                        depth=0
+                        while l._inner(leaf) is not None:
+                            leaf=l._inner(leaf)
+                            depth+=1
+                        if leaf not in SCALARS or depth>16:
+                            err(s.token,"closure captures must be immutable scalar or scalar-list snapshots")
+                        alias=PREFIX+"capture_"+str(counter)+"_"+str(i)
+                        aliases.append(alias)
+                        out.append(l.Stmt("let",s.token,(alias,t),l.Expr("name",s.token,n)))
+                    # Only explicitly named captures, ordinary params and
+                    # global functions are visible in the lifted body; the
+                    # checker rejects all other outer-variable references.
+                    lifted_params=tuple(captures)+tuple(params)
+                    body=block(s.body,{},tuple(n for n,_ in lifted_params),True)
+                    hidden[target]=l.Function(target,s.token,lifted_params,result,body)
+                    local.add(name)
+                    env[name]=(target,tuple(aliases))
+                    continue
+                if s.kind=="assign" and env.get(s.value) is not None:
+                    err(s.token,"cannot assign to a local closure")
+                e=expr(s.expr,env)
+                val=s.value
+                if s.kind=="match":
+                    val=tuple((enum,tag,b,block(body,env,(b,) if b else (),inside),tok)
+                              for enum,tag,b,body,tok in val)
+                body=block(s.body,env,(s.value,) if s.kind=="for" else (),inside)
+                alt=block(s.alternate,env,inside=inside)
+                if s.kind in ("let","var"):
+                    n,_=val
+                    if n in local:
+                        err(s.token,f"duplicate declaration {n}")
+                    local.add(n)
+                    env[n]=None
+                out.append(replace(s,value=val,expr=e,body=body,alternate=alt))
+            return tuple(out)
+        out={name:replace(fn,body=block(fn.body,{},tuple(n for n,_ in fn.params))) for name,fn in funcs.items()}
+        out.update(hidden)
+        return out
+
     def statement(self):
+        # Explicit, scoped non-escaping closure declarations only. A fn
+        # expression in return/call/list position remains a parse error.
+        if (self.cur.kind in ("let","var") and self.tokens[self.i+1].kind=="id"
+                and self.tokens[self.i+2].kind=="=" and self.tokens[self.i+3].kind=="fn"):
+            token=self.cur
+            self.i+=1
+            name=self.need("id").value
+            if token.kind!="let":
+                raise l.ParseError(f"{token.location()}: local closure must be immutable")
+            self.need("=")
+            self.need("fn")
+            def typed_names(limit):
+                self.need("(")
+                result=[]
+                if self.cur.kind!=")":
+                    while True:
+                        if len(result)>=limit:
+                            raise l.ParseError("closure parameter/capture limit exceeded")
+                        n=self.need("id").value
+                        self.need(":")
+                        result.append((n,self.type_name()))
+                        if not self.accept(","):
+                            break
+                self.need(")")
+                return tuple(result)
+            params=typed_names(MAX_CLOSURE_PARAMETERS)
+            self.need("->")
+            result=self.type_name()
+            cap=self.need("id")
+            if cap.value!="capture":
+                raise l.ParseError(f"{cap.location()}: closure requires explicit capture(...)")
+            captures=typed_names(MAX_CAPTURES)
+            names=[n for n,_ in captures+params]
+            if len(names)!=len(set(names)) or name in names:
+                raise l.ParseError("duplicate closure parameter or capture")
+            self.closure_names.add(name)
+            return l.Stmt("closure",token,(name,params,result,captures),body=self.block())
         token = self.accept("match")
         if token is None:
             return super().statement()
@@ -311,8 +469,12 @@ class Checker(l.Checker):
 
     def valid_type(self,t,token):
         inner=t
+        depth=0
         while l._inner(inner) is not None:
             inner=l._inner(inner)
+            depth+=1
+        if depth>16:
+            self.err(token,"list nesting exceeds limit")
         if inner != t and inner in self.nominal:
             self.err(token,"nested structured list types are not supported in v0.8")
         super().valid_type(t,token)
@@ -756,6 +918,8 @@ def check_structured(source,natives):
     funcs=parser.parse()
     if set(parser.templates)&set(natives):
         raise l.TypeError("generic function conflicts with native capability")
+    if parser.closure_names&set(natives):
+        raise l.TypeError("local closure conflicts with native capability")
     checker=Checker(funcs,natives,parser.records,parser.enums,parser.enum_payloads)
     checker.validate()
     # Run the existing verifier/checker on the erased IR AST, preserving the

@@ -84,7 +84,7 @@ class GenericContainers(unittest.TestCase):
             'record R{x:Result[Int,T]} fn main(){}',
             'fn wrong[T](x:T)->Option[T]{return Some("bad");} fn main(){let x=wrong[String]("a");}',
             'fn wrong[T](x:T)->Option[List[T]]{return Some([x]);} fn main(){}',
-            'fn wrong[T](x:List[List[T]])->Int{return len(x);} fn main(){}',
+            'fn wrong[T](x:List[List[List[List[List[List[List[List[List[List[List[List[List[List[List[List[List[T]]]]]]]]]]]]]]]]])->Int{return len(x);} fn main(){}',
             'fn wrong[T](x:List[Option[T]])->Int{return len(x);} fn main(){}',
             'fn wrong[T](x:List[T])->Int{return len(x);} fn main(){print(wrong[Int]([true]));}',
             'fn wrong[T](x:List[T])->Int{return len(x);} fn main(){print(wrong[UntrustedString]([]));}',

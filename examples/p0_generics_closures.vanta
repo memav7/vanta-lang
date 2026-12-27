@@ -1,0 +1,38 @@
+// Two independent scalar type parameters, immutable typed capture snapshots.
+fn choose[T,U](accepted:Bool,value:T,error:U)->Result[T,U] {
+    if accepted { return Ok(value); }
+    return Err(error);
+}
+
+fn forward[T,U](value:T,error:U)->Result[T,U] {
+    let confirmed = choose[T,U](true,value,error)?;
+    return Ok(confirmed);
+}
+
+fn first[T](rows:List[List[T]])->Option[T] {
+    if len(rows)==0 { return None(); }
+    if len(rows[0])==0 { return None(); }
+    return Some(rows[0][0]);
+}
+
+fn main() {
+    match forward[Int,String](42,"declined") {
+        Ok(value){print(value);}
+        Err(reason){print(reason);}
+    }
+    match choose[Bool,Float](false,false,2.5) {
+        Ok(value){print(value);}
+        Err(reason){print(reason);}
+    }
+    match first[String]([["approved"],["review"]]) {
+        Some(value){print(value);}
+        None{print("empty");}
+    }
+
+    var base=10;
+    let add=fn(x:Int)->Int capture(base:Int) {
+        return base+x;
+    };
+    base=100;
+    print(add(5)); // Snapshot from the declaration, not the mutable variable.
+}
