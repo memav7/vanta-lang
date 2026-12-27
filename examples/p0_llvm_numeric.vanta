@@ -1,0 +1,29 @@
+// Native scalar calls, exact division and mixed numeric branches.
+fn adjust(x: Int) -> Int {
+    return (x * 3 + 7) % 257;
+}
+fn callSum(n: Int) -> Int {
+    var total = 0;
+    var i = 0;
+    while i < n {
+        total = total + adjust(i);
+        i = i + 1;
+    }
+    return total;
+}
+fn blend(x: Float, i: Int) -> Float {
+    return (x + i / 3) * 0.25;
+}
+fn floatFold(n: Int) -> Float {
+    var total = 0.0;
+    var i = 0;
+    while i < n {
+        total = blend(total, i);
+        i = i + 1;
+    }
+    return total;
+}
+fn main() {
+    print(callSum(100));
+    print(floatFold(100));
+}

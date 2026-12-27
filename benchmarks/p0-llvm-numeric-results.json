@@ -1,0 +1,110 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "llvm": "libLLVM.so.19.1",
+  "cpp": "c++ (Debian 14.2.0-19) 14.2.0",
+  "cpp_flags": [
+    "-shared",
+    "-fPIC",
+    "-O2",
+    "-std=c++17",
+    "-ffp-contract=off"
+  ],
+  "input": 100000,
+  "steps": 10000000,
+  "workloads": {
+    "callSum": {
+      "checksum": 12797786,
+      "compile_ms": 196.177104,
+      "samples_ms": {
+        "vm": [
+          36.939904,
+          36.688594,
+          40.108977,
+          36.332779,
+          52.419836,
+          37.59454,
+          36.945983,
+          36.741515,
+          38.267713
+        ],
+        "llvm": [
+          0.210507,
+          0.268364,
+          0.219471,
+          0.259241,
+          0.215154,
+          0.2192,
+          0.216326,
+          0.216777,
+          0.404549
+        ],
+        "cpp": [
+          0.174092,
+          0.123446,
+          0.12562,
+          0.125419,
+          0.122534,
+          0.123667,
+          0.127442,
+          0.123646,
+          0.175685
+        ]
+      },
+      "median_ms": {
+        "vm": 36.945983,
+        "llvm": 0.2192,
+        "cpp": 0.125419
+      },
+      "llvm_vs_vm": 168.54919251824816,
+      "llvm_vs_cpp": 0.5721669708029197
+    },
+    "floatFold": {
+      "checksum": 11110.962962962964,
+      "compile_ms": 163.36129,
+      "samples_ms": {
+        "vm": [
+          42.418566,
+          42.784958,
+          43.911406,
+          42.540019,
+          42.241349,
+          42.13574,
+          43.419734,
+          41.989129,
+          42.15579
+        ],
+        "llvm": [
+          1.108891,
+          0.972024,
+          1.149632,
+          1.154329,
+          0.98874,
+          0.951143,
+          1.034268,
+          0.980126,
+          0.979966
+        ],
+        "cpp": [
+          0.974277,
+          0.974328,
+          1.054699,
+          0.951343,
+          1.100127,
+          1.007357,
+          1.13516,
+          0.968739,
+          0.951774
+        ]
+      },
+      "median_ms": {
+        "vm": 42.418566,
+        "llvm": 0.98874,
+        "cpp": 0.974328
+      },
+      "llvm_vs_vm": 42.90163844893501,
+      "llvm_vs_cpp": 0.9854238728078161
+    }
+  },
+  "rust": "not measured: rustc absent",
+  "note": "Warm Python/ctypes host calls, nine interleaved repetitions per case; compilation excluded. VM and LLVM have fuel; C++ baseline checks arithmetic but has no fuel or guest stack accounting. Results are kernel-specific, not general language rankings."
+}
