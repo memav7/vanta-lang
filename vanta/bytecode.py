@@ -108,6 +108,7 @@ class _LowerFunction:
     locals: int = 0  # peak physical frame slots
     next_slot: int = 0  # current lexical live range high end
     scopes: list[dict[str, int]] = field(default_factory=list)
+    handlers: list = field(default_factory=list)
 
     def __post_init__(self):
         if len(self.function.name) > 128:
@@ -165,6 +166,16 @@ class _LowerFunction:
                 # LOAD, even if the verifier joins different slot types.
                 self.next_slot = checkpoint
 
+    def cleanup(self, handler):
+        cleanup, lexical = handler
+        if cleanup:
+            prior = self.scopes
+            self.scopes = [dict(scope) for scope in lexical]
+            try:
+                self.block(cleanup)
+            finally:
+                self.scopes = prior
+
     def statement(self, stmt: lang.Stmt):
         kind = stmt.kind
         if kind in ("let", "var"):
@@ -186,7 +197,55 @@ class _LowerFunction:
                 self.emit("PUSHU")
             else:
                 self.expression(stmt.expr)
+            if self.handlers:
+                # Evaluate the return once, before any cleanup. Keep its
+                # slot reserved while cleanups run in their lexical scopes.
+                checkpoint = self.next_slot
+                saved = self.slot()
+                self.emit("STORE", saved)
+                prior = self.handlers
+                try:
+                    for i in range(len(prior)-1,-1,-1):
+                        self.emit("ENDTRY")
+                        self.handlers = prior[:i]
+                        self.cleanup(prior[i])
+                finally:
+                    self.handlers = prior
+                self.emit("LOAD", saved)
+                self.next_slot = checkpoint
             self.emit("RET")
+        elif kind == "throw":
+            self.expression(stmt.expr)
+            self.emit("THROW")
+        elif kind in ("try", "finally"):
+            start = self.branch("TRY")
+            lexical = tuple(dict(scope) for scope in self.scopes)
+            handler = (stmt.alternate if kind=="finally" else (), lexical)
+            self.handlers.append(handler)
+            try:
+                self.block(stmt.body)
+            finally:
+                self.handlers.pop()
+            self.emit("ENDTRY")
+            if kind=="finally":
+                self.cleanup(handler)
+            skip = self.branch("JMP")
+            self.patch(start)
+            checkpoint = self.next_slot
+            caught = self.slot()
+            self.emit("STORE", caught)
+            if kind=="try":
+                self.scopes.append({stmt.value:caught})
+                try:
+                    self.block(stmt.alternate,scoped=False)
+                finally:
+                    self.scopes.pop()
+            else:
+                self.cleanup(handler)
+                self.emit("LOAD", caught)
+                self.emit("THROW")
+            self.next_slot = checkpoint
+            self.patch(skip)
         elif kind == "if":
             self.expression(stmt.expr)
             skip_true = self.branch("JF")
@@ -342,9 +401,9 @@ class _LowerFunction:
             height = depths[pc]
             if op.startswith("PUSH") or op == "LOAD":
                 pops, pushes = 0, 1
-            elif op in ("STORE", "POP", "RET", "JF", "JT"):
+            elif op in ("STORE", "POP", "RET", "JF", "JT", "THROW"):
                 pops, pushes = 1, 0
-            elif op == "JMP":
+            elif op in ("JMP","TRY","ENDTRY"):
                 pops, pushes = 0, 0
             elif op in ("LIST", "LISTFLAT"):
                 pops, pushes = int(args[0]), 1
@@ -361,22 +420,23 @@ class _LowerFunction:
             after = height - pops + pushes
             if after > MAX_STACK_ITEMS:
                 raise CompileError("operand stack item limit exceeded")
-            if op == "RET":
+            if op in ("RET","THROW"):
                 successors = ()
             elif op == "JMP":
                 successors = (int(args[0]),)
-            elif op in ("JF", "JT"):
+            elif op in ("JF", "JT","TRY"):
                 successors = (pc + 1, int(args[0]))
             else:
                 successors = (pc + 1,)
             for target in successors:
+                target_height = 1 if op=="TRY" and target==int(args[0]) else after
                 if not 0 <= target < len(self.code):
                     raise CompileError("internal invalid control-flow target")
                 if target in depths:
-                    if depths[target] != after:
+                    if depths[target] != target_height:
                         raise CompileError("internal inconsistent stack height at branch join")
                 else:
-                    depths[target] = after
+                    depths[target] = target_height
                     pending.append(target)
 
 

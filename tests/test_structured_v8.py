@@ -41,7 +41,7 @@ class StructuredV8(unittest.TestCase):
                 self.assertEqual(r.stdout,expected)
     def test_record_nominal_identity_and_field_validation(self):
         prefix='record A { x:Int } record B { x:Int } fn f(a:A)->Int { return a.x; } '
-        for body in ('print(f(B(1)));','let x:A=[1];','let x:A=A(true);','let x=A(1); print(x[0]);','let x=A(1); print(x.foo);','let x=A(1); print(x);','let x=A(1); print(len(x));','let x=A(1); print(x == A(1));','let x=A(1); let y=[x];'):
+        for body in ('print(f(B(1)));','let x:A=[1];','let x:A=A(true);','let x=A(1); print(x[0]);','let x=A(1); print(x.foo);','let x=A(1); print(x);','let x=A(1); print(len(x));','let x=A(1); print(x == A(1));','let x=A(1); let y:List[B]=[x];'):
             with self.subTest(body=body):
                 with self.assertRaises(VantaError):
                     check(prefix+'fn main(){'+body+'}')
@@ -89,7 +89,7 @@ class StructuredV8(unittest.TestCase):
                      'fn id[T](x:T)->T{return x;} fn main(){print(id[Unit]("bad"));}',
                      'fn id[T](x:T)->T{return x;} fn main(){print(id(1));}',
                      'fn id[T](x:T)->T{return x+1;} fn main(){}',
-                     'fn id[T](x:List[Option[T]])->Int{return len(x);} fn main(){}'):
+                     'fn id[T](x:List[Option[List[T]]])->Int{return len(x);} fn main(){}'):
             with self.subTest(text=text),self.assertRaises(VantaError):
                 check(text)
         funcs=check("enum E{A,B} fn get()->E{return E.A;} fn main(){print(get()==E.A);}")

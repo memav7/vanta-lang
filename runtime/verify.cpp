@@ -195,7 +195,13 @@ StackEffect inspect(const Program& program, const Function& fn, const Instr& ins
         if (count != arity(program, args[0])) bad("call arity mismatch");
         return {count,1};
     }
-    if (op == "RET" || op == "POP") { exact(0); return {1,0}; }
+    if (op == "TRY") {
+        exact(1);
+        if (num(args[0]) >= fn.code.size()) bad("exception handler target out of range");
+        return {0,0};
+    }
+    if (op == "ENDTRY") { exact(0); return {0,0}; }
+    if (op == "RET" || op == "POP" || op == "THROW") { exact(0); return {1,0}; }
     if (op == "DUP") { exact(0); return {1,2}; }
     bad("unknown instruction");
 }
@@ -256,6 +262,7 @@ struct State {
     std::vector<Type> stack;
     std::vector<Type> locals;
     std::vector<unsigned char> initialized;
+    std::vector<std::size_t> handlers;
 };
 constexpr std::size_t MaxAnalysisCells=2'000'000; // ~64 MiB of type cells
 constexpr std::size_t MaxAnalysisWork=20'000'000;
@@ -266,6 +273,11 @@ void check_function(const Program& prog, const Function& fn, std::size_t& budget
     std::vector<unsigned char> leader(fn.code.size(),0);leader[0]=1;
     for(std::size_t pc=0;pc<fn.code.size();++pc){
         const auto& ins=fn.code[pc];effects.push_back(inspect(prog,fn,ins));
+        if(ins.op=="TRY"){
+            auto handler=num(ins.args[0]);
+            if(handler<=pc)bad("exception handler must be forward");
+            leader[handler]=1;
+        }
         if(ins.op=="JMP"||ins.op=="JF"||ins.op=="JT"){
             leader[num(ins.args[0])]=1;
             if(ins.op!="JMP"&&pc+1<fn.code.size())leader[pc+1]=1;
@@ -280,7 +292,7 @@ void check_function(const Program& prog, const Function& fn, std::size_t& budget
     auto charge=[&](std::size_t n){if(n>budget)bad("type analysis work limit exceeded");budget-=n;};
     auto enqueue=[&](std::size_t pc,const State& incoming){
         if(pc>=fn.code.size())bad("reachable function fallthrough");
-        auto cells=incoming.locals.size()+incoming.stack.size();
+        auto cells=incoming.locals.size()+incoming.stack.size()+incoming.handlers.size();
         charge(cells+1);
         bool changed=false;
         if(!states[pc]){
@@ -288,6 +300,7 @@ void check_function(const Program& prog, const Function& fn, std::size_t& budget
             stored+=cells;states[pc]=std::make_unique<State>(incoming);changed=true;
         }else{
             auto& old=*states[pc];
+            if(old.handlers!=incoming.handlers)bad("inconsistent exception handlers at control-flow join");
             if(old.stack.size()!=incoming.stack.size())bad("inconsistent stack height at control-flow join");
             for(std::size_t i=0;i<old.stack.size();++i){
                 auto t=old.stack[i]|incoming.stack[i];if(t!=old.stack[i]){changed=true;old.stack[i]=t;}
@@ -319,6 +332,13 @@ void check_function(const Program& prog, const Function& fn, std::size_t& budget
             if(h-effect.pop+effect.push>MAX_STACK)bad("stack item limit exceeded");
             auto pop=[&](){auto t=state.stack.back();state.stack.pop_back();return t;};
             auto push=[&](Type t){state.stack.push_back(t);};
+            auto exceptional=[&](){
+                if(state.handlers.empty())return;
+                State caught=state;
+                auto target=caught.handlers.back();caught.handlers.pop_back();
+                caught.stack.clear();caught.stack.push_back(one(0,Int));
+                enqueue(target,caught);
+            };
             if(op=="PUSHI")push(one(0,Int));
             else if(op=="PUSHF")push(one(0,Float));
             else if(op=="PUSHB")push(one(0,Bool));
@@ -379,6 +399,18 @@ void check_function(const Program& prog, const Function& fn, std::size_t& budget
             }else if(op=="JF"||op=="JT"){
                 if(!scalar_only(pop(),Bool))bad("conditional jump requires Bool");
                 enqueue(num(ins.args[0]),state);enqueue(pc+1,state);break;
+            }else if(op=="TRY"){
+                if(h!=0||state.handlers.size()>=32)bad("invalid exception handler stack");
+                state.handlers.push_back(num(ins.args[0]));
+                // Conservative entry edge: handlers may not depend on
+                // initialization that occurs only in the protected region.
+                exceptional();
+            }else if(op=="ENDTRY"){
+                if(h!=0||state.handlers.empty())bad("invalid ENDTRY");
+                state.handlers.pop_back();
+            }else if(op=="THROW"){
+                if(!scalar_only(pop(),Int))bad("throw requires Int");
+                exceptional();break;
             }else if(op=="CALL"){
                 auto f=prog.functions.find(ins.args[0]);
                 const auto* spec=f==prog.functions.end()?find_native(ins.args[0]):nullptr;
@@ -387,6 +419,7 @@ void check_function(const Program& prog, const Function& fn, std::size_t& budget
                     if(!assignable(pop(),from_name(expected)))
                         bad(spec?(expected=="List[Int]"?"native expected List[Int]":"native argument type mismatch"):"function argument type mismatch");
                 }
+                if(!spec)exceptional();
                 push(from_name(spec?spec->result:std::string_view(f->second.result)));
             }else if(op=="RET"){
                 if(h!=1)bad("RET must consume exactly one stack value");

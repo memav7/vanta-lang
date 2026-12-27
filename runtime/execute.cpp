@@ -173,14 +173,14 @@ int compare_numeric(const Value&a,const Value&b) {
     if(b.tag()==Tag::Int) return -cmp_int_double(b.integer(),a.number());
     return a.number()<b.number()?-1:a.number()>b.number()?1:0;
 }
-enum class Op : std::uint8_t { PUSHI, PUSHF, PUSHB, PUSHS, PUSHU, LOAD, STORE, LIST, INDEX, LEN, NEG, NOT, ADD, SUB, MUL, DIV, MOD, EQ, NE, LT, LE, GT, GE, JMP, JF, JT, CALL, RET, PRINT, UNTRUST, POP, DUP, LISTFLAT, LOCAL_ARITH_STORE, LOCAL_ORDER_BRANCH };
+enum class Op : std::uint8_t { PUSHI, PUSHF, PUSHB, PUSHS, PUSHU, LOAD, STORE, LIST, INDEX, LEN, NEG, NOT, ADD, SUB, MUL, DIV, MOD, EQ, NE, LT, LE, GT, GE, JMP, JF, JT, CALL, RET, PRINT, UNTRUST, POP, DUP, LISTFLAT, TRY, ENDTRY, THROW, LOCAL_ARITH_STORE, LOCAL_ORDER_BRANCH };
 struct Decoded {
     Op op;
     union {std::int64_t integer;double number;std::size_t index;} operand{};
     const std::string* text=nullptr; // immutable source operand, CALL/PUSHS only
 };
 Decoded decode_instruction(const Instr& ins) {
-    static constexpr std::array names{"PUSHI", "PUSHF", "PUSHB", "PUSHS", "PUSHU", "LOAD", "STORE", "LIST", "INDEX", "LEN", "NEG", "NOT", "ADD", "SUB", "MUL", "DIV", "MOD", "EQ", "NE", "LT", "LE", "GT", "GE", "JMP", "JF", "JT", "CALL", "RET", "PRINT", "UNTRUST", "POP", "DUP", "LISTFLAT"};
+    static constexpr std::array names{"PUSHI", "PUSHF", "PUSHB", "PUSHS", "PUSHU", "LOAD", "STORE", "LIST", "INDEX", "LEN", "NEG", "NOT", "ADD", "SUB", "MUL", "DIV", "MOD", "EQ", "NE", "LT", "LE", "GT", "GE", "JMP", "JF", "JT", "CALL", "RET", "PRINT", "UNTRUST", "POP", "DUP", "LISTFLAT", "TRY", "ENDTRY", "THROW"};
     auto found=std::find(names.begin(),names.end(),ins.op);
     need(found!=names.end(),"unknown instruction");
     Decoded d{static_cast<Op>(found-names.begin()),{},nullptr};
@@ -190,7 +190,7 @@ Decoded decode_instruction(const Instr& ins) {
         case Op::PUSHF:d.operand.number=parse_float(one());break;
         case Op::PUSHB:{auto& v=one();need(v=="0"||v=="1","invalid boolean operand");d.operand.integer=v=="1";break;}
         case Op::PUSHS:d.text=&one();break;
-        case Op::LOAD:case Op::STORE:case Op::LIST:case Op::LISTFLAT:case Op::JMP:case Op::JF:case Op::JT:
+        case Op::LOAD:case Op::STORE:case Op::LIST:case Op::LISTFLAT:case Op::JMP:case Op::JF:case Op::JT:case Op::TRY:
             d.operand.index=parse_size(one());break;
         case Op::CALL:need(ins.args.size()==2,"missing or invalid operand");d.text=&ins.args[0];d.operand.index=parse_size(ins.args[1]);break;
         default:need(ins.args.empty(),"unexpected operand");break;
@@ -217,6 +217,9 @@ void specialize_locals(std::vector<Decoded>& code) {
     }
 }
 
+// Guest exceptions are typed Int codes only. Host/runtime traps (including
+// overflow, fuel, allocation and cancellation) never enter guest handlers.
+struct GuestThrow { std::int64_t code; };
 class Machine {
     const Program& program;
     const PreparedCode& prepared;
@@ -690,6 +693,12 @@ class Machine {
         auto* local=fn.locals>inline_local.size()?large_local.data():inline_local.data();
         for(std::size_t i=0;i<argc;++i)local[i]=std::move(args[i]);
         std::vector<Value> stack;
+        struct FrameScope {
+            std::size_t& frames;std::size_t& live;
+            const std::vector<Value>& values;
+            ~FrameScope(){live-=values.size();--frames;}
+        } frame_scope{frames,live_stack,stack};
+        std::vector<std::size_t> handlers;
         auto push=[&](Value v) {
             need(live_stack<lim.stack_items,"operand stack limit exceeded");
             if(stack.size()==stack.capacity()) {
@@ -706,6 +715,7 @@ class Machine {
         std::size_t pc=0;
         const auto& code=prepared.at(name);
         while(pc<code.size()) {
+            try {
             const auto& ins=code[pc++];auto op=ins.op;tick();
             if(op==Op::LOCAL_ARITH_STORE || op==Op::LOCAL_ORDER_BRANCH) {
                 // Warm, preallocated stack only: the original program would
@@ -818,16 +828,29 @@ class Machine {
                 charge_array<Value>(count);
                 const auto begin=stack.size()-count;
                 Value* actual=count?stack.data()+begin:nullptr;
-                live_stack-=count;
                 checkpoint();
-                auto result=call(*ins.text,actual,count);
+                live_stack-=count;
+                Value result;
+                try {result=call(*ins.text,actual,count);}
+                catch(...){stack.resize(begin);throw;}
                 stack.resize(begin);
                 push(std::move(result));
                 checkpoint();
+            } else if(op==Op::TRY) {
+                need(stack.empty()&&handlers.size()<32,"invalid exception handler stack");
+                if(handlers.size()==handlers.capacity()){
+                    const auto n=std::min<std::size_t>(32,std::max<std::size_t>(1,handlers.capacity()*2));
+                    charge_array<std::size_t>(n);handlers.reserve(n);
+                }
+                handlers.push_back(target());
+            } else if(op==Op::ENDTRY) {
+                need(stack.empty()&&!handlers.empty(),"invalid ENDTRY");handlers.pop_back();
+            } else if(op==Op::THROW) {
+                throw GuestThrow{integer(pop())};
             } else if(op==Op::RET) {
                 need(stack.size()==1,"invalid return stack shape");
                 auto value=pop();need(conforms(value,fn.result),"function result type mismatch");
-                --frames;return value;
+                return value;
             } else if(op==Op::PRINT) {print(pop());push({});}
             else if(op==Op::UNTRUST) {
                 auto v=pop();need(v.tag()==Tag::String,"untrusted requires string");
@@ -835,6 +858,13 @@ class Machine {
             } else if(op==Op::POP)pop();
             else if(op==Op::DUP){need(!stack.empty(),"operand stack underflow");push(stack.back());}
             else throw Error("unknown instruction");
+            } catch(const GuestThrow& guest) {
+                if(handlers.empty())throw;
+                pc=handlers.back();handlers.pop_back();
+                live_stack-=stack.size();stack.clear();
+                checkpoint();
+                push(Value::Int(guest.code));
+            }
         }
         throw Error("function ended without RET");
     }
@@ -939,6 +969,7 @@ void execute(const PreparedProgram& program,std::ostream& output,const Limits& l
         const auto& p=*program.impl_;
         Machine(p.program,p.prepared,p.code_charge,output,limits).run();
     }
+    catch(const GuestThrow&) {throw Error("uncaught guest exception");}
     catch(const vd::Error& e) {throw Error(e.what());}
     catch(const vr::Error& e) {throw Error(e.what());}
     catch(const std::bad_alloc&) { throw Error("runtime allocation failed"); }
@@ -957,6 +988,7 @@ HostValue invoke(const PreparedProgram& program,const std::string& function,
         const auto& p=*program.impl_;
         return Machine(p.program,p.prepared,p.code_charge,output,limits).run_host(function,args);
     }
+    catch(const GuestThrow&) {throw Error("uncaught guest exception");}
     catch(const vd::Error& e) {throw Error(e.what());}
     catch(const vr::Error& e) {throw Error(e.what());}
     catch(const std::bad_alloc&) {throw Error("runtime allocation failed");}

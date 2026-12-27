@@ -34,6 +34,38 @@ void rejects(const Program& p,const std::string& message,const std::string& labe
 }
 int main() {
     try {
+        // Verified typed guest exceptions unwind across calls, discard
+        // expression operands, and cannot catch fatal VM traps.
+        auto caught=program({inst("TRY",{"8"}),inst("PUSHI",{"10"}),
+            inst("PUSHI",{"7"}),inst("CALL",{"boom","1"}),inst("ADD"),
+            inst("POP"),inst("ENDTRY"),inst("JMP",{"10"}),
+            inst("PRINT"),inst("POP"),inst("PUSHU"),inst("RET")});
+        caught.functions["boom"]=func("boom",{inst("LOAD",{"0"}),inst("THROW")},"Int",{"Int"},1);
+        check(run(caught)=="7\n","exception unwinds call and clears operands");
+        auto repeated=program({inst("PUSHI",{"0"}),inst("STORE",{"0"}),
+            inst("LOAD",{"0"}),inst("PUSHI",{"50"}),inst("LT"),inst("JF",{"18"}),
+            inst("TRY",{"12"}),inst("PUSHI",{"1"}),inst("CALL",{"boom","1"}),
+            inst("POP"),inst("ENDTRY"),inst("JMP",{"13"}),inst("POP"),
+            inst("LOAD",{"0"}),inst("PUSHI",{"1"}),inst("ADD"),inst("STORE",{"0"}),
+            inst("JMP",{"2"}),inst("LOAD",{"0"}),inst("PRINT"),inst("RET")},1);
+        repeated.functions["boom"]=caught.functions["boom"];
+        Limits bounded;bounded.frame_depth=2;bounded.stack_items=3;
+        check(run(repeated,bounded)=="50\n","repeated unwind releases frame and live operand budgets");
+        auto fatal=program({inst("TRY",{"8"}),inst("PUSHI",{"9223372036854775807"}),
+            inst("PUSHI",{"1"}),inst("ADD"),inst("POP"),inst("ENDTRY"),
+            inst("PUSHU"),inst("RET"),inst("PRINT"),inst("RET")});
+        rejects(fatal,"overflow","overflow is not catchable");
+        auto uncaught=program({inst("PUSHI",{"12345"}),inst("THROW")});
+        rejects(uncaught,"uncaught guest exception","uncaught payload not exposed");
+        rejects(program({inst("PUSHS",{"78"}),inst("THROW")}),"throw requires Int","throw payload verified");
+        rejects(program({inst("ENDTRY"),inst("PUSHU"),inst("RET")}),"invalid ENDTRY","unmatched handler rejected");
+        rejects(program({inst("TRY",{"0"}),inst("PUSHU"),inst("RET")}),"handler must be forward","backward handler rejected");
+        rejects(program({inst("TRY",{"4"}),inst("JMP",{"5"}),inst("ENDTRY"),inst("JMP",{"5"}),
+            inst("POP"),inst("PUSHU"),inst("RET")}),"inconsistent exception handlers","cross-region join rejected");
+        auto nested=program({inst("TRY",{"9"}),inst("TRY",{"5"}),inst("PUSHI",{"42"}),
+            inst("THROW"),inst("ENDTRY"),inst("THROW"),inst("ENDTRY"),inst("PUSHU"),
+            inst("RET"),inst("PRINT"),inst("RET")});
+        check(run(nested)=="42\n","nested handler rethrow");
         auto p=program({inst("PUSHI",{"40"}),inst("PUSHI",{"2"}),inst("ADD"),inst("STORE",{"0"}),
             inst("LOAD",{"0"}),inst("PRINT"),inst("POP"),inst("PUSHS",{"e282acf09f9880"}),inst("LEN"),
             inst("PRINT"),inst("RET")},1);

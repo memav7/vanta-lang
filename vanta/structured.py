@@ -57,7 +57,29 @@ MAX_SPECIALIZED_NODES = 200_000
 MAX_CLOSURES = 128
 MAX_CAPTURES = 8
 MAX_CLOSURE_PARAMETERS = 16
-BUILTIN_TYPES = set(PARAMETRIC)
+MAX_FUNCTION_TYPES = 64
+MAX_STRUCTURED_TYPES = 160
+# Explicit type categories; bounded monomorphization still checks all selected cases.
+CONSTRAINTS = {"Scalar": SCALARS, "Numeric": ("Int","Float"),
+               "Ordered": ("Int","Float","String"), "Equatable": SCALARS}
+
+def type_arguments(t,base):
+    if not t.startswith(base+"[") or not t.endswith("]"): return None
+    result=[]; depth=0; start=len(base)+1
+    for i in range(start,len(t)-1):
+        if t[i]=="[": depth+=1
+        elif t[i]=="]": depth-=1
+        elif t[i]=="," and depth==0:
+            result.append(t[start:i]);start=i+1
+    result.append(t[start:-1]);return tuple(result)
+
+def fn_type(params,result):
+    return "Fn["+ ",".join((*params,result))+"]"
+
+def fn_signature(t):
+    args=type_arguments(t,"Fn")
+    return (args[:-1],args[-1]) if args else None
+BUILTIN_TYPES = set(PARAMETRIC)|{"Fn"}
 SIGNATURES = {
     "sortedMap": ((), None),
     "sortedMapFind": ((), None),
@@ -86,6 +108,11 @@ class Parser(l.Parser):
         self.templates = {}
         self.type_params = ()
         self.closure_names=set()
+        self.constraints={}
+        self.fn_types=set()
+        self.structured_map_types={}
+        self.structured_option_types={}
+        self.closures={}
         for t in self.tokens:
             if t.kind == "id" and t.value.startswith(PREFIX):
                 raise l.ParseError(f"{t.location()}: reserved implementation identifier")
@@ -99,6 +126,15 @@ class Parser(l.Parser):
             close = "]" if self.tokens[self.i-1].kind == "[" else ">"
             if name == "List":
                 result = "List[" + self.type_name() + "]"
+            elif name == "Fn":
+                args = [self.type_name()]
+                while self.accept(","):
+                    if len(args)>MAX_CLOSURE_PARAMETERS:
+                        raise l.ParseError("function type parameter limit exceeded")
+                    args.append(self.type_name())
+                result = fn_type(tuple(args[:-1]),args[-1])
+                self.fn_types.add(result)
+                if len(self.fn_types)>MAX_FUNCTION_TYPES:raise l.ParseError("function type limit exceeded")
             elif name in PARAMETRIC:
                 args = [self.type_name()]
                 while self.accept(","):
@@ -111,6 +147,19 @@ class Parser(l.Parser):
                         result=f"{name}[{','.join(args)}]"
                     else:
                         result=concrete.get(tuple(args))
+                        # Record-backed values can be stored without changing
+                        # the core ABI. Validate nominal definitions in Checker
+                        # after parsing, including forward-declared records.
+                        if result is None and len(args)==arity and name in ("SortedMap","Option"):
+                            key=args[0] if name=="SortedMap" else None
+                            value=args[-1]
+                            if (key is None or key in SCALARS) and value not in SCALARS and l._inner(value) is None:
+                                result=f"{name}[{','.join(args)}]"
+                                if name=="SortedMap":
+                                    self.structured_map_types[result]=tuple(args)
+                                else:self.structured_option_types[result]=value
+                                if len(self.structured_map_types)+len(self.structured_option_types)>MAX_STRUCTURED_TYPES:
+                                    raise l.ParseError("structured collection type limit exceeded")
                         if result is None:
                             raise l.ParseError(f"{t.location()}: invalid scalar parameters for {name}")
                 elif tuple(args) != wanted:
@@ -166,9 +215,15 @@ class Parser(l.Parser):
             name = self.need("id")
             generic = ()
             if self.accept("["):
-                names = [self.need("id").value]
-                if self.accept(","):
+                names = []
+                bounds = []
+                while True:
                     names.append(self.need("id").value)
+                    bound = self.need("id").value if self.accept(":") else "Scalar"
+                    if bound not in CONSTRAINTS:raise l.ParseError(f"unknown scalar constraint {bound}")
+                    bounds.append(CONSTRAINTS[bound])
+                    if not self.accept(","):break
+                    if len(names)>=2:raise l.ParseError("generic function takes T or T,U")
                 self.need("]")
                 if tuple(names) not in (("T",), ("T","U")):
                     raise l.ParseError("generic function takes T or T,U")
@@ -192,6 +247,7 @@ class Parser(l.Parser):
             fn=l.Function(name.value,name,tuple(params),result,self.block())
             if generic:
                 self.templates[name.value]=(generic,fn)
+                self.constraints[name.value]=tuple(bounds)
             else:
                 funcs[name.value]=fn
             self.type_params=()
@@ -207,7 +263,7 @@ class Parser(l.Parser):
         This is deliberately explicit; no inference, specialization-dependent
         constraints, or runtime type erasure. T,U are lexical type parameters.
         """
-        projected=len(funcs)+sum(len(SCALARS)**len(params) for params,_ in self.templates.values())
+        projected=len(funcs)+sum(len(list(product(*self.constraints[n]))) for n in self.templates)
         if self.templates and projected>MAX_SPECIALIZED_FUNCTIONS:
             raise l.TypeError("generic specialization function limit exceeded")
         nodes=0
@@ -222,8 +278,15 @@ class Parser(l.Parser):
                 return None
             if t in chosen:
                 return chosen[t]
-            if t=="T":
+            if t in ("T","U"):
                 raise l.TypeError("T is valid only inside generic functions")
+            function=fn_signature(t)
+            if function:
+                args,result=function
+                resolved=fn_type(tuple(typ(a,chosen) for a in args),typ(result,chosen))
+                self.fn_types.add(resolved)
+                if len(self.fn_types)>MAX_FUNCTION_TYPES:raise l.TypeError("function type limit exceeded")
+                return resolved
             inner=l._inner(t)
             if inner is not None:
                 resolved=typ(inner,chosen)
@@ -231,9 +294,11 @@ class Parser(l.Parser):
             for base,(_,concrete) in SCALAR_APPLICATIONS.items():
                 prefix=base+"["
                 if t.startswith(prefix) and t.endswith("]"):
-                    args=tuple(typ(a,chosen) for a in t[len(prefix):-1].split(","))
+                    args=tuple(typ(a,chosen) for a in type_arguments(t,base))
                     resolved=concrete.get(args)
                     if resolved is None:
+                        if t in self.structured_map_types or t in self.structured_option_types:
+                            return t
                         raise l.TypeError(f"invalid dependent scalar parameters for {base}")
                     return resolved
             return t
@@ -248,8 +313,8 @@ class Parser(l.Parser):
                 f,args=val
                 args=tuple(typ(t,chosen) for t in args)
                 if (f not in self.templates or len(args)!=len(self.templates[f][0])
-                        or any(t not in SCALARS for t in args)):
-                    raise l.TypeError(f"{e.token.location()}: expected declared generic function instantiated with matching scalar type arguments")
+                        or any(t not in allowed for t,allowed in zip(args,self.constraints.get(f,())))):
+                    raise l.TypeError(f"{e.token.location()}: expected declared generic function instantiated with matching constrained scalar type arguments")
                 k,val="call",specialize_name(f,args)
             elif k=="call" and val in self.templates:
                 raise l.TypeError(f"{e.token.location()}: generic function requires explicit scalar type argument")
@@ -262,9 +327,9 @@ class Parser(l.Parser):
                 if s.kind in ("let","var"):
                     val=(val[0],typ(val[1],chosen))
                 elif s.kind=="closure":
-                    name,params,result,captures=val
+                    name,params,result,captures,first_class=val
                     val=(name,tuple((n,typ(t,chosen)) for n,t in params),
-                         typ(result,chosen),tuple((n,typ(t,chosen)) for n,t in captures))
+                         typ(result,chosen),tuple((n,typ(t,chosen)) for n,t in captures),first_class)
                 elif s.kind=="match":
                     val=tuple((enum,tag,b,block(body,chosen),tok) for enum,tag,b,body,tok in val)
                 out.append(replace(s,value=val,expr=ex(s.expr,chosen),body=block(s.body,chosen),alternate=block(s.alternate,chosen)))
@@ -274,7 +339,7 @@ class Parser(l.Parser):
             return replace(fn,name=n,params=tuple((k,typ(t,chosen)) for k,t in fn.params),result=typ(fn.result,chosen),body=block(fn.body,chosen))
         out={n:one(fn,{}) for n,fn in funcs.items()}
         for name,(params,fn) in self.templates.items():
-            for args in product(SCALARS,repeat=len(params)):
+            for args in product(*self.constraints[name]):
                 s=one(fn,dict(zip(params,args)))
                 if s.name in out:
                     raise l.TypeError("generic specialization name collision")
@@ -314,9 +379,9 @@ class Parser(l.Parser):
             out=[]
             for s in ss:
                 if s.kind=="closure":
-                    if inside:
+                    name,params,result,captures,first_class=s.value
+                    if inside and not first_class:
                         err(s.token,"nested closure declarations are not supported")
-                    name,params,result,captures=s.value
                     if name in local or name in reserved:
                         err(s.token,"duplicate or reserved closure name")
                     counter+=1
@@ -324,6 +389,23 @@ class Parser(l.Parser):
                         err(s.token,"closure lifting limit exceeded")
                     target=PREFIX+"closure_"+str(counter)
                     aliases=[]
+                    if first_class:
+                        signature=fn_type(tuple(t for _,t in params),result)
+                        self.fn_types.add(signature)
+                        if len(self.fn_types)>MAX_FUNCTION_TYPES:err(s.token,"function type limit exceeded")
+                        for n,t in captures:
+                            if env.get(n) is not None:
+                                err(s.token,"first-class closures cannot capture non-escaping closures")
+                        lifted_params=tuple(captures)+tuple(params)
+                        body=block(s.body,{},tuple(n for n,_ in lifted_params),True)
+                        hidden[target]=l.Function(target,s.token,lifted_params,result,body)
+                        # Assign a unique site ID independently from any nested declarations.
+                        tag=int(target.rsplit("_",1)[-1])
+                        self.closures[tag]=(signature,captures,target)
+                        value=l.Expr("closure_value",s.token,tag,tuple(l.Expr("name",s.token,n) for n,_ in captures))
+                        out.append(l.Stmt("let",s.token,(name,signature),value))
+                        local.add(name);env[name]=None
+                        continue
                     for i,(n,t) in enumerate(captures):
                         if env.get(n) is not None:
                             err(s.token,"closures cannot capture other local closures")
@@ -354,7 +436,7 @@ class Parser(l.Parser):
                     val=tuple((enum,tag,b,block(body,env,(b,) if b else (),inside),tok)
                               for enum,tag,b,body,tok in val)
                 body=block(s.body,env,(s.value,) if s.kind=="for" else (),inside)
-                alt=block(s.alternate,env,inside=inside)
+                alt=block(s.alternate,env,(s.value,) if s.kind=="try" else (),inside)
                 if s.kind in ("let","var"):
                     n,_=val
                     if n in local:
@@ -368,43 +450,46 @@ class Parser(l.Parser):
         return out
 
     def statement(self):
-        # Explicit, scoped non-escaping closure declarations only. A fn
-        # expression in return/call/list position remains a parse error.
-        if (self.cur.kind in ("let","var") and self.tokens[self.i+1].kind=="id"
-                and self.tokens[self.i+2].kind=="=" and self.tokens[self.i+3].kind=="fn"):
-            token=self.cur
-            self.i+=1
-            name=self.need("id").value
-            if token.kind!="let":
-                raise l.ParseError(f"{token.location()}: local closure must be immutable")
+        # The explicit Fn annotation opts into first-class closures. Legacy
+        # unannotated declarations retain direct-call scalar-list snapshots.
+        if self.cur.kind in ("let","var") and self.tokens[self.i+1].kind=="id":
+            saved=self.i
+            token=self.cur;self.i+=2
+            name=self.tokens[saved+1].value
+            annotation=self.type_name() if self.accept(":") else None
             self.need("=")
-            self.need("fn")
-            def typed_names(limit):
-                self.need("(")
-                result=[]
-                if self.cur.kind!=")":
-                    while True:
-                        if len(result)>=limit:
-                            raise l.ParseError("closure parameter/capture limit exceeded")
-                        n=self.need("id").value
-                        self.need(":")
-                        result.append((n,self.type_name()))
-                        if not self.accept(","):
-                            break
-                self.need(")")
-                return tuple(result)
-            params=typed_names(MAX_CLOSURE_PARAMETERS)
-            self.need("->")
-            result=self.type_name()
-            cap=self.need("id")
-            if cap.value!="capture":
-                raise l.ParseError(f"{cap.location()}: closure requires explicit capture(...)")
-            captures=typed_names(MAX_CAPTURES)
-            names=[n for n,_ in captures+params]
-            if len(names)!=len(set(names)) or name in names:
-                raise l.ParseError("duplicate closure parameter or capture")
-            self.closure_names.add(name)
-            return l.Stmt("closure",token,(name,params,result,captures),body=self.block())
+            if self.accept("fn"):
+                if token.kind!="let":
+                    raise l.ParseError(f"{token.location()}: local closure must be immutable")
+                def typed_names(limit):
+                    self.need("(")
+                    result=[]
+                    if self.cur.kind!=")":
+                        while True:
+                            if len(result)>=limit:
+                                raise l.ParseError("closure parameter/capture limit exceeded")
+                            n=self.need("id").value
+                            self.need(":")
+                            result.append((n,self.type_name()))
+                            if not self.accept(","):
+                                break
+                    self.need(")")
+                    return tuple(result)
+                params=typed_names(MAX_CLOSURE_PARAMETERS)
+                self.need("->")
+                result=self.type_name()
+                if annotation and annotation!=fn_type(tuple(t for _,t in params),result):
+                    raise l.ParseError("closure annotation does not match signature")
+                cap=self.need("id")
+                if cap.value!="capture":
+                    raise l.ParseError(f"{cap.location()}: closure requires explicit capture(...)")
+                captures=typed_names(MAX_CAPTURES)
+                names=[n for n,_ in captures+params]
+                if len(names)!=len(set(names)) or name in names:
+                    raise l.ParseError("duplicate closure parameter or capture")
+                self.closure_names.add(name)
+                return l.Stmt("closure",token,(name,params,result,captures,annotation is not None),body=self.block())
+            self.i=saved
         token = self.accept("match")
         if token is None:
             return super().statement()
@@ -434,17 +519,24 @@ class Parser(l.Parser):
         return l.Stmt("match", token, value=tuple(cases), expr=expr)
 
 class Checker(l.Checker):
-    def __init__(self, funcs, natives, records, enums, enum_payloads):
+    def __init__(self, funcs, natives, records, enums, enum_payloads, fn_types=(), closures=None, map_types=None, option_types=None):
         super().__init__(funcs,natives)
         self.records, self.enums = records,enums
         self.enum_payloads=enum_payloads
+        self.fn_types=set(fn_types)
+        self.closures=closures or {}
+        self.dynamic_calls={}
+        self.maps={**ORDERED_MAP_TYPES,**(map_types or {})}
+        self.map_names={p:n for n,p in self.maps.items()}
+        self.options={**OPTION_TYPES,**(option_types or {})}
+        self.option_names={t:n for n,t in self.options.items()}
         self.payload_enums={enum for (enum,_),payload in enum_payloads.items() if payload is not None}
-        self.nominal = set(records) | set(enums) | SPECIAL | set(RESULT_TYPES) | set(OPTION_TYPES) | ORDERED_TYPES
+        self.nominal = set(records) | set(enums) | SPECIAL | set(RESULT_TYPES) | set(self.options)|set(self.maps)|ORDERED_TYPES | self.fn_types
         self.allowed_propagate=None
         self.cache = {}
         self.calls = set()
         self.singleton_depth = 0
-        reserved = {"T"} | set(self.types) | set(funcs) | set(natives) | set(SIGNATURES) | BUILTIN_TYPES | l._BUILTINS
+        reserved = {"T","U"} | set(self.types) | set(funcs) | set(natives) | set(SIGNATURES) | BUILTIN_TYPES | l._BUILTINS
         for name in (*records,*enums):
             if name in reserved:
                 raise l.TypeError(f"structured type {name} is reserved or conflicts with a function")
@@ -454,7 +546,15 @@ class Checker(l.Checker):
         self.types.update(self.nominal)
         # Record layouts form an acyclic graph. Validate even unused declarations.
         def depth(typ,active):
-            if typ in SCALARS:return 0
+            if typ in SCALARS or (typ in enums and typ not in self.payload_enums):return 0
+            if typ in ORDERED_SET_TYPES:return 1
+            if typ in self.maps:
+                if typ in active:raise l.TypeError("recursive collection layout is prohibited")
+                return 1+depth(self.maps[typ][1],active|{typ})
+            if typ in self.options:
+                if typ in active:raise l.TypeError("recursive option layout is prohibited")
+                return 1+depth(self.options[typ],active|{typ})
+            if typ in self.fn_types:return 1
             if typ not in records:
                 raise l.TypeError(f"unsupported record or enum field type {typ}")
             if typ in active:
@@ -462,10 +562,38 @@ class Checker(l.Checker):
             d=1+max(depth(t,active|{typ}) for _,t in records[typ])
             if d>16:raise l.TypeError("record nesting exceeds limit")
             return d
-        for r in records:depth(r,set())
+        # Parsed nominal parameters are checked even when unused.
+        for typ,value in (*self.maps.items(),*self.options.items()):
+            v=value[1] if typ in self.maps else value
+            if v not in SCALARS and v not in records and v not in self.fn_types and v not in self.maps and v not in self.options and v not in ORDERED_SET_TYPES:
+                raise l.TypeError(f"unsupported structured collection value {v}")
+        for r in records:
+            if funcs:
+                for _,t in records[r]:self.valid_type(t,next(iter(funcs.values())).token)
+            depth(r,set())
         for (_, _),payload in enum_payloads.items():
             if payload is not None and depth(payload,set())>=16:
                 raise l.TypeError("enum payload exceeds record nesting limit")
+
+    def record_backed(self,t):
+        return t in self.records or t in self.fn_types or t in self.maps or t in self.options or t in ORDERED_SET_TYPES
+
+    def map_name(self,k,v):
+        if (k,v) not in self.map_names:
+            if len(self.maps)+len(self.options)>=MAX_STRUCTURED_TYPES:raise l.TypeError("structured collection type limit exceeded")
+            name=f"SortedMap[{k},{v}]"
+            self.maps[name]=(k,v);self.map_names[k,v]=name
+            self.nominal.add(name);self.types.add(name)
+        return self.map_names[k,v]
+
+    def option_name(self,v):
+        if v not in self.option_names:
+            if not self.record_backed(v):return None
+            if len(self.maps)+len(self.options)>=MAX_STRUCTURED_TYPES:raise l.TypeError("structured collection type limit exceeded")
+            name=f"Option[{v}]"
+            self.options[name]=v;self.option_names[v]=name
+            self.nominal.add(name);self.types.add(name)
+        return self.option_names[v]
 
     def valid_type(self,t,token):
         inner=t
@@ -475,8 +603,20 @@ class Checker(l.Checker):
             depth+=1
         if depth>16:
             self.err(token,"list nesting exceeds limit")
-        if inner != t and inner in self.nominal:
-            self.err(token,"nested structured list types are not supported in v0.8")
+        # A function signature may contain structured/ordered values and Fn.
+        # Validate leaves recursively; Unit allowed only as the return type.
+        sig=fn_signature(inner)
+        if sig:
+            params,result=sig
+            def supported(a):
+                leaf=a
+                while l._inner(leaf) is not None:leaf=l._inner(leaf)
+                return leaf in SCALARS or leaf in self.nominal
+            for p in params:
+                if not supported(p):self.err(token,"function parameter requires scalar or structured value")
+                self.valid_type(p,token)
+            if result!="Unit" and not supported(result):self.err(token,"unsupported function result value")
+            self.valid_type(result,token)
         super().valid_type(t,token)
 
     def statement(self,stmt):
@@ -491,7 +631,7 @@ class Checker(l.Checker):
         variants=self.enums.get(typ)
         if typ in RESULT_TYPES:
             variants=("Ok","Err")
-        if typ in OPTION_TYPES:
+        if typ in self.options:
             variants=("Some","None")
         if variants is None:
             self.err(stmt.token,"match accepts enum, Result or Option")
@@ -505,9 +645,9 @@ class Checker(l.Checker):
         for enum,tag,binder,body,token in stmt.value:
             if tag not in variants or tag in seen:
                 self.err(token,"unknown, duplicate or wrong-type match case")
-            builtin=typ in RESULT_TYPES or typ in OPTION_TYPES
+            builtin=typ in RESULT_TYPES or typ in self.options
             if typ in RESULT_TYPES:payload=RESULT_TYPES[typ][0 if tag=="Ok" else 1]
-            elif typ in OPTION_TYPES:payload=OPTION_TYPES[typ] if tag=="Some" else None
+            elif typ in self.options:payload=self.options[typ] if tag=="Some" else None
             else:payload=self.enum_payloads.get((typ,tag))
             if (builtin and enum is not None) or (not builtin and enum!=typ) or (binder is None)!=(payload is None):
                 self.err(token,"unknown, duplicate or wrong-type match case")
@@ -524,7 +664,24 @@ class Checker(l.Checker):
 
     def expression(self,expr,expected=None):
         k,t=expr.kind,expr.token
-        if k=="field":
+        if k=="closure_value":
+            result,captures,_=self.closures[expr.value]
+            for child,(_,typ) in zip(expr.children,captures):
+                # Raw record values support scalar/opaque record captures, but
+                # not arbitrary lists or legacy tuple/map/set representations.
+                if typ not in SCALARS and typ not in self.records and typ not in self.fn_types and typ not in ORDERED_TYPES and typ not in self.maps and typ not in self.options:
+                    self.err(t,"first-class captures require scalar or record-backed values")
+                self.require(self.expression(child,typ),typ,child.token)
+        elif k=="call" and any(expr.value in scope and fn_signature(scope[expr.value].type) for scope in reversed(self.scopes)):
+            binding=self.lookup(expr.value,t)
+            sig=fn_signature(binding.type)
+            if sig is None:self.err(t,"shadowed function value is not callable")
+            params,result=sig
+            if len(expr.children)!=len(params):self.err(t,"function value argument count")
+            for child,param in zip(expr.children,params):
+                self.require(self.expression(child,param),param,child.token)
+            self.dynamic_calls[id(expr)]=binding.type
+        elif k=="field":
             base=expr.children[0]
             if base.kind=="name" and base.value in self.enums and not any(base.value in scope for scope in self.scopes):
                 if expr.value not in self.enums[base.value]:
@@ -553,8 +710,8 @@ class Checker(l.Checker):
             supplied=self.expression(expr.children[0])
             if supplied in RESULT_TYPES and self.result in RESULT_TYPES and RESULT_TYPES[supplied][1]==RESULT_TYPES[self.result][1]:
                 result=RESULT_TYPES[supplied][0]
-            elif supplied in OPTION_TYPES and self.result in OPTION_TYPES:
-                result=OPTION_TYPES[supplied]
+            elif supplied in self.options and self.result in self.options:
+                result=self.options[supplied]
             else:
                 self.err(t,"? requires Result with the same error type, or an enclosing Option function")
         elif k=="tuple":
@@ -569,16 +726,17 @@ class Checker(l.Checker):
         elif k=="call" and expr.value in ("sortedMap","sortedSet"):
             is_map=expr.value=="sortedMap"
             if len(expr.children)!=(2 if is_map else 1):self.err(t,"sorted collection constructor argument count")
-            wants=ORDERED_MAP_TYPES.get(expected,()) if is_map else ((ORDERED_SET_TYPES[expected],) if expected in ORDERED_SET_TYPES else ())
+            wants=self.maps.get(expected,()) if is_map else ((ORDERED_SET_TYPES[expected],) if expected in ORDERED_SET_TYPES else ())
             ts=[]
             for i,child in enumerate(expr.children):
                 want=f"List[{wants[i]}]" if wants else None
                 supplied=self.expression(child,want)
                 if want:self.require(supplied,want,child.token)
                 scalar=l._inner(want if want else supplied)
-                if scalar not in SCALARS:self.err(t,"sorted collections require scalar lists (empty lists need a type context)")
+                allowed=scalar in SCALARS or (is_map and i==1 and self.record_backed(scalar))
+                if not allowed:self.err(t,"sorted keys require ordered scalar lists; map values may also be immutable records")
                 ts.append(scalar)
-            result=ORDERED_MAP_NAMES[tuple(ts)] if is_map else ORDERED_SET_NAMES[ts[0]]
+            result=self.map_name(*ts) if is_map else ORDERED_SET_NAMES[ts[0]]
         elif k=="call" and expr.value in ("sortedMapFind","sortedMapContains","sortedSetContains"):
             if len(expr.children)!=2:self.err(t,"sorted collection lookup requires two arguments")
             collection=self.expression(expr.children[0])
@@ -586,24 +744,24 @@ class Checker(l.Checker):
                 if collection not in ORDERED_SET_TYPES:self.err(t,"expected SortedSet")
                 key=ORDERED_SET_TYPES[collection]
             else:
-                if collection not in ORDERED_MAP_TYPES:self.err(t,"expected SortedMap")
-                key,value=ORDERED_MAP_TYPES[collection]
+                if collection not in self.maps:self.err(t,"expected SortedMap")
+                key,value=self.maps[collection]
             self.require(self.expression(expr.children[1],key),key,expr.children[1].token)
-            result=OPTION_NAMES[value] if expr.value=="sortedMapFind" else "Bool"
+            result=self.option_name(value) if expr.value=="sortedMapFind" else "Bool"
         elif k=="call" and expr.value in ("Some","None"):
             if expr.value=="Some":
                 if len(expr.children)!=1:self.err(t,"Some requires one argument")
-                want=OPTION_TYPES.get(expected)
+                want=self.options.get(expected)
                 payload=self.expression(expr.children[0],want)
                 if want:self.require(payload,want,expr.children[0].token)
-                result=OPTION_NAMES.get(payload)
-                if result is None:self.err(t,"Some requires a scalar argument")
+                result=self.option_name(payload)
+                if result is None:self.err(t,"Some requires a scalar or record-backed argument")
             else:
                 if expr.children:self.err(t,"None requires no arguments")
-                if expected not in OPTION_TYPES:self.err(t,"None requires an explicit Option type context")
+                if expected not in self.options:self.err(t,"None requires an explicit Option type context")
                 result=expected
         elif k=="call" and expr.value=="isSome":
-            if len(expr.children)!=1 or self.expression(expr.children[0]) not in OPTION_TYPES:
+            if len(expr.children)!=1 or self.expression(expr.children[0]) not in self.options:
                 self.err(t,"isSome requires one Option argument")
             result="Bool"
         elif k=="call" and expr.value=="isOk":
@@ -632,11 +790,6 @@ class Checker(l.Checker):
                 result="Bool"
         else:
             result=super().expression(expr,expected)
-        inner=result
-        while l._inner(inner) is not None:
-            inner=l._inner(inner)
-        if inner!=result and inner in self.nominal:
-            self.err(t,"nested structured list types are not supported in v0.8")
         self.cache[id(expr)]=result
         return result
 
@@ -713,6 +866,7 @@ def ordered_helpers(key,value):
     # immutable balanced tree. Lookup does not repeat validation or walk
     # unrelated branches. A 1024-entry bound fits the record depth budget.
     suffix=key+"_"+value
+    vs="Record" if value==RECORD_TYPE else value
     def less(a,b):
         return f"(!({a}) and ({b}))" if key=="Bool" else f"({a} < {b})"
     return f"""
@@ -722,7 +876,7 @@ fn __v8_sortedMapBuild_{suffix}(keys:List[{key}],vals:List[{value}],lo:Int,hi:In
     var remaining=hi-lo;
     while remaining>1 {{mid=mid+1;remaining=remaining-2;}}
     let a=__v8_recPush{key}(__v8_recPushInt(__v8_recEmpty(),1),keys[mid]);
-    let b=__v8_recPush{value}(a,vals[mid]);
+    let b=__v8_recPush{vs}(a,vals[mid]);
     let left=__v8_sortedMapBuild_{suffix}(keys,vals,lo,mid);
     let right=__v8_sortedMapBuild_{suffix}(keys,vals,mid+1,hi);
     return __v8_recPushRecord(__v8_recPushRecord(b,left),right);
@@ -741,7 +895,7 @@ fn __v8_sortedMapFind_{suffix}(m:RecordValue,k:{key})->RecordValue {{
     var node=m;
     while __v8_recGetInt(node,0)==1 {{
         let found=__v8_recGet{key}(node,1);
-        if k==found {{return __v8_recPush{value}(__v8_recPushInt(__v8_recEmpty(),1),__v8_recGet{value}(node,2));}}
+        if k==found {{return __v8_recPush{vs}(__v8_recPushInt(__v8_recEmpty(),1),__v8_recGet{vs}(node,2));}}
         if {less("k","found")} {{node=__v8_recGetRecord(node,3);}} else {{node=__v8_recGetRecord(node,4);}}
     }}
     return __v8_recPushInt(__v8_recEmpty(),0);
@@ -756,13 +910,18 @@ class Eraser:
         self.ordered_pairs=set()
         self.ordered_sets=set()
         self.internal={}
+        self.dispatch={t:PREFIX+"dispatch_"+str(i) for i,t in enumerate(sorted(checker.fn_types))}
+        self.dynamic_types=set()
         for name,fn in checker.funcs.items():
-            if fn.result in checker.nominal or any(t in checker.nominal for _,t in fn.params):
+            if self.typ(fn.result)!=fn.result or any(self.typ(t)!=t for _,t in fn.params):
                 if name=="main":
                     raise l.TypeError("main may not expose a structured return")
                 self.internal[name]=PREFIX+"internal_"+name
     def typ(self,t):
-        if t in self.c.payload_enums or t in self.c.records or (t in RESULT_TYPES and t!=RESULT) or t in OPTION_TYPES or t in ORDERED_TYPES:
+        inner=l._inner(t)
+        if inner is not None:return "List["+self.typ(inner)+"]"
+        if t in self.c.fn_types:return RECORD_TYPE
+        if t in self.c.payload_enums or t in self.c.records or (t in RESULT_TYPES and t!=RESULT) or t in self.c.options or t in self.c.maps or t in ORDERED_TYPES:
             return RECORD_TYPE
         if t in self.c.enums:
             return "Int"
@@ -788,6 +947,13 @@ class Eraser:
         return index(token,expr,1) if typ==RESULT else self.core_field(token,expr,1,payload_type)
     def expr(self,e):
         k,t=e.kind,e.token
+        if k=="closure_value":
+            _,captures,_=self.c.closures[e.value]
+            return self.record(t,[(lit(t,e.value),"Int")]+[(self.expr(c),typ) for c,(_,typ) in zip(e.children,captures)])
+        if id(e) in self.c.dynamic_calls:
+            ft=self.c.dynamic_calls[id(e)]
+            self.dynamic_types.add(ft)
+            return l.Expr("call",t,self.dispatch[ft],(name(t,e.value),*(self.expr(c) for c in e.children)))
         if k=="tuple":
             return l.Expr("list",t,children=tuple(self.expr(c) for c in e.children))
         if k=="variant_call":
@@ -819,17 +985,18 @@ class Eraser:
             if typ in ORDERED_SET_TYPES:
                 key=ORDERED_SET_TYPES[typ];value=key
                 self.ordered_sets.add(key)
-            else:key,value=ORDERED_MAP_TYPES[typ]
+            else:key,value=self.c.maps[typ]
+            value=self.typ(value)
             self.ordered_pairs.add((key,value))
             if e.value in ("sortedMap","sortedSet"):
-                return replace(e,value=typ,children=args)
+                return replace(e,value=typ if typ in ORDERED_SET_TYPES else PREFIX+"sortedMap_"+key+"_"+value,children=args)
             found=replace(e,value=PREFIX+"sortedMapFind_"+key+"_"+value,children=args)
             if e.value=="sortedMapFind":return found
-            return binop(t,"==",self.tag(t,found,OPTION_NAMES[value]),lit(t,1))
+            return binop(t,"==",self.core_field(t,found,0,"Int"),lit(t,1))
         if k=="call" and e.value in ("Some","None"):
             typ=self.c.cache[id(e)]
             fields=[(lit(t,1 if e.value=="Some" else 0),"Int")]
-            if e.value=="Some":fields.append((self.expr(e.children[0]),OPTION_TYPES[typ]))
+            if e.value=="Some":fields.append((self.expr(e.children[0]),self.c.options[typ]))
             return self.record(t,fields)
         if k=="call" and e.value in ("isOk","isSome"):
             typ=self.c.cache[id(e.children[0])]
@@ -866,7 +1033,7 @@ class Eraser:
                             error=self.payload(t,tmp,rtype,err_type)
                             fail=(l.Expr("list",t,children=(lit(t,0),error)) if self.result==RESULT else
                                   self.record(t,[(lit(t,0),"Int"),(error,err_type)]))
-                    else:payload_type=OPTION_TYPES[rtype]
+                    else:payload_type=self.c.options[rtype]
                     output.append(l.Stmt("if",t,expr=binop(t,"==",self.tag(t,tmp,rtype),lit(t,0)),body=(l.Stmt("return",t,expr=fail),)))
                     output.append(replace(s,value=value,expr=self.payload(t,tmp,rtype,payload_type)))
                     continue
@@ -887,10 +1054,10 @@ class Eraser:
             b=self.stmts(body)
             if binder:
                 if typ in RESULT_TYPES:payload_type=RESULT_TYPES[typ][0 if tag=="Ok" else 1]
-                elif typ in OPTION_TYPES:payload_type=OPTION_TYPES[typ]
+                elif typ in self.c.options:payload_type=self.c.options[typ]
                 else:payload_type=self.c.enum_payloads[typ,tag]
                 b=(l.Stmt("let",token,(binder,self.typ(payload_type)),self.payload(token,tmp,typ,payload_type)),)+b
-            tagnum=(1 if tag in ("Ok","Some") else 0) if typ in RESULT_TYPES or typ in OPTION_TYPES else variants.index(tag)
+            tagnum=(1 if tag in ("Ok","Some") else 0) if typ in RESULT_TYPES or typ in self.c.options else variants.index(tag)
             if chain is None:
                 chain=b
             else:
@@ -911,6 +1078,33 @@ class Eraser:
             out.update(l.Parser(ordered_helpers(key,value)).parse())
         for key in sorted(self.ordered_sets):
             out.update(l.Parser(f"fn {PREFIX}sortedSet_{key}(xs:List[{key}])->RecordValue {{return {PREFIX}sortedMap_{key}_{key}(xs,xs);}}").parse())
+        for signature in sorted(self.dynamic_types):
+            params,result=fn_signature(signature)
+            # Build checked dispatch as ordinary core code. Reject an invalid
+            # site tag explicitly by trapping via a compiler-private primitive.
+            tok=next(iter(funcs.values())).token
+            rc="__v8_callable"
+            args=tuple(("__v8_arg_"+str(i),self.typ(t)) for i,t in enumerate(params))
+            body=[]
+            for tag,(sig,captures,target) in sorted(self.c.closures.items()):
+                if sig!=signature:continue
+                actual=tuple(self.core_field(tok,name(tok,rc),i+1,t) for i,(_,t) in enumerate(captures))+tuple(name(tok,n) for n,_ in args)
+                cond=binop(tok,"==",self.core_field(tok,name(tok,rc),0,"Int"),lit(tok,tag))
+                call=l.Expr("call",tok,self.internal.get(target,target),actual)
+                body.append(l.Stmt("if",tok,expr=cond,body=(l.Stmt("return",tok,expr=call),)))
+            # A malformed dispatch target is unreachable from checked source;
+            # a hostile raw VBC must still trap instead of falling through.
+            # The default call always throws, but the following typed return
+            # is required by the core definite-return checker.
+            body.append(l.Stmt("expr",tok,expr=l.Expr("call",tok,PREFIX+"collectionFail",(lit(tok,0),))))
+            if result=="Unit":fallback=None
+            elif self.typ(result)==RECORD_TYPE:fallback=l.Expr("call",tok,PREFIX+"recEmpty")
+            elif self.typ(result) in SCALARS:fallback=lit(tok,{"Int":0,"Float":0.0,"Bool":False,"String":""}[self.typ(result)])
+            elif l._inner(self.typ(result)) is not None:fallback=l.Expr("list",tok,children=())
+            else:raise l.TypeError("unsupported function value result type")
+            body.append(l.Stmt("return",tok,expr=fallback))
+            n=self.dispatch[signature]
+            out[n]=l.Function(n,tok,((rc,RECORD_TYPE),)+args,self.typ(result),tuple(body))
         return out
 
 def check_structured(source,natives):
@@ -920,7 +1114,7 @@ def check_structured(source,natives):
         raise l.TypeError("generic function conflicts with native capability")
     if parser.closure_names&set(natives):
         raise l.TypeError("local closure conflicts with native capability")
-    checker=Checker(funcs,natives,parser.records,parser.enums,parser.enum_payloads)
+    checker=Checker(funcs,natives,parser.records,parser.enums,parser.enum_payloads,parser.fn_types,parser.closures,parser.structured_map_types,parser.structured_option_types)
     checker.validate()
     # Run the existing verifier/checker on the erased IR AST, preserving the
     # original frontend restrictions and independently validating all helpers.

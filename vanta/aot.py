@@ -61,7 +61,7 @@ def list_depth(t):
         depth+=1
         if depth>MAX_LIST_DEPTH:raise AOTError("AOT list nesting limit exceeded")
         t=inner
-    return depth if t in {"Int","Bool","Float","String"} else 0
+    return depth if t in {"Int","Bool","Float","String","RecordValue"} else 0
 
 def borrowable_type(t):
     return t in BORROWABLE or list_depth(t)>0
@@ -71,7 +71,7 @@ def param_type(t):
 
 def ct(t):
     if t in TYPES:return TYPES[t]
-    if list_depth(t)>1:
+    if list_depth(t)>0:
         return "va::ScalarList<"+ct(lang._inner(t))+">"
     raise AOTError(f"AOT subset does not support type {t}")
 
@@ -86,6 +86,7 @@ class Lower:
         self.counter=0
         self.lines=[]
         self.level=0
+        self.cleanup_depth=0
     def fresh(self,p="v"):
         self.counter+=1;return f"{p}_{self.counter}"
     def emit(self,s):self.lines.append("    "*self.level+s)
@@ -148,7 +149,7 @@ class Lower:
             depth=list_depth(t)
             if not depth or len(e.children)>100000:raise AOTError("unsupported or oversized AOT list")
             elements="{"+",".join(self.expression(x,lang._inner(t)) for x in e.children)+"}"
-            if depth>1:return "va::nestedList<"+ct(lang._inner(t))+">("+elements+")"
+            if depth>1 or lang._inner(t)=="RecordValue":return "va::nestedList<"+ct(lang._inner(t))+">("+elements+")"
             return ct(t)+elements
         if kind=="unary":
             a=self.expression(e.children[0])
@@ -208,7 +209,35 @@ class Lower:
         elif k=="assign":
             self.emit(f"{self.name(s.value)} = {self.expression(s.expr,self.checker.lookup(s.value,s.token).type)};")
         elif k=="expr":self.emit(f"(void)({self.expression(s.expr)});")
-        elif k=="return":self.emit(f"return {self.expression(s.expr,self.checker.result) if s.expr else 'va::Unit{}'};")
+        elif k=="return":
+            value=self.expression(s.expr,self.checker.result) if s.expr else 'va::Unit{}'
+            if self.cleanup_depth:
+                self.emit(f"throw va::GuestReturn<{ct(self.checker.result)}>{{{value}}};")
+            else:
+                self.emit(f"return {value};")
+        elif k=="throw":
+            self.emit(f"throw va::GuestThrow{{{self.expression(s.expr)}}};")
+        elif k=="try":
+            caught=self.fresh("caught")
+            self.emit("try");self.block(s.body)
+            self.emit(f"catch(const va::GuestThrow& {caught}) {{")
+            self.level+=1;self.scopes_in()
+            v=self.bind(s.value,"Int",False)
+            self.emit(f"const va::I {v} = {caught}.code;")
+            for x in s.alternate:self.statement(x)
+            self.scopes_out();self.level-=1;self.emit("}")
+        elif k=="finally":
+            self.emit("try")
+            self.cleanup_depth+=1
+            self.block(s.body)
+            self.cleanup_depth-=1
+            # Only explicitly thrown guest codes and language returns enter
+            # cleanup. Fatal resource/security traps never run guest code.
+            for typ in ("va::GuestThrow",f"va::GuestReturn<{ct(self.checker.result)}>"):
+                self.emit(f"catch(const {typ}&) {{")
+                self.level+=1;self.block(s.alternate);self.emit("throw;")
+                self.level-=1;self.emit("}")
+            self.block(s.alternate)
         elif k=="if":
             self.emit(f"if ({self.expression(s.expr)})");self.block(s.body)
             if s.alternate:self.emit("else");self.block(s.alternate)
@@ -219,7 +248,7 @@ class Lower:
             self.scopes_out();self.level-=1;self.emit("}")
         elif k=="for":
             collection_type=self.typ(s.expr)
-            if not list_depth(collection_type):raise AOTError("AOT for requires a typed scalar-leaf list")
+            if not list_depth(collection_type):raise AOTError("AOT for requires a typed immutable list")
             element=lang._inner(collection_type)
             reduction=self.reduction(s) if element=="Int" else None
             if reduction:
@@ -237,6 +266,9 @@ class Lower:
         else:raise AOTError(f"unsupported AOT statement {k}")
     def lower(self):
         self.emit('#include "aot.hpp"')
+        self.emit("namespace va { struct GuestThrow { I code; }; template<class T> struct GuestReturn { T value; }; }")
+        def has_finally(body):
+            return any(s.kind=="finally" or has_finally(s.body) or has_finally(s.alternate) for s in body)
         for f in self.funcs.values():
             self.emit(f"{ct(f.result)} vf_{f.name}("+",".join(param_type(t) for _,t in f.params)+");")
         for f in self.funcs.values():
@@ -245,7 +277,12 @@ class Lower:
             for name,t in f.params:pars.append(param_type(t)+" "+self.bind(name,t,False))
             self.emit(f"{ct(f.result)} vf_{f.name}("+",".join(pars)+") {");self.level+=1
             self.emit("va::Frame frame;")
+            wrapped=has_finally(f.body)
+            if wrapped:self.emit("try {");self.level+=1
             for s in f.body:self.statement(s)
+            if wrapped:
+                self.level-=1
+                self.emit(f"}} catch(const va::GuestReturn<{ct(f.result)}>& returned) {{return returned.value;}}")
             if f.result=="Unit":self.emit("return va::Unit{};")
             else:self.emit('throw va::Error("missing return");')
             self.level-=1;self.emit("}");self.scopes_out()
@@ -253,6 +290,7 @@ class Lower:
         self.level+=1
         self.emit('va::argc=argc;va::argv=argv;')
         self.emit('try { (void)vf_main(); return 0; }')
+        self.emit('catch(const va::GuestThrow&) {std::fputs("Vanta AOT rejected: uncaught guest exception\\n",stderr);return 1;}')
         self.emit('catch(const va::Error& e) {std::fprintf(stderr,"Vanta AOT rejected: %s\\n",e.what());return 1;}')
         self.emit('catch(const vr::Error& e) {std::fprintf(stderr,"Vanta record rejected: %s\\n",e.what());return 1;}')
         self.emit('catch(const vd::Error& e) {std::fprintf(stderr,"Vanta data rejected: %s\\n",e.what());return 1;}')

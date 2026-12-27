@@ -1,0 +1,38 @@
+// First-class closures explicitly typed, immutable capture snapshots.
+fn makeAdder(base:Int)->Fn[Int,Int] {
+    let add:Fn[Int,Int]=fn(x:Int)->Int capture(base:Int){ return base+x; };
+    return add;
+}
+fn twice(f:Fn[Int,Int], x:Int)->Int { return f(f(x)); }
+fn chain(f:Fn[Int,Int],g:Fn[Int,Int])->Fn[Int,Int] {
+    let c:Fn[Int,Int]=fn(x:Int)->Int capture(f:Fn[Int,Int],g:Fn[Int,Int]){
+        return f(g(x));
+    };
+    return c;
+}
+record Handler{compute:Fn[Int,Int]}
+record Row{id:Int, labels:SortedSet[String]}
+record Report{rows:SortedMap[Int,Row]}
+fn plus[T:Numeric](a:T,b:T)->T { return a+b; }
+fn main(){
+    let add=makeAdder(10);
+    print(twice(add,1));
+    let handlers:List[Handler]=[Handler(add),Handler(makeAdder(7))];
+    let compute=handlers[1].compute;
+    let composed=chain(compute,add);
+    print(composed(3));
+    let report=Report(sortedMap([1],[Row(42,sortedSet(["approved"]))]));
+    match sortedMapFind(report.rows,1){
+        Some(row){print(row.id);print(sortedSetContains(row.labels,"approved"));}
+        None{print(0);}
+    }
+    let nested=sortedMap(["a"],[sortedSet([1,2])]);
+    match sortedMapFind(nested,"a"){
+        Some(items){print(sortedSetContains(items,2));}
+        None{print(false);}
+    }
+    let optional:List[Option[Int]]=[None(),Some(9)];
+    match optional[1]{Some(value){print(value);}None{print(0);}}
+    print(plus[Int](2,5));
+    print(plus[Float](1.5,2.0));
+}

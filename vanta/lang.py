@@ -105,7 +105,7 @@ _TOKEN = re.compile(
 )
 
 _KEYWORDS = {"fn", "let", "var", "return", "if", "else", "while", "for", "in",
-             "true", "false", "and", "or", "not", "record", "struct", "enum", "match"}
+             "true", "false", "and", "or", "not", "record", "struct", "enum", "match", "try", "catch", "finally", "throw"}
 
 
 def lex(source: str) -> list[Token]:
@@ -209,6 +209,24 @@ class Parser:
             annotation = self.type_name() if self.accept(":") else None
             self.need("=")
             return Stmt(token.kind, token, (name.value, annotation), self.expression())
+        if self.accept("throw"):
+            return Stmt("throw", token, expr=self.expression())
+        if self.accept("try"):
+            body = self.block()
+            if self.accept("catch"):
+                self.need("(")
+                name = self.need("id")
+                self.need(":")
+                typ = self.type_name()
+                if typ != "Int":
+                    raise ParseError(f"{name.location()}: catch requires Int")
+                self.need(")")
+                body = (Stmt("try", token, name.value, body=body, alternate=self.block()),)
+                if self.accept("finally"):
+                    return Stmt("finally", token, body=body, alternate=self.block())
+                return body[0]
+            self.need("finally")
+            return Stmt("finally", token, body=body, alternate=self.block())
         if self.accept("return"):
             if self.cur.kind in (";", "}"):
                 return Stmt("return", token)
@@ -514,6 +532,21 @@ class Checker:
             self.require(self.expression(stmt.expr, binding.type), binding.type, t)
         elif stmt.kind == "expr":
             self.expression(stmt.expr)
+        elif stmt.kind == "throw":
+            self.require(self.expression(stmt.expr), "Int", t)
+            return True
+        elif stmt.kind == "try":
+            body_returns=self.block(stmt.body)
+            self.scopes.append({stmt.value: Binding("Int", False)})
+            try:
+                catch_returns=self.block(stmt.alternate, scoped=False)
+            finally:
+                self.scopes.pop()
+            return body_returns and catch_returns
+        elif stmt.kind == "finally":
+            body_returns=self.block(stmt.body)
+            cleanup_returns=self.block(stmt.alternate)
+            return body_returns or cleanup_returns
         elif stmt.kind == "return":
             actual = self.expression(stmt.expr, self.result) if stmt.expr else "Unit"
             self.require(actual, self.result, t)
@@ -685,6 +718,11 @@ class _Returned(Exception):
         self.value = value
 
 
+class _GuestThrown(Exception):
+    def __init__(self, code):
+        self.code=code
+
+
 class Interpreter:
     def __init__(self, funcs, natives, output, max_steps):
         self.funcs = funcs
@@ -764,6 +802,26 @@ class Interpreter:
                     break
         elif stmt.kind == "expr":
             self.expression(stmt.expr)
+        elif stmt.kind == "throw":
+            raise _GuestThrown(self.expression(stmt.expr))
+        elif stmt.kind == "try":
+            try:
+                self.block(stmt.body)
+            except _GuestThrown as caught:
+                self.scopes.append({stmt.value: caught.code})
+                try:
+                    self.block(stmt.alternate, scoped=False)
+                finally:
+                    self.scopes.pop()
+        elif stmt.kind == "finally":
+            # Fatal traps never run guest cleanup; cleanup itself is metered.
+            try:
+                self.block(stmt.body)
+            except (_GuestThrown, _Returned):
+                self.block(stmt.alternate)
+                raise
+            else:
+                self.block(stmt.alternate)
         elif stmt.kind == "return":
             raise _Returned(self.expression(stmt.expr) if stmt.expr else None)
         elif stmt.kind == "if":
@@ -851,5 +909,7 @@ def run(source: str, natives: Mapping[str, Native] | None = None,
     funcs = check(source, registrations)
     try:
         return Interpreter(funcs, registrations, sys.stdout if output is None else output, max_steps).call("main", [])
+    except _GuestThrown:
+        raise RuntimeError("uncaught guest exception") from None
     except RecursionError:
         raise RuntimeError("execution nesting exceeds interpreter limit") from None

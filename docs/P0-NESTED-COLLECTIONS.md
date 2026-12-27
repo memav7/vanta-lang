@@ -1,5 +1,7 @@
 # P0 nested immutable collections
 
+This document describes the first P0 checkpoint. The later nominal-list and record-backed nested collection extensions are documented in [P0-FUNCTION-VALUES.md](P0-FUNCTION-VALUES.md).
+
 The AOT backend now accepts scalar-leaf list trees:
 
 ```vanta

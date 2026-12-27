@@ -1,0 +1,17 @@
+// Explicit application exception, separate from fatal runtime traps.
+fn rejectApplication(code: Int) -> Int { throw code; }
+fn decision(accepted: Bool) -> Int {
+    try {
+        if accepted { return 1; }
+        return rejectApplication(42);
+    } catch(code: Int) {
+        print(code);
+        return 0;
+    } finally {
+        print("decision complete");
+    }
+}
+fn main() {
+    print(decision(true));
+    print(decision(false));
+}
