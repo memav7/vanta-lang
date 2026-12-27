@@ -1,0 +1,37 @@
+# P0 completion development checkpoint
+
+Branch `dev/p0-completion`, based on `43ece09` (`dev/p0-next`).
+This is not a GA version or an assertion that all P0 gates are closed.
+
+| Gate | Implemented | Still open |
+|---|---|---|
+| Higher-order functions | [Explicit first-class closures](P0-FUNCTION-VALUES.md), escaping returns, passing/aliasing/storage/capture | Arbitrary call-expression syntax, recursive self-capture, mutable references, generic nominal type arguments |
+| Richer generic constraints | Finite built-in Scalar, Numeric, Ordered, Equatable domains, up to two independent parameters | User-defined traits/constraints, unrestricted generic types |
+| Nested collections | Nested homogeneous nominal lists, record-backed sorted map/set/option fields and values | Raw list fields/capture in records, general map/set keys, exact memory accounting |
+| Exceptions and cleanup | [Typed Int throw/catch/finally](P0-EXCEPTIONS-TASKS.md), unwind across calls, exceptional CFG verifier, AST/VM/AOT parity | Additional exception payload types, direct LLVM handlers, external security review and extended fuzzing |
+| Native structured concurrency | Bounded C++ host task scope with submit/await/join, cancellation and deadline | Guest async/await grammar, continuations, scheduler-wide resource limits |
+| Register VM | Previous guarded local-register specialization retained | Full general register VM with verified typed calls, containers, and resource parity |
+| Direct LLVM | [Typed scalar CFG, finite Float and checked Int operations, calls/recursion](P0-LLVM-TYPED-SCALARS.md) | Collections, heap/runtime integration, exceptions/cancellation, native platform matrix and full isolation |
+| Dense reduction | [Adaptive checked block proof](P0-DENSE-SUM.md) and matched benchmarks | Confirm suspected narrow/wide-late regressions under controlled repeated runs; Rust compiler comparison unavailable |
+
+Exception cleanup rules intentionally differ from Java: fatal resource/security
+traps do not execute guest-defined finally code. The native task scope is
+trusted host-side; Vanta source does not yet have async/await syntax.
+
+## Measured results (shared Linux x86-64 host)
+
+- Dense intermittent wide-value sum: 35.438 ms → 7.485 ms (4.73×);
+  checked C++ reference 27.361 ms. Large-workload median peak process RSS
+  2,304 KiB in the tested baseline/candidate. Uniformly wide input barely
+  improved. Narrow-forward and late-wide cases may regress; raw data retained.
+- LLVM callSum: VM 36.946 ms, LLVM 0.219 ms, C++ 0.125 ms.
+- LLVM floatFold: VM 42.419 ms, LLVM 0.989 ms, C++ 0.974 ms.
+- LLVM compares warm calls with matching checksums; C++ reference does not
+  meter fuel. Benchmark variability and different engine overhead mean no
+  language-wide speed or memory claim. Rust reference source exists; compiler
+  unavailable here.
+
+Release remains blocked on complete guest concurrency, register VM and broader
+LLVM/runtime parity, controlled performance qualification, independent security
+audit and platform tests. Do not change version metadata or publish a release
+tag from this branch.

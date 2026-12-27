@@ -39,7 +39,9 @@ $(RUNTIME)/test_tls_transport: runtime/test_tls_transport.cpp runtime/tls_transp
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_tls_transport.cpp -lssl -lcrypto $(LDFLAGS) -o $@
 $(RUNTIME)/test_sandbox: runtime/test_sandbox.cpp runtime/sandbox.hpp | $(RUNTIME)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_sandbox.cpp $(LDFLAGS) -o $@
-native-tests: $(RUNTIME)/test_float_portable $(RUNTIME)/test_verify $(RUNTIME)/test_execute $(RUNTIME)/test_parallel $(RUNTIME)/test_memory $(RUNTIME)/test_packed_kernels $(RUNTIME)/test_paged_data $(RUNTIME)/test_columnar $(RUNTIME)/test_fast_codec $(RUNTIME)/test_compact_text $(RUNTIME)/test_simd $(RUNTIME)/test_simd_scalar $(RUNTIME)/test_work_pool $(RUNTIME)/test_parallel_packed $(RUNTIME)/test_tls_transport $(RUNTIME)/test_sandbox
+$(RUNTIME)/test_task_scope: runtime/test_task_scope.cpp runtime/task_scope.hpp $(SOURCES) runtime/vvm.hpp | $(RUNTIME)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_task_scope.cpp $(SOURCES) -lz -lzstd $(LDFLAGS) -o $@
+native-tests: $(RUNTIME)/test_task_scope $(RUNTIME)/test_float_portable $(RUNTIME)/test_verify $(RUNTIME)/test_execute $(RUNTIME)/test_parallel $(RUNTIME)/test_memory $(RUNTIME)/test_packed_kernels $(RUNTIME)/test_paged_data $(RUNTIME)/test_columnar $(RUNTIME)/test_fast_codec $(RUNTIME)/test_compact_text $(RUNTIME)/test_simd $(RUNTIME)/test_simd_scalar $(RUNTIME)/test_work_pool $(RUNTIME)/test_parallel_packed $(RUNTIME)/test_tls_transport $(RUNTIME)/test_sandbox
 	$(RUNTIME)/test_float_portable
 	$(RUNTIME)/test_verify
 	$(RUNTIME)/test_execute
@@ -56,6 +58,7 @@ native-tests: $(RUNTIME)/test_float_portable $(RUNTIME)/test_verify $(RUNTIME)/t
 	$(RUNTIME)/test_parallel_packed
 	$(RUNTIME)/test_tls_transport
 	$(RUNTIME)/test_sandbox
+	$(RUNTIME)/test_task_scope
 test: runtime native-tests embed $(RUNTIME)/test_embed
 	$(RUNTIME)/test_embed
 	python3 -m unittest discover -s tests -v
