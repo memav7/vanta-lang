@@ -10,7 +10,7 @@ This is not a GA version or an assertion that all P0 gates are closed.
 | Nested collections | Nested homogeneous nominal lists, record-backed sorted map/set/option fields and values | Raw list fields/capture in records, general map/set keys, exact memory accounting |
 | Exceptions and cleanup | [Typed Int throw/catch/finally](P0-EXCEPTIONS-TASKS.md), unwind across calls, exceptional CFG verifier, AST/VM/AOT parity | Additional exception payload types, direct LLVM handlers, external security review and extended fuzzing |
 | Native structured concurrency | Bounded C++ host task scope with submit/await/join, cancellation and deadline | Guest async/await grammar, continuations, scheduler-wide resource limits |
-| Register VM | Previous guarded local-register specialization retained | Full general register VM with verified typed calls, containers, and resource parity |
+| Register VM | [Independent verified fixed-slot scalar register IR](P0-REGISTER-VM.md), branches, direct/recursive calls, fuel and cancellation; previous superinstructions retained | Default runtime integration, Float/collections/native calls/exceptions, exact allocation parity, public CLI/ABI |
 | Direct LLVM | [Typed scalar CFG, finite Float and checked Int operations, calls/recursion](P0-LLVM-TYPED-SCALARS.md) | Collections, heap/runtime integration, exceptions/cancellation, native platform matrix and full isolation |
 | Dense reduction | [Adaptive checked block proof](P0-DENSE-SUM.md) and matched benchmarks | Confirm suspected narrow/wide-late regressions under controlled repeated runs; Rust compiler comparison unavailable |
 
@@ -30,6 +30,8 @@ trusted host-side; Vanta source does not yet have async/await syntax.
   meter fuel. Benchmark variability and different engine overhead mean no
   language-wide speed or memory claim. Rust reference source exists; compiler
   unavailable here.
+
+The register pilot is an internal C++ host API, not the default runtime; no register-pilot speedup is claimed.
 
 Release remains blocked on complete guest concurrency, register VM and broader
 LLVM/runtime parity, controlled performance qualification, independent security

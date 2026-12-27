@@ -39,9 +39,11 @@ $(RUNTIME)/test_tls_transport: runtime/test_tls_transport.cpp runtime/tls_transp
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_tls_transport.cpp -lssl -lcrypto $(LDFLAGS) -o $@
 $(RUNTIME)/test_sandbox: runtime/test_sandbox.cpp runtime/sandbox.hpp | $(RUNTIME)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_sandbox.cpp $(LDFLAGS) -o $@
-$(RUNTIME)/test_task_scope: runtime/test_task_scope.cpp runtime/task_scope.hpp $(SOURCES) runtime/vvm.hpp | $(RUNTIME)
+$(RUNTIME)/test_task_scope: runtime/test_task_scope.cpp runtime/task_scope.hpp $(SOURCES) runtime/vvm.hpp runtime/record_value.hpp runtime/parallel.hpp runtime/data.hpp runtime/packed_kernels.hpp runtime/paged_data.hpp runtime/simd.hpp runtime/columnar.hpp runtime/fast_codec.hpp runtime/float_text.hpp runtime/numeric.hpp runtime/work_pool.hpp | $(RUNTIME)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_task_scope.cpp $(SOURCES) -lz -lzstd $(LDFLAGS) -o $@
-native-tests: $(RUNTIME)/test_task_scope $(RUNTIME)/test_float_portable $(RUNTIME)/test_verify $(RUNTIME)/test_execute $(RUNTIME)/test_parallel $(RUNTIME)/test_memory $(RUNTIME)/test_packed_kernels $(RUNTIME)/test_paged_data $(RUNTIME)/test_columnar $(RUNTIME)/test_fast_codec $(RUNTIME)/test_compact_text $(RUNTIME)/test_simd $(RUNTIME)/test_simd_scalar $(RUNTIME)/test_work_pool $(RUNTIME)/test_parallel_packed $(RUNTIME)/test_tls_transport $(RUNTIME)/test_sandbox
+$(RUNTIME)/test_register_vm: runtime/test_register_vm.cpp runtime/register_vm.hpp $(SOURCES) runtime/vvm.hpp runtime/record_value.hpp runtime/parallel.hpp runtime/data.hpp runtime/packed_kernels.hpp runtime/paged_data.hpp runtime/simd.hpp runtime/columnar.hpp runtime/fast_codec.hpp runtime/float_text.hpp runtime/numeric.hpp runtime/work_pool.hpp | $(RUNTIME)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_register_vm.cpp $(SOURCES) -lz -lzstd $(LDFLAGS) -o $@
+native-tests: $(RUNTIME)/test_register_vm $(RUNTIME)/test_task_scope $(RUNTIME)/test_float_portable $(RUNTIME)/test_verify $(RUNTIME)/test_execute $(RUNTIME)/test_parallel $(RUNTIME)/test_memory $(RUNTIME)/test_packed_kernels $(RUNTIME)/test_paged_data $(RUNTIME)/test_columnar $(RUNTIME)/test_fast_codec $(RUNTIME)/test_compact_text $(RUNTIME)/test_simd $(RUNTIME)/test_simd_scalar $(RUNTIME)/test_work_pool $(RUNTIME)/test_parallel_packed $(RUNTIME)/test_tls_transport $(RUNTIME)/test_sandbox
 	$(RUNTIME)/test_float_portable
 	$(RUNTIME)/test_verify
 	$(RUNTIME)/test_execute
@@ -59,6 +61,7 @@ native-tests: $(RUNTIME)/test_task_scope $(RUNTIME)/test_float_portable $(RUNTIM
 	$(RUNTIME)/test_tls_transport
 	$(RUNTIME)/test_sandbox
 	$(RUNTIME)/test_task_scope
+	$(RUNTIME)/test_register_vm
 test: runtime native-tests embed $(RUNTIME)/test_embed
 	$(RUNTIME)/test_embed
 	python3 -m unittest discover -s tests -v

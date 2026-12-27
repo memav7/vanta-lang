@@ -1,0 +1,167 @@
+#include "register_vm.hpp"
+#include <iostream>
+#include <sstream>
+#include <random>
+#include <functional>
+
+using namespace vvm;
+using reg=vvm::register_vm::Prepared;
+namespace {
+int passed=0;
+void check(bool ok,const std::string& msg){if(!ok)throw std::runtime_error("failed: "+msg);++passed;}
+Instr ins(std::string op,std::initializer_list<std::string> args={}){return {std::move(op),args};}
+Function fn(std::string name,std::initializer_list<Instr> code,
+            std::string result,std::vector<std::string> params={},std::size_t locals=0){
+    return {std::move(name),params.size(),locals,std::move(result),std::move(params),code};
+}
+Program base(){
+    Program p;p.functions["main"]=fn("main",{ins("PUSHU"),ins("RET")},"Unit");return p;
+}
+HostValue integer(std::int64_t n){HostValue v;v.kind=HostValue::Kind::Int;v.integer=n;return v;}
+HostValue boolean(bool b){HostValue v;v.kind=HostValue::Kind::Bool;v.boolean=b;return v;}
+std::string describe(const HostValue& v){
+    switch(v.kind){
+        case HostValue::Kind::Int:return "Int:"+std::to_string(v.integer);
+        case HostValue::Kind::Bool:return v.boolean?"Bool:true":"Bool:false";
+        case HostValue::Kind::Unit:return "Unit";
+        default:return "unexpected";
+    }
+}
+template<class F> std::string outcome(F f){
+    try{return describe(f());}catch(const Error&e){return "error:"+std::string(e.what());}
+}
+void rejects(const std::function<void()>& f,const std::string& text,const std::string& label){
+    bool matched=false;try{f();}catch(const Error&e){matched=std::string(e.what()).find(text)!=std::string::npos;}
+    check(matched,label);
+}
+void differential(const Program& p,const std::string& entry,const std::vector<HostValue>& args,
+                  std::size_t max_steps,const std::string& label){
+    auto vm=prepare(p);auto r=reg::prepare(p,entry);
+    for(std::uint64_t fuel=1;fuel<=max_steps;++fuel){
+        Limits lim;lim.steps=fuel;
+        auto before=outcome([&]{std::ostringstream out;return invoke(vm,entry,args,out,lim);});
+        auto after=outcome([&]{return r.invoke(args,lim);});
+        check(before==after,label+" fuel "+std::to_string(fuel)+" expected "+before+" got "+after);
+    }
+}
+}
+int main(){
+    try{
+        auto p=base();
+        // Full scalar loop (not merely a pattern-specific local-store instruction).
+        p.functions["sum"]=fn("sum",{
+            ins("PUSHI",{"0"}),ins("STORE",{"1"}),ins("PUSHI",{"0"}),ins("STORE",{"2"}),
+            ins("LOAD",{"2"}),ins("LOAD",{"0"}),ins("LT"),ins("JF",{"21"}),
+            ins("LOAD",{"1"}),ins("LOAD",{"2"}),ins("PUSHI",{"3"}),ins("MUL"),ins("ADD"),ins("STORE",{"1"}),
+            ins("LOAD",{"2"}),ins("PUSHI",{"1"}),ins("ADD"),ins("STORE",{"2"}),ins("JMP",{"4"}),
+            ins("PUSHI",{"0"}),ins("POP"),ins("LOAD",{"1"}),ins("RET")
+        },"Int",{"Int"},3);
+        auto r=reg::prepare(p,"sum");
+        check(r.function_count()==1&&r.instruction_count()==23,"fixed register preparation");
+        check(r.invoke({integer(100)}).integer==14850,"scalar loop");
+        differential(p,"sum",{integer(4)},100,"loop and stores");
+        differential(p,"sum",{integer(0)},30,"zero-iteration branch");
+        // A live caller operand crosses a recursive function invocation.
+        p.functions["fact"]=fn("fact",{
+            ins("LOAD",{"0"}),ins("PUSHI",{"1"}),ins("LE"),ins("JF",{"6"}),
+            ins("PUSHI",{"1"}),ins("RET"),
+            ins("LOAD",{"0"}),ins("LOAD",{"0"}),ins("PUSHI",{"1"}),ins("SUB"),
+            ins("CALL",{"fact","1"}),ins("MUL"),ins("RET")
+        },"Int",{"Int"},1);
+        auto fact=reg::prepare(p,"fact");
+        check(fact.invoke({integer(8)}).integer==40320,"recursive calls borrow fixed register inputs");
+        differential(p,"fact",{integer(4)},120,"recursive calls");
+        differential(p,"fact",{integer(21)},600,"overflow in deep recursion");
+        auto vm=prepare(p);
+        for(std::size_t n=1;n<=10;++n){
+            Limits lim;lim.frame_depth=n;
+            auto before=outcome([&]{std::ostringstream out;return invoke(vm,"fact",{integer(8)},out,lim);});
+            auto after=outcome([&]{return fact.invoke({integer(8)},lim);});
+            check(before==after,"exact nested frame depth");
+            lim=Limits{};lim.stack_items=n;
+            before=outcome([&]{std::ostringstream out;return invoke(vm,"fact",{integer(8)},out,lim);});
+            after=outcome([&]{return fact.invoke({integer(8)},lim);});
+            check(before==after,"global live operand limit");
+        }
+        // Non-empty stack join, boolean EQ/NE and arbitrary expression
+        // register reuse (both branch paths write the same logical slot).
+        p.functions["choose"]=fn("choose",{
+            ins("LOAD",{"0"}),ins("JT",{"5"}),ins("PUSHI",{"7"}),ins("JMP",{"6"}),ins("PUSHI",{"99"}),
+            ins("PUSHI",{"3"}),ins("DUP"),ins("PUSHI",{"2"}),ins("ADD"),ins("MUL"),ins("RET")
+        },"Int",{"Bool"},1);
+        auto choose=reg::prepare(p,"choose");
+        check(choose.invoke({boolean(true)}).integer==15,"nonempty register join true");
+        check(choose.invoke({boolean(false)}).integer==63,"nonempty register join false");
+        differential(p,"choose",{boolean(true)},25,"true branch and duplicate");
+        differential(p,"choose",{boolean(false)},25,"false branch and duplicate");
+        p.functions["logic"]=fn("logic",{
+            ins("LOAD",{"0"}),ins("PUSHB",{"1"}),ins("EQ"),ins("NOT"),
+            ins("LOAD",{"1"}),ins("NE"),ins("RET")
+        },"Bool",{"Bool","Bool"},2);
+        for(bool a:{false,true})for(bool b:{false,true})
+            differential(p,"logic",{boolean(a),boolean(b)},25,"scalar comparisons charge printable fuel");
+        p.functions["num"]=fn("num",{
+            ins("LOAD",{"0"}),ins("LOAD",{"1"}),ins("MOD"),ins("NEG"),ins("RET")
+        },"Int",{"Int","Int"},2);
+        constexpr auto lo=std::numeric_limits<std::int64_t>::min(),hi=std::numeric_limits<std::int64_t>::max();
+        for(auto a:{lo,hi,std::int64_t(-17),std::int64_t(17)})
+            for(auto b:{lo,hi,std::int64_t(-3),std::int64_t(-1),std::int64_t(0),std::int64_t(3)})
+                differential(p,"num",{integer(a),integer(b)},16,"checked signed modulo and negate");
+        p.functions["pass"]=fn("pass",{ins("LOAD",{"0"}),ins("RET")},"Unit",{"Unit"},1);
+        p.functions["zero"]=fn("zero",{ins("PUSHU"),ins("RET")},"Unit");
+        p.functions["unit"]=fn("unit",{
+            ins("CALL",{"zero","0"}),ins("CALL",{"pass","1"}),ins("RET")
+        },"Unit");
+        differential(p,"unit",{},25,"zero-arity and Unit calls");
+
+        // A deterministic random arithmetic mix exercises explicit register
+        // operands and trap-before-fuel behavior on Int64 boundaries.
+        p.functions["mix"]=fn("mix",{
+            ins("LOAD",{"0"}),ins("LOAD",{"1"}),ins("ADD"),ins("LOAD",{"0"}),ins("SUB"),
+            ins("PUSHI",{"3"}),ins("MUL"),ins("PUSHI",{"17"}),ins("MOD"),
+            ins("PUSHI",{"0"}),ins("GT"),ins("RET")
+        },"Bool",{"Int","Int"},2);
+        auto mix=reg::prepare(p,"mix");vm=prepare(p);
+        std::mt19937_64 rng(449);
+        std::uniform_int_distribution<std::int64_t> full(lo,hi),narrow(-1000000,1000000);
+        for(unsigned i=0;i<300;++i){
+            auto a=integer(i%2?full(rng):narrow(rng)),b=integer(i%2?full(rng):narrow(rng));
+            Limits lim;lim.steps=1+rng()%25;
+            const auto expected=outcome([&]{std::ostringstream out;return invoke(vm,"mix",{a,b},out,lim);});
+            check(outcome([&]{return mix.invoke({a,b},lim);})==expected,"random scalar differential");
+        }
+        // Verification is mandatory, including unreachable malformed VBC.
+        auto malformed=p;malformed.functions["sum"].code[14].args={"4096"};
+        rejects([&]{(void)reg::prepare(malformed,"sum");},"invalid bytecode","mandatory verifier");
+        malformed=p;malformed.functions["bad"]=fn("bad",{ins("JMP",{"0"}),ins("LOAD",{"1"})},"Unit");
+        rejects([&]{(void)reg::prepare(malformed,"sum");},"invalid bytecode","verify unrelated malformed unreachable instruction");
+        p.functions["float"]=fn("float",{ins("PUSHF",{"1.25"}),ins("RET")},"Float");
+        rejects([&]{(void)reg::prepare(p,"float");},"unsupported signature","Float not implemented");
+        p.functions["div"]=fn("div",{ins("PUSHI",{"1"}),ins("PUSHI",{"2"}),ins("DIV"),ins("POP"),ins("PUSHU"),ins("RET")},"Unit");
+        rejects([&]{(void)reg::prepare(p,"div");},"unsupported opcode: DIV","division not implemented");
+        p.functions["out"]=fn("out",{ins("PUSHI",{"1"}),ins("PRINT"),ins("RET")},"Unit");
+        rejects([&]{(void)reg::prepare(p,"out");},"unsupported opcode: PRINT","no output capability");
+        p.functions["native"]=fn("native",{ins("LIST",{"0"}),ins("CALL",{"sortInts","1"}),ins("POP"),ins("PUSHU"),ins("RET")},"Unit");
+        rejects([&]{(void)reg::prepare(p,"native");},"unsupported opcode: LIST","no collections");
+        p.functions["opaque"]=fn("opaque",{ins("CALL",{"simdBackend","0"}),ins("POP"),ins("PUSHU"),ins("RET")},"Unit");
+        rejects([&]{(void)reg::prepare(p,"opaque");},"rejects native calls","no native capabilities");
+        p.functions["unreachable"]=fn("unreachable",{ins("PUSHU"),ins("RET"),ins("PUSHF",{"1.5"}),ins("POP")},"Unit");
+        rejects([&]{(void)reg::prepare(p,"unreachable");},"unsupported opcode","unsupported unreachable operation rejected within graph");
+        auto good=reg::prepare(p,"sum");
+        check(good.invoke({integer(5)}).integer==30,"unsupported unrelated graph accepted but not executed");
+        rejects([&]{good.invoke({boolean(true)});},"argument type mismatch","host type check");
+        rejects([&]{good.invoke({});},"argument count mismatch","host arity check");
+        Limits lim;lim.allocation_bytes=1;
+        rejects([&]{good.invoke({integer(5)},lim);},"allocation budget","register storage charged");
+        std::atomic<bool> cancelled{true};lim=Limits{};lim.cancel=&cancelled;
+        rejects([&]{good.invoke({integer(5)},lim);},"cancelled","pre-cancelled");
+        p.functions["forever"]=fn("forever",{ins("JMP",{"0"})},"Unit");
+        auto loop=reg::prepare(p,"forever");lim=Limits{};lim.steps=50'000'000;lim.timeout_ms=1;
+        rejects([&]{loop.invoke({},lim);},"cancelled","cooperative timeout");
+        lim=Limits{};lim.steps=10;
+        rejects([&]{loop.invoke({},lim);},"step budget","loop fuel");
+        std::cout<<"register VM test checks: "<<passed<<"\n";
+    }catch(const std::exception& e){
+        std::cerr<<e.what()<<"\n";return 1;
+    }
+}
