@@ -39,7 +39,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "ec866e3c7a0051eaa45dd0643d3892162d1da43add35fd6588fecec775802360"
+          "content": "dc30caf9adefc0c1376b1e57e3daa3d7bb58f3b10e93b4942533f7da7c9198b7"
         }
       ],
       "name": "README.md",
@@ -318,6 +318,61 @@
         }
       ],
       "name": "benchmarks/native_reference.rs",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/p0-llvm-scalar-results.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "25cfcdfb2f3890c073bc501817a60c9656d6734c2c6d61e22c87443c234c9781"
+        }
+      ],
+      "name": "benchmarks/p0-llvm-scalar-results.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/p0-vm-superinstructions-results.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b9aed1365c2562ade603e80193bb032a5623565e5783e96b48e0e6b1e1c43a00"
+        }
+      ],
+      "name": "benchmarks/p0-vm-superinstructions-results.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/p0_llvm_scalar.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "aa82c3ce2b7058f532f62c8de64c0889f6ca013d8926f4f40d40639c335dbb36"
+        }
+      ],
+      "name": "benchmarks/p0_llvm_scalar.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/p0_vm_superinstructions.cpp",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e8c8e2ca2f591254475285bc45c96d81d8e2fa20adaaab985c7cbe9dde35f406"
+        }
+      ],
+      "name": "benchmarks/p0_vm_superinstructions.cpp",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/p0_vm_superinstructions.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f89c650db214687be861441fdfa0e234e6e8d97d31d6088c589a30c86e575794"
+        }
+      ],
+      "name": "benchmarks/p0_vm_superinstructions.py",
       "type": "file"
     },
     {
@@ -904,6 +959,50 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:docs/P0-GENERICS-CLOSURES.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "24d0e302ec8103c220c0677cecb39a421090ae4b1957f5f6b605445c688dc73d"
+        }
+      ],
+      "name": "docs/P0-GENERICS-CLOSURES.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/P0-NESTED-COLLECTIONS.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "90f6ebe4695f67c6a89fee751c6dc05dc31bcc2d77746c5d31d00b9f518d5e47"
+        }
+      ],
+      "name": "docs/P0-NESTED-COLLECTIONS.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/P0-NEXT-RELEASE.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f17938607ea17f5817362c5e8f7055c138a40ef903225ef36e119cb09b3a0356"
+        }
+      ],
+      "name": "docs/P0-NEXT-RELEASE.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/P0-VM-SUPERINSTRUCTIONS.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fd0925d81f98aef76f1c649015b29fb966ec79546c53df59da9bdf0a148a8d59"
+        }
+      ],
+      "name": "docs/P0-VM-SUPERINSTRUCTIONS.md",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:docs/RC3-LANGUAGE-RUNTIME.md",
       "hashes": [
         {
@@ -1410,6 +1509,39 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:examples/p0_generics_closures.vanta",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7bba68ad426efa6fae6d4840dda619e4c8893b921c0c7e282568fcfa94cc5175"
+        }
+      ],
+      "name": "examples/p0_generics_closures.vanta",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:examples/p0_llvm_scalar.vanta",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "facb609b58f46e97ce5b3ca6dd76fa6c8fe2fa7e8ca9d0547dffeda21d29a08f"
+        }
+      ],
+      "name": "examples/p0_llvm_scalar.vanta",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:examples/p0_nested_collections.vanta",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f4bbc1eac5ae02f9829dcbb0cae70f76a49e93b5bf27fc07aadc1a4ac5b2e6f0"
+        }
+      ],
+      "name": "examples/p0_nested_collections.vanta",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:examples/rc3_collections.vanta",
       "hashes": [
         {
@@ -1634,7 +1766,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "81d7d1be6ce17eff901396b84ffc3c8fe7184a7a1fb777826a95657bad1cfeaa"
+          "content": "ed1ebab1b5b46d46f3325c83f72897c68099b849bcc987747503e2775bed1a4c"
         }
       ],
       "name": "runtime/aot.hpp",
@@ -1700,7 +1832,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "9e579335f39b4527f79096e7af943b50dd380e8c46c9d6d171ab085b23a0a072"
+          "content": "d561cf94683f824475c83d5a302a9cc70baa9e6affa0ffe69ff0bb06cbf7742b"
         }
       ],
       "name": "runtime/execute.cpp",
@@ -1898,7 +2030,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "4291124baf0ab2c8f9a470b6a9b206a272ff61266ba8e8e37651072369ed65c8"
+          "content": "b3046ae6b9a60484e0ef8c3dea1d68b6e3636d35be58fe451f11a45e0957ec80"
         }
       ],
       "name": "runtime/test_execute.cpp",
@@ -2338,7 +2470,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "f477734eefd2346ff3f77a1ddafb2bc016667aeea08e4402c2b981663f16e04a"
+          "content": "a575457e6da84d62bc7b0d77e1290d495083530d9a5aac4869aec4bc00a3af38"
         }
       ],
       "name": "tests/test_native_core_generics.py",
@@ -2364,6 +2496,39 @@
         }
       ],
       "name": "tests/test_nosql_v7.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/test_p0_generics_closures.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9931aaff7441263a5e672bd8ae9753c023e2b16ed9c9cff9d3065de5decb9607"
+        }
+      ],
+      "name": "tests/test_p0_generics_closures.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/test_p0_llvm_scalar.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "dc8059fb4d43a0a0cde67e328fca3686860a67fa9f19bc823663fd76f549a149"
+        }
+      ],
+      "name": "tests/test_p0_llvm_scalar.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/test_p0_nested_collections.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e1f3ace9b30dfd89ef653d4d2ad7014ea37c1525698af04ef3e13a99b6ef34f4"
+        }
+      ],
+      "name": "tests/test_p0_nested_collections.py",
       "type": "file"
     },
     {
@@ -2470,7 +2635,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "9897708d3796a863170f07032565a8448fe7fa5029202a327b23f618b15774c7"
+          "content": "a462160ffb4891feb9f800f2d04776c215959932b7e6d4deb08b59707c7b31bd"
         }
       ],
       "name": "tests/test_structured_v8.py",
@@ -2624,7 +2789,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "240016de6eda53587d008c0417ab3fcedd654821ba05b3272ce8b8fad9bc5d83"
+          "content": "43c83bfc78011c8d55226e903161cb054a27707dcc6032668245d2c124aab152"
         }
       ],
       "name": "vanta/__main__.py",
@@ -2646,7 +2811,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "35cac0c53877b35afda2e9c4ae3860ff927f869b7b101975d0a7a40d99485767"
+          "content": "80abe3022a4809c52d330c579a887068a938f35ea40ec4a7a238d35bb5466b84"
         }
       ],
       "name": "vanta/aot.py",
@@ -2789,10 +2954,21 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "99abd5bd9470f6d0af0b99788cafa2f79497e7f8b4977a74a33ac65237af91db"
+          "content": "9cfa5a2af4e71c634a5df98f9147aff9a5028163fa640f31ce37084ad021b734"
         }
       ],
       "name": "vanta/lang.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:vanta/llvm_scalar.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5be4484f037a55f415881311412ce13a4381ceea9cf17e6aa166cde484a028f4"
+        }
+      ],
+      "name": "vanta/llvm_scalar.py",
       "type": "file"
     },
     {
@@ -2888,7 +3064,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "cd04793c424376896b0a31ae81b9e075c4159da2198e867a938f5e307466c8b5"
+          "content": "60ad6b5fae2ced13fe790f8523a9067a12e27e2bf5eeb0c101470cd1a1dd3031"
         }
       ],
       "name": "vanta/structured.py",
@@ -2995,6 +3171,11 @@
         "file:benchmarks/native_core_vm.py",
         "file:benchmarks/native_reference.cpp",
         "file:benchmarks/native_reference.rs",
+        "file:benchmarks/p0-llvm-scalar-results.json",
+        "file:benchmarks/p0-vm-superinstructions-results.json",
+        "file:benchmarks/p0_llvm_scalar.py",
+        "file:benchmarks/p0_vm_superinstructions.cpp",
+        "file:benchmarks/p0_vm_superinstructions.py",
         "file:benchmarks/packed_kernels.cpp",
         "file:benchmarks/paged-data-results.json",
         "file:benchmarks/paged_native.cpp",
@@ -3048,6 +3229,10 @@
         "file:docs/NATIVE-CORE-SLOTS.md",
         "file:docs/NATIVE-CORE-VM.md",
         "file:docs/NATIVE-CORE.md",
+        "file:docs/P0-GENERICS-CLOSURES.md",
+        "file:docs/P0-NESTED-COLLECTIONS.md",
+        "file:docs/P0-NEXT-RELEASE.md",
+        "file:docs/P0-VM-SUPERINSTRUCTIONS.md",
         "file:docs/RC3-LANGUAGE-RUNTIME.md",
         "file:docs/RC4-HOST-SECURITY.md",
         "file:docs/RC5-PERFORMANCE.md",
@@ -3094,6 +3279,9 @@
         "file:examples/host_demo.py",
         "file:examples/native_core_generics.vanta",
         "file:examples/native_parallel.vanta",
+        "file:examples/p0_generics_closures.vanta",
+        "file:examples/p0_llvm_scalar.vanta",
+        "file:examples/p0_nested_collections.vanta",
         "file:examples/rc3_collections.vanta",
         "file:examples/rc4_secure_stream.py",
         "file:examples/rejected-immutable.vanta",
@@ -3181,6 +3369,9 @@
         "file:tests/test_native_core_generics.py",
         "file:tests/test_native_core_slots.py",
         "file:tests/test_nosql_v7.py",
+        "file:tests/test_p0_generics_closures.py",
+        "file:tests/test_p0_llvm_scalar.py",
+        "file:tests/test_p0_nested_collections.py",
         "file:tests/test_project_lock.py",
         "file:tests/test_rc3_collections.py",
         "file:tests/test_rc4_secure_host.py",
@@ -3220,6 +3411,7 @@
         "file:vanta/http_app.py",
         "file:vanta/isolation.py",
         "file:vanta/lang.py",
+        "file:vanta/llvm_scalar.py",
         "file:vanta/nosql.py",
         "file:vanta/project.py",
         "file:vanta/record_native.py",
