@@ -510,6 +510,16 @@ class Checker:
             self.scopes.pop()
         return returns
 
+    def protected_block(self, statements, token):
+        previous=getattr(self,"exception_depth",0)
+        if previous>=32:
+            self.err(token,"exception handler depth exceeds 32")
+        self.exception_depth=previous+1
+        try:
+            return self.block(statements)
+        finally:
+            self.exception_depth=previous
+
     def statement(self, stmt: Stmt) -> bool:
         t = stmt.token
         if stmt.kind in ("let", "var"):
@@ -536,7 +546,7 @@ class Checker:
             self.require(self.expression(stmt.expr), "Int", t)
             return True
         elif stmt.kind == "try":
-            body_returns=self.block(stmt.body)
+            body_returns=self.protected_block(stmt.body,t)
             self.scopes.append({stmt.value: Binding("Int", False)})
             try:
                 catch_returns=self.block(stmt.alternate, scoped=False)
@@ -544,7 +554,7 @@ class Checker:
                 self.scopes.pop()
             return body_returns and catch_returns
         elif stmt.kind == "finally":
-            body_returns=self.block(stmt.body)
+            body_returns=self.protected_block(stmt.body,t)
             cleanup_returns=self.block(stmt.alternate)
             return body_returns or cleanup_returns
         elif stmt.kind == "return":

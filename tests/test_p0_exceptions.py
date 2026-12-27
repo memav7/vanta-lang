@@ -83,6 +83,13 @@ class ExceptionParity(unittest.TestCase):
             lang.run("fn main(){throw 777;}",output=out)
         self.assertEqual(out.getvalue(),"")
 
+    def test_handler_depth_limit(self):
+        def source(n):
+            return "fn main(){"+"try{"*n+"print(1);"+"}finally{}"*n+"}"
+        lang.check(source(32))
+        with self.assertRaisesRegex(lang.TypeError,"handler depth"):
+            lang.check(source(33))
+
     def test_invalid_types(self):
         for s in ('fn main(){throw "secret";}','fn main(){try{}catch(code:Bool){}}',
                   'fn main(){try{}catch(code:Int){code=1;}}'):

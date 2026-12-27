@@ -44,7 +44,7 @@ instructions. TRY/ENDTRY require empty operand stacks; the handler receives
 only an Int error code, with its own handler popped. The verifier checks target
 bounds, handler-stack equality at CFG joins, definite assignment, stack
 heights and typed throw operands. It adds conservative exceptional edges at
-TRY and protected user calls. The runtime bounds per-frame handler depth to 32,
+TRY and protected user calls. The source checker and runtime bound per-frame handler depth to 32,
 charges handler storage and releases live stack and frame counters on unwind.
 No C ABI struct changes. LLVM scalar lowering rejects exception instructions.
 
