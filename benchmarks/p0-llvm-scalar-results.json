@@ -1,0 +1,38 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "llvm": "libLLVM.so.19.1",
+  "input": 100000,
+  "steps": 10000000,
+  "checksum": 4999950000,
+  "compile_ms": 285.615312,
+  "samples_ms": {
+    "vm": [
+      11.809443,
+      13.746434,
+      7.500588,
+      6.707111,
+      3.595531,
+      7.259243,
+      9.594414,
+      6.927905,
+      6.727241
+    ],
+    "llvm": [
+      0.092199,
+      0.126751,
+      0.104698,
+      0.102525,
+      0.084167,
+      0.076575,
+      0.116425,
+      0.328525,
+      0.225601
+    ]
+  },
+  "median_ms": {
+    "vm": 7.259243,
+    "llvm": 0.104698
+  },
+  "speedup": 69.33506848268352,
+  "note": "Warm Python embedding calls, shared host, one checked scalar loop; compilation excluded."
+}

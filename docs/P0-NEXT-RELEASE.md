@@ -40,6 +40,8 @@ provide cancellation, wall-clock limits, process isolation or a full memory
 budget. Load only trusted generated libraries. The LLVM library, linker and
 output location must be controlled by the operator.
 
+The [matched scalar LLVM benchmark](../benchmarks/p0-llvm-scalar-results.json) records nine interleaved warm embedding calls (100,000 loop iterations, identical checksum and fuel limit). Compilation is excluded; the Python VM/LLVM host wrappers differ. This is one scalar kernel on a shared Linux host, not a language-wide comparison.
+
 ## Unfinished P0 acceptance gates
 
 * Native structured concurrency: deterministic task and queue limits, bounded
