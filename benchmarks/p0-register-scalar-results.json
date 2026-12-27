@@ -1,0 +1,72 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "compiler": "c++ (Debian 14.2.0-19) 14.2.0",
+  "flags": [
+    "-std=c++17",
+    "-O2",
+    "-pthread"
+  ],
+  "note": "3 warmups then 9 shuffled same-process repetitions; preparation excluded; shared host; distinct allocation policies.",
+  "workloads": {
+    "sumTo": {
+      "input": 100000,
+      "fuel": 10000000,
+      "checksum": 4999950000,
+      "stack_samples_ms": [
+        5.6507,
+        4.1474,
+        3.84727,
+        4.23903,
+        3.76315,
+        4.03193,
+        3.90531,
+        4.9307,
+        3.75717
+      ],
+      "stack_median_ms": 4.03193,
+      "register_samples_ms": [
+        3.4401,
+        3.57573,
+        3.71471,
+        3.97725,
+        3.23894,
+        3.43406,
+        3.37258,
+        3.8314,
+        3.80193
+      ],
+      "register_median_ms": 3.57573,
+      "register_speedup": 1.12758
+    },
+    "callSum": {
+      "input": 100000,
+      "fuel": 10000000,
+      "checksum": 12797786,
+      "stack_samples_ms": [
+        39.3542,
+        44.5362,
+        54.1144,
+        46.6995,
+        42.4867,
+        49.3993,
+        38.017,
+        38.6436,
+        37.9462
+      ],
+      "stack_median_ms": 42.4867,
+      "register_samples_ms": [
+        9.86913,
+        7.73919,
+        12.6577,
+        8.29919,
+        9.00145,
+        8.48236,
+        8.09768,
+        7.42806,
+        7.76513
+      ],
+      "register_median_ms": 8.29919,
+      "register_speedup": 5.11938
+    }
+  }
+}

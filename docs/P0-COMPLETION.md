@@ -24,6 +24,7 @@ trusted host-side; Vanta source does not yet have async/await syntax.
   checked C++ reference 27.361 ms. Large-workload median peak process RSS
   2,304 KiB in the tested baseline/candidate. Uniformly wide input barely
   improved. Narrow-forward and late-wide cases may regress; raw data retained.
+- Register pilot: sumTo 4.032 → 3.576 ms (1.13×), callSum 42.487 → 8.299 ms (5.12×), matched in-process scalar results.
 - LLVM callSum: VM 36.946 ms, LLVM 0.219 ms, C++ 0.125 ms.
 - LLVM floatFold: VM 42.419 ms, LLVM 0.989 ms, C++ 0.974 ms.
 - LLVM compares warm calls with matching checksums; C++ reference does not
@@ -31,7 +32,7 @@ trusted host-side; Vanta source does not yet have async/await syntax.
   language-wide speed or memory claim. Rust reference source exists; compiler
   unavailable here.
 
-The register pilot is an internal C++ host API, not the default runtime; no register-pilot speedup is claimed.
+The register pilot is an internal C++ host API, not the default runtime; the two matched scalar kernels below do not establish generalized superiority.
 
 Release remains blocked on complete guest concurrency, register VM and broader
 LLVM/runtime parity, controlled performance qualification, independent security

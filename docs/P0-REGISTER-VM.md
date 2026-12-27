@@ -60,7 +60,23 @@ The full register-runtime P0 gate remains open: all remaining types and
 operations, guest exceptions and native async, stable allocation and trap
 ordering, full verifier/ownership and cancellation stress, integration into
 the default native runtime and public interfaces, cross-platform tests,
-fuzzing, and measured benefit across realistic workloads. This pilot does not
-establish any speedup. Its internal instructions retain logical before/after
+fuzzing, and measured benefit across realistic workloads. Only the two matched scalar microbenchmarks below establish performance evidence. Its internal instructions retain logical before/after
 height to enforce original live-stack restrictions even though operands no
 longer use vector push/pop dispatch.
+
+## Matched scalar benchmark
+
+Run `python3 benchmarks/p0_register_scalar.py` to reproduce. Nine shuffled
+warm C++ host invocations after three warmups, same checked bytecode, inputs,
+fuel and checksum. Compilation and verification are excluded. GCC 14.2
+`-O2`, shared Linux x86-64 host (other build jobs may contribute noise).
+
+| Kernel, 100,000 iterations | Existing optimized stack VM | Register pilot | Speedup |
+|---|---:|---:|---:|
+| sumTo | 4.032 ms | 3.576 ms | 1.13x |
+| callSum | 42.487 ms | 8.299 ms | 5.12x |
+
+Raw results: [p0-register-scalar-results.json](../benchmarks/p0-register-scalar-results.json).
+The register pilot has a different allocation policy, no Float/container
+support and no default CLI/ABI selection. These two scalar timings do not
+establish generalized register VM superiority or lower RSS.
