@@ -84,7 +84,33 @@ int main(){
     for(std::size_t offset=100;offset+1<xs.size();offset+=4096){
         xs[offset]=hi;xs[offset+1]=-hi;
     }
-    differential(xs,0); // repeated proof failures; checked remainder
+    differential(xs,0); // repeated coarse failures; fine proofs succeed
+    // Trapping prefixes exactly on fine proof/replay boundaries, including
+    // the promotion boundary after sixteen successful 256-element chunks.
+    for(std::size_t boundary:{255,256,511,512,4095,4096,4351,4352,8191,8192}){
+        xs.assign(12500,0);
+        xs[100]=hi;xs[101]=-hi;
+        xs[boundary]=hi;xs[boundary+1]=1;xs[boundary+2]=-1;
+        differential(xs,0);
+        xs[boundary]=lo;xs[boundary+1]=-1;xs[boundary+2]=1;
+        differential(xs,0);
+    }
+    // Every fine chunk fails: the adaptive algorithm must fall back to
+    // ordered scalar additions, still trapping even after abandonment.
+    xs.resize(12500);
+    for(std::size_t offset=0;offset<xs.size();offset+=2){
+        xs[offset]=hi;xs[offset+1]=-hi;
+    }
+    differential(xs,0);
+    xs[8192]=hi;xs[8193]=1;xs[8194]=-1;
+    differential(xs,0);
+    // Headroom can change dramatically within a wide pair or across
+    // a chunk boundary; every proof starts at the exact previous prefix.
+    xs.assign(12500,0);
+    xs[255]=hi;xs[256]=-hi;
+    xs[511]=lo;xs[512]=hi;xs[513]=1;
+    xs[4351]=hi;xs[4352]=-hi;
+    differential(xs,0);
     for(unsigned i=0;i<200;++i){
         xs.resize(250+i);
         for(auto& x:xs)x=narrow(rng);

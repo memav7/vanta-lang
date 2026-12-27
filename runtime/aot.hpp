@@ -205,19 +205,34 @@ inline bool trySumBlock(I& initial,const I* values,std::size_t count) {
     initial=candidate<=hi?static_cast<I>(candidate):-1-static_cast<I>(~candidate);
     return true;
 }
-inline I reduceSum(I initial,const L&v) {
-    bound(v);tick(v.size()*2);
-    const auto& xs=v.values();I total=initial;
-    if(xs.size()<256){for(I x:xs)total=add(total,x);return total;}
-    // A failed proof rescans just one block, not a whole list. Abandon
-    // speculation after two successive unprovable blocks.
-    constexpr std::size_t block_size=4096;
-    unsigned failed=0;
+// Keep the larger adaptive loop out of the tiny-list hot path. The compiler
+// can still inline the bounded loop below into generated call sites.
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((noinline))
+#endif
+inline I reduceSumLarge(I total,const std::vector<I>&xs) {
+    // Narrow blocks are usually provable. A failed coarse proof can be
+    // caused by one cancelling wide pair; retry with finer blocks instead
+    // of abandoning speculation for the entire list. Four continuously
+    // unprovable fine blocks indicate that the ordered scalar path is a
+    // better fit. Promote after 16 successes to retain the narrow fast path.
+    constexpr std::size_t coarse_size=4096, fine_size=256;
+    bool fine=false;
+    unsigned failed=0, good=0;
     for(std::size_t offset=0;offset<xs.size();) {
-        const auto count=std::min(block_size,xs.size()-offset);
-        if(trySumBlock(total,xs.data()+offset,count))failed=0;
-        else {
-            if(++failed==2) {
+        const auto count=std::min(fine?fine_size:coarse_size,xs.size()-offset);
+        if(trySumBlock(total,xs.data()+offset,count)) {
+            failed=0;
+            if(fine&&++good==coarse_size/fine_size) {
+                fine=false;good=0;
+            }
+        } else {
+            if(!fine && count>fine_size) {
+                fine=true;failed=good=0;
+                continue; // No change to total; retry same offset.
+            }
+            good=0;
+            if(++failed==4) {
                 for(;offset<xs.size();++offset)total=add(total,xs[offset]);
                 return total;
             }
@@ -225,6 +240,13 @@ inline I reduceSum(I initial,const L&v) {
         }
         offset+=count;
     }
+    return total;
+}
+inline I reduceSum(I total,const L&v) {
+    bound(v);tick(v.size()*2);
+    const auto& xs=v.values();
+    if(xs.size()>=256)return reduceSumLarge(total,xs);
+    for(I x:xs)total=add(total,x);
     return total;
 }
 // Reversed source spelling used to lower as a general loop. Preserve
