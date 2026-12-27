@@ -1,0 +1,27 @@
+fn grid() -> List[List[Int]] { return [[1,2],[],[3]]; }
+fn sum(rows: List[List[Int]]) -> Int {
+  var total = 0;
+  for row in rows { for item in row { total = total + item; } }
+  return total;
+}
+fn main() {
+  var rows = grid();
+  let alias = rows;
+  rows = [[9]];
+  print(alias);
+  print(rows);
+  print(sum(alias));
+  print(alias[0][1]);
+  print(alias == grid());
+  print(alias != rows);
+  let x: List[List[List[String]]] = [[["α","x"], []],[],[["x"]]];
+  print(x);
+  print(x==x);
+  print(x[0][0][0]);
+  let b: List[List[Bool]] = [[true,false],[]];
+  print(b);
+  print(b==b);
+  let f: List[List[Float]] = [[0.0, 1.5],[],[-2.0]];
+  print(f);
+  print(f==f);
+}

@@ -83,8 +83,12 @@ inline L __v8_collectionFail(I code){throw vr::Error(vr::collection_error(code))
 // deliberately uses packed storage); copying a handle does not copy elements.
 template<class T> class ScalarList {
     std::shared_ptr<const std::vector<T>> values_;
+    static auto checked(std::initializer_list<T> xs){
+        need(xs.size()<=100000,"collection limit exceeded");
+        return std::make_shared<const std::vector<T>>(xs);
+    }
 public:
-    ScalarList(std::initializer_list<T> xs):values_(std::make_shared<const std::vector<T>>(xs)){need(xs.size()<=100000,"collection limit exceeded");}
+    ScalarList(std::initializer_list<T> xs):values_(checked(xs)){}
     std::size_t size()const{return values_->size();}
     auto begin()const{return values_->begin();}
     auto end()const{return values_->end();}
@@ -92,6 +96,37 @@ public:
     friend bool operator==(const ScalarList&a,const ScalarList&b){return *a.values_==*b.values_;}
     friend bool operator!=(const ScalarList&a,const ScalarList&b){return !(a==b);}
 };
+// Only the compiler emits this helper for list-of-list literals. Charge
+// the outer logical elements before allocating; child handles share
+// backing rather than copying their trees.
+template<class T> ScalarList<T> nestedList(std::initializer_list<T> xs){
+    need(xs.size()<=100000,"collection limit exceeded");
+    tick(xs.size());
+    return ScalarList<T>(xs);
+}
+// Recursive structural equality is bounded by fuel, even for repeated
+// references to a shared list tree (logical traversal can exceed RSS).
+template<class T> bool nestedEqual(const T& a,const T& b){tick();return a==b;}
+inline bool nestedEqual(const Text& a,const Text& b){
+    tick(1+std::min(a.size(),b.size())/64);
+    return a==b;
+}
+inline bool nestedEqual(const L& a,const L& b){
+    tick();
+    if(a.size()!=b.size())return false;
+    for(std::size_t i=0;i<a.size();++i)if(!nestedEqual(a[i],b[i]))return false;
+    return true;
+}
+template<class T> bool nestedEqual(const ScalarList<T>& a,const ScalarList<T>& b){
+    tick();
+    if(a.size()!=b.size())return false;
+    auto j=b.begin();
+    for(const auto& item:a){
+        if(!nestedEqual(item,*j))return false;
+        ++j;
+    }
+    return true;
+}
 template<class T> I len(const ScalarList<T>&x){return static_cast<I>(x.size());}
 template<class T> T index(const ScalarList<T>&x,I i){need(i>=0 && static_cast<std::uint64_t>(i)<x.size(),"index out of bounds");return x[static_cast<std::size_t>(i)];}
 inline I len(const L& x){return static_cast<I>(x.size());}
