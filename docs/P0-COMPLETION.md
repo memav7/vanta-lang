@@ -38,3 +38,17 @@ Release remains blocked on complete guest concurrency, register VM and broader
 LLVM/runtime parity, controlled performance qualification, independent security
 audit and platform tests. Do not change version metadata or publish a release
 tag from this branch.
+
+## Final validation evidence
+
+Linux x86-64, GCC 14.2, LLVM 19 (LLVM 17 smoke separately), OpenSSL 3.5.10.
+`make -j2 test portability-regression` exited successfully: 291 Python
+tests, 289 passed and two optional-driver skips (DuckDB, pymongo unavailable);
+18 native test targets, C11 embedding and portable verifier/float checks
+passed. The native exception execution suite reports 82 checks, structured
+task scope 15, and scalar register VM 1,749. The ASan+UBSan runs of the VM
+exception and task tests passed (LeakSanitizer disabled); the register test
+passed UBSan. No ThreadSanitizer, LeakSanitizer, separate ARM/macOS host run,
+independent penetration test, or Rust performance execution is claimed.
+The source SBOM is refreshed; it is not a signed CVE clearance or release
+attestation.
