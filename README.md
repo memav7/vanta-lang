@@ -1,5 +1,7 @@
 # Vanta — security-first embedded compute language
 
+**P0 native-core checkpoint:** [implementation, LLVM pilot and remaining release gates](docs/P0-NEXT-RELEASE.md).
+
 **Native-core development checkpoint:** [new runtime, compiler and language implementation](docs/NATIVE-CORE.md), [typed generic example](docs/NATIVE-CORE-GENERICS.md), [lexical slot allocator](docs/NATIVE-CORE-SLOTS.md). This is a development continuation of 1.5 foundations, not a release tag.
 
 **Development checkpoint: 1.1–1.5 foundations.** See the [implementation status and test evidence](docs/V11-V15-IMPLEMENTATION.md) and [release roadmap](docs/V11-V15-DEVELOPMENT-PLAN.md). This branch retains 1.0.0 version metadata; it is not a new minor release or GA qualification.

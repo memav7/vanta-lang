@@ -56,6 +56,13 @@ def main(argv=None):
     p.add_argument("--emit-cpp", action="store_true")
     p.add_argument("--native-cpu", action="store_true", help="optimize for this CPU only")
     p.add_argument("--cxx", help="trusted C++ compiler executable")
+    p = commands.add_parser("llvm-aot", help="experimental direct LLVM scalar native library")
+    p.add_argument("file", type=Path)
+    p.add_argument("--function", required=True)
+    p.add_argument("--locked", type=Path)
+    p.add_argument("-o", "--output", type=Path, required=True)
+    p.add_argument("--emit-optimized-ir", type=Path)
+    p.add_argument("--llvm-library", type=Path)
     p = commands.add_parser("vm", help="execute or verify a bytecode file on native VVM")
     p.add_argument("file", type=Path)
     p.add_argument("--verify-only", action="store_true")
@@ -89,6 +96,15 @@ def main(argv=None):
             p.add_argument("--wheelhouse", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
+        if args.command == "llvm-aot":
+            from .llvm_scalar import build_shared
+            from .project import load_project
+            if args.file.resolve() == args.output.resolve() or (args.emit_optimized_ir and args.emit_optimized_ir.resolve() in (args.file.resolve(),args.output.resolve())):
+                raise ValueError("LLVM output paths must differ from source and each other")
+            build_shared(load_project(args.file,lock=args.locked),args.function,args.output,
+                         library=args.llvm_library,optimized_ir=args.emit_optimized_ir)
+            print(f"Wrote {args.output} (experimental LLVM scalar kernel)")
+            return 0
         if args.command == "lock":
             from .project import write_project_lock
             write_project_lock(args.file,args.output)
