@@ -200,6 +200,69 @@ int main() {
         rejects(program({inst("JMP",{"0"})}),"deadline","cooperative loop deadline",lim);
         lim.timeout_ms=30001;
         rejects(program({inst("PUSHU"),inst("RET")}),"invalid execution timeout","timeout cap",lim);
+        // Internal decoded local superinstructions retain every original
+        // program counter, type/overflow check, fuel and logical allocation.
+        // A false cancellation flag intentionally forces the ordinary path
+        // so both paths can be compared under exactly the same bytecode.
+        p=program({inst("PUSHI",{"0"}),inst("STORE",{"0"}),
+            inst("LOAD",{"0"}),inst("PUSHI",{"1"}),inst("ADD"),inst("STORE",{"0"}),
+            inst("LOAD",{"0"}),inst("PUSHI",{"20"}),inst("LT"),inst("JT",{"2"}),
+            inst("LOAD",{"0"}),inst("PRINT"),inst("RET")},1);
+        std::atomic<bool> not_cancelled{false};
+        auto outcome=[](const Program& p,const Limits& l) {
+            try {return "ok:"+run(p,l);} catch(const Error& e){return "error:"+std::string(e.what());}
+        };
+        auto compare_paths=[&](const Program& prog,const Limits& baseline) {
+            auto controlled=baseline;controlled.cancel=&not_cancelled;
+            return outcome(prog,baseline)==outcome(prog,controlled);
+        };
+        check(run(p)=="20\n","warm fused arithmetic and branch loop");
+        bool same=true;
+        for(std::uint64_t budget=1;budget<190;++budget) {
+            Limits b;b.steps=budget;same &= compare_paths(p,b);
+        }
+        check(same,"superinstruction fuel trap precedence and exact threshold");
+        same=true;
+        for(auto capacity:{std::size_t(1),std::size_t(2),std::size_t(3),std::size_t(4)}) {
+            Limits b;b.stack_items=capacity;
+            for(std::size_t alloc=350;alloc<1000;++alloc){
+                b.allocation_bytes=alloc;same &= compare_paths(p,b);
+            }
+        }
+        check(same,"superinstruction stack and allocation threshold parity");
+        auto branch_into=program({inst("PUSHI",{"10"}),inst("STORE",{"0"}),
+            inst("PUSHB",{"1"}),inst("JF",{"6"}),inst("PUSHI",{"20"}),inst("JMP",{"7"}),
+            inst("LOAD",{"0"}),inst("PUSHI",{"3"}),inst("ADD"),inst("STORE",{"0"}),
+            inst("LOAD",{"0"}),inst("PRINT"),inst("RET")},1);
+        check(run(branch_into)=="23\n","branch into interior of a fused pattern");
+        branch_into.functions.at("main").code[2].args[0]="0";
+        check(run(branch_into)=="13\n","same pattern ordinary entry");
+        auto overflow=program({inst("PUSHI",{"9223372036854775807"}),inst("STORE",{"0"}),
+            inst("PUSHI",{"1"}),inst("PUSHI",{"2"}),inst("ADD"),inst("POP"),
+            inst("LOAD",{"0"}),inst("PUSHI",{"1"}),inst("ADD"),inst("STORE",{"0"}),
+            inst("PUSHU"),inst("RET")},1);
+        rejects(overflow,"integer overflow","warm fast-path overflow checked");
+        same=true;
+        for(std::uint64_t budget=6;budget<14;++budget) {
+            Limits b;b.steps=budget;same &= compare_paths(overflow,b);
+        }
+        check(same,"warm overflow versus low fuel trap ordering");
+        auto mixed=program({inst("PUSHF",{"2.5"}),inst("STORE",{"0"}),
+            inst("PUSHI",{"1"}),inst("PUSHI",{"2"}),inst("ADD"),inst("POP"),
+            inst("LOAD",{"0"}),inst("PUSHI",{"1"}),inst("ADD"),inst("STORE",{"0"}),
+            inst("LOAD",{"0"}),inst("PUSHI",{"4"}),inst("LT"),inst("JF",{"16"}),
+            inst("PUSHI",{"42"}),inst("PRINT"),inst("RET")},1);
+        // Both successors must have the verified return stack shape.
+        mixed.functions.at("main").code[13].args[0]="17";
+        mixed.functions.at("main").code.push_back(inst("PUSHU"));
+        mixed.functions.at("main").code.push_back(inst("RET"));
+        check(run(mixed)=="42\n" && compare_paths(mixed,Limits{}),"mixed Float falls back to original path");
+        auto arith=program({inst("PUSHI",{"8"}),inst("STORE",{"0"}),inst("PUSHI",{"3"}),inst("STORE",{"1"}),
+            inst("PUSHI",{"1"}),inst("PUSHI",{"2"}),inst("ADD"),inst("POP"),
+            inst("LOAD",{"0"}),inst("LOAD",{"1"}),inst("SUB"),inst("STORE",{"2"}),
+            inst("LOAD",{"2"}),inst("LOAD",{"1"}),inst("MUL"),inst("STORE",{"0"}),
+            inst("LOAD",{"0"}),inst("PRINT"),inst("RET")},3);
+        check(run(arith)=="15\n" && compare_paths(arith,Limits{}),"local-local checked subtraction and multiplication");
         std::cout<<"VVM execution tests passed: "<<passes<<'\n';
         return 0;
     } catch(const std::exception& e) {

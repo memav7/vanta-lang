@@ -173,7 +173,7 @@ int compare_numeric(const Value&a,const Value&b) {
     if(b.tag()==Tag::Int) return -cmp_int_double(b.integer(),a.number());
     return a.number()<b.number()?-1:a.number()>b.number()?1:0;
 }
-enum class Op : std::uint8_t { PUSHI, PUSHF, PUSHB, PUSHS, PUSHU, LOAD, STORE, LIST, INDEX, LEN, NEG, NOT, ADD, SUB, MUL, DIV, MOD, EQ, NE, LT, LE, GT, GE, JMP, JF, JT, CALL, RET, PRINT, UNTRUST, POP, DUP, LISTFLAT };
+enum class Op : std::uint8_t { PUSHI, PUSHF, PUSHB, PUSHS, PUSHU, LOAD, STORE, LIST, INDEX, LEN, NEG, NOT, ADD, SUB, MUL, DIV, MOD, EQ, NE, LT, LE, GT, GE, JMP, JF, JT, CALL, RET, PRINT, UNTRUST, POP, DUP, LISTFLAT, LOCAL_ARITH_STORE, LOCAL_ORDER_BRANCH };
 struct Decoded {
     Op op;
     union {std::int64_t integer;double number;std::size_t index;} operand{};
@@ -199,6 +199,23 @@ Decoded decode_instruction(const Instr& ins) {
 }
 
 using PreparedCode=std::map<std::string,std::vector<Decoded>>;
+
+// Internal-only superinstructions: preserve every bytecode position and the
+// three following opcodes. A guest may legitimately branch to the middle of
+// a pattern; that entry always follows the ordinary interpreter path. Labels
+// are added only after independent verification, never accepted by loader.
+void specialize_locals(std::vector<Decoded>& code) {
+    for(std::size_t i=0;i+3<code.size();++i) {
+        if(code[i].op!=Op::LOAD || (code[i+1].op!=Op::LOAD && code[i+1].op!=Op::PUSHI))continue;
+        const auto operation=code[i+2].op;
+        const auto tail=code[i+3].op;
+        if((operation==Op::ADD || operation==Op::SUB || operation==Op::MUL) && tail==Op::STORE)
+            code[i].op=Op::LOCAL_ARITH_STORE;
+        else if((operation==Op::LT || operation==Op::LE || operation==Op::GT || operation==Op::GE)
+                && (tail==Op::JF || tail==Op::JT))
+            code[i].op=Op::LOCAL_ORDER_BRANCH;
+    }
+}
 
 class Machine {
     const Program& program;
@@ -689,7 +706,50 @@ class Machine {
         std::size_t pc=0;
         const auto& code=prepared.at(name);
         while(pc<code.size()) {
-            const auto& ins=code[pc++];const auto op=ins.op;tick();
+            const auto& ins=code[pc++];auto op=ins.op;tick();
+            if(op==Op::LOCAL_ARITH_STORE || op==Op::LOCAL_ORDER_BRANCH) {
+                // Warm, preallocated stack only: the original program would
+                // use two temporary cells, then return to the exact same
+                // stack shape. Fallback preserves original growth/allocation
+                // charges and trap order for tight limits. Controlled runs
+                // preserve their per-op cancellation/deadline polling.
+                if(!controlled && steps>=3 && lim.stack_items-live_stack>=2 &&
+                        stack.capacity()-stack.size()>=2) {
+                    const auto lhs=ins.operand.index;
+                    const auto& rhs=code[pc];
+                    const auto& operation=code[pc+1];
+                    const auto& tail=code[pc+2];
+                    const auto right_is_literal=rhs.op==Op::PUSHI;
+                    const auto right_index=right_is_literal?0:rhs.operand.index;
+                    if(lhs<fn.locals && local[lhs] && local[lhs]->tag()==Tag::Int &&
+                        (right_is_literal || (right_index<fn.locals && local[right_index] &&
+                                             local[right_index]->tag()==Tag::Int))) {
+                        const auto a=local[lhs]->integer();
+                        const auto b=right_is_literal?rhs.operand.integer:local[right_index]->integer();
+                        if(op==Op::LOCAL_ARITH_STORE) {
+                            const auto dest=tail.operand.index;
+                            if(dest<fn.locals) {
+                                tick(2);
+                                // Retain exactly the checked integer operation:
+                                // no unchecked arithmetic or reassociation.
+                                const auto result=operation.op==Op::ADD?add(a,b):
+                                    operation.op==Op::SUB?sub(a,b):mul(a,b);
+                                tick();
+                                local[dest]=Value::Int(result);
+                                pc+=3;
+                                continue;
+                            }
+                        } else if(tail.operand.index<code.size()) {
+                            tick(3);
+                            const auto cond=operation.op==Op::LT?a<b:operation.op==Op::LE?a<=b:
+                                            operation.op==Op::GT?a>b:a>=b;
+                            pc=cond==(tail.op==Op::JT)?tail.operand.index:pc+3;
+                            continue;
+                        }
+                    }
+                }
+                op=Op::LOAD;
+            }
             auto target=[&]() {auto j=ins.operand.index;need(j<code.size(),"jump target outside function");return j;};
             if(op==Op::PUSHI)push(Value::Int(ins.operand.integer));
             else if(op==Op::PUSHF)push(Value::Float(ins.operand.number));
@@ -853,6 +913,7 @@ struct PreparedProgram::Impl {
             code_charge+=code.size()*sizeof(Decoded)+sizeof(std::vector<Decoded>)+pair.first.size()+128;
             auto& dst=prepared[pair.first];dst.reserve(code.size());
             for(const auto& ins:code)dst.push_back(decode_instruction(ins));
+            specialize_locals(dst);
         }
     }
 };
