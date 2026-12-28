@@ -173,6 +173,8 @@ class Lower:
                     return self.ordered([a,b],lambda x:f"(vn::cmp({x[0]},{x[1]}) {op} 0)")
                 return self.ordered([a,b],lambda x:f"({x[0]} {op} {x[1]})")
             raise AOTError("AOT operation not supported")
+        if kind=="async_map":
+            return "va::asyncMap("+self.expression(e.children[0],"List[Int]")+",vf_"+e.value+")"
         if kind=="call":
             name=e.value
             if name in {"print","len"}:

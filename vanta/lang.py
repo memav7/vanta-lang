@@ -105,7 +105,7 @@ _TOKEN = re.compile(
 )
 
 _KEYWORDS = {"fn", "let", "var", "return", "if", "else", "while", "for", "in",
-             "true", "false", "and", "or", "not", "record", "struct", "enum", "match", "try", "catch", "finally", "throw"}
+             "true", "false", "and", "or", "not", "async", "await", "record", "struct", "enum", "match", "try", "catch", "finally", "throw"}
 
 
 def lex(source: str) -> list[Token]:
@@ -255,7 +255,14 @@ class Parser:
 
     def expression(self, minimum: int = 0) -> Expr:
         token = self.cur
-        if token.kind in ("!", "not", "-"):
+        if self.accept("await"):
+            self.need("async")
+            callee = self.need("id")
+            self.need("(")
+            values = self.expression()
+            self.need(")")
+            expr = Expr("async_map", token, callee.value, (values,))
+        elif token.kind in ("!", "not", "-"):
             self.i += 1
             if token.kind == "-" and self.cur.kind == "number" and self.cur.value == str(1 << 63):
                 self.i += 1
@@ -499,6 +506,43 @@ class Checker:
             if fn.result != "Unit" and not returns:
                 self.err(fn.token, f"function {fn.name} may exit without returning {fn.result}")
 
+        self.validate_async_graph()
+
+    def validate_async_graph(self):
+        # Worker functions have no authority for I/O, host capabilities,
+        # or nested dispatch. Traverse even unreachable source branches.
+        def exprs(statements):
+            pending = list(statements)
+            while pending:
+                node = pending.pop()
+                if isinstance(node, Stmt):
+                    pending.extend(node.body)
+                    pending.extend(node.alternate)
+                    if node.expr is not None:
+                        pending.append(node.expr)
+                elif isinstance(node, Expr):
+                    yield node
+                    pending.extend(node.children)
+
+        targets = {e.value for fn in self.funcs.values()
+                   for e in exprs(fn.body) if e.kind == "async_map"}
+        seen = set()
+        while targets:
+            name = targets.pop()
+            if name in seen:
+                continue
+            seen.add(name)
+            fn = self.funcs[name]
+            for expr in exprs(fn.body):
+                if expr.kind == "async_map":
+                    self.err(expr.token, "nested async work is prohibited")
+                if expr.kind == "call":
+                    if expr.value == "len":
+                        continue
+                    if expr.value not in self.funcs:
+                        self.err(expr.token, "async worker must not call host capabilities or perform I/O")
+                    targets.add(expr.value)
+
     def block(self, statements: tuple[Stmt, ...], scoped=True) -> bool:
         if scoped:
             self.scopes.append({})
@@ -598,6 +642,12 @@ class Checker:
             for e in expr.children[1:]:
                 self.require(self.expression(e, elt), elt, e.token)
             return f"List[{elt}]"
+        if kind == "async_map":
+            fn = self.funcs.get(expr.value)
+            if fn is None or tuple(t for _, t in fn.params) != ("Int",) or fn.result != "Int":
+                self.err(t, "async target requires a guest Int -> Int function")
+            self.require(self.expression(expr.children[0], "List[Int]"), "List[Int]", t)
+            return "List[Int]"
         if kind == "index":
             container = self.expression(expr.children[0])
             inner = _inner(container)
@@ -741,8 +791,11 @@ class Interpreter:
         self.remaining = max_steps
         self.depth = 0
         self.scopes: list[dict[str, Any]] = []
+        self.cancel = None
 
     def tick(self, token=None):
+        if self.cancel is not None and self.cancel.is_set():
+            raise RuntimeError("async task cancelled")
         self.remaining -= 1
         if self.remaining < 0:
             where = f"{token.location()}: " if token else ""
@@ -864,6 +917,37 @@ class Interpreter:
             if not 0 <= index < len(items):
                 raise RuntimeError(f"{expr.token.location()}: list index out of bounds")
             return items[index]
+        if kind == "async_map":
+            items = self.expression(expr.children[0])
+            if len(items) > 32:
+                raise RuntimeError("async batch exceeds 32 jobs")
+            if not items:
+                return ()
+            from concurrent.futures import ThreadPoolExecutor
+            from io import StringIO
+            from threading import Event
+            share = self.remaining // (2 * len(items))
+            if share == 0:
+                raise RuntimeError("insufficient async execution budget")
+            self.remaining -= share * len(items)
+            cancelled = Event()
+            def worker(item):
+                if cancelled.is_set():
+                    raise RuntimeError("async task cancelled")
+                child = Interpreter(self.funcs, {}, StringIO(), share)
+                child.depth = self.depth
+                child.cancel = cancelled
+                try:
+                    return child.call(expr.value, [item])
+                except Exception:
+                    cancelled.set()
+                    raise
+            # No child can spawn a nested batch or escape the joined scope.
+            try:
+                with ThreadPoolExecutor(max_workers=min(4, len(items))) as pool:
+                    return tuple(pool.map(worker, items))
+            except Exception:
+                raise RuntimeError("async task failed") from None
         if kind == "call":
             return self.call(expr.value, [self.expression(child) for child in expr.children])
         if kind == "unary":

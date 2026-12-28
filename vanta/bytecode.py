@@ -345,6 +345,9 @@ class _LowerFunction:
             self.expression(expr.children[0])
             self.expression(expr.children[1])
             self.emit("INDEX")
+        elif kind == "async_map":
+            self.expression(expr.children[0])
+            self.emit("ASYNCMAP", expr.value)
         elif kind == "call":
             for child in expr.children:
                 self.expression(child)
