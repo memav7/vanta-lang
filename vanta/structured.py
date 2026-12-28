@@ -111,6 +111,7 @@ class Parser(l.Parser):
         self.constraints={}
         self.domains=dict(CONSTRAINTS)
         self.record_templates={}
+        self.enum_templates={}
         self.fn_types=set()
         self.structured_map_types={}
         self.structured_option_types={}
@@ -137,10 +138,10 @@ class Parser(l.Parser):
                 result = fn_type(tuple(args[:-1]),args[-1])
                 self.fn_types.add(result)
                 if len(self.fn_types)>MAX_FUNCTION_TYPES:raise l.ParseError("function type limit exceeded")
-            elif name in self.record_templates:
+            elif name in self.record_templates or name in self.enum_templates:
                 args=[self.type_name()]
                 while self.accept(","):
-                    if len(args)>=2:raise l.ParseError("at most two generic record arguments")
+                    if len(args)>=2:raise l.ParseError("at most two generic nominal arguments")
                     args.append(self.type_name())
                 result=f"{name}[{','.join(args)}]"
             elif name in PARAMETRIC:
@@ -217,11 +218,10 @@ class Parser(l.Parser):
         kind = self.cur.kind
         self.i += 1
         name = self.need("id")
-        if name.value in self.records or name.value in self.enums or name.value in self.record_templates or name.value in self.domains or len(self.records)+len(self.enums)+len(self.record_templates)>=MAX_DECLS:
+        if name.value in self.records or name.value in self.enums or name.value in self.record_templates or name.value in self.enum_templates or name.value in self.domains or len(self.records)+len(self.enums)+len(self.record_templates)+len(self.enum_templates)>=MAX_DECLS:
             raise l.ParseError(f"{name.location()}: duplicate or excessive type declarations")
         generic=()
         if self.accept("["):
-            if kind=="enum":raise l.ParseError("generic enums are not supported")
             generic,bounds=self.generic_parameters()
             self.type_params=generic
         self.need("{")
@@ -241,15 +241,19 @@ class Parser(l.Parser):
                 if self.accept("("):
                     payload=self.type_name()
                     self.need(")")
-                self.enum_payloads[name.value,item.value]=payload
-                entries.append(item.value)
+                if generic:entries.append((item.value,payload))
+                else:
+                    self.enum_payloads[name.value,item.value]=payload
+                    entries.append(item.value)
             if not (self.accept(",") or self.accept(";")):
                 break
         self.need("}")
         self.accept(";")
         if not entries:
             raise l.ParseError(f"{name.location()}: type must have members")
-        if generic:self.record_templates[name.value]=(generic,bounds,tuple(entries))
+        if generic:
+            target=self.enum_templates if kind=="enum" else self.record_templates
+            target[name.value]=(generic,bounds,tuple(entries))
         else:(self.records if kind != "enum" else self.enums)[name.value] = tuple(entries)
         self.type_params=()
 
@@ -290,7 +294,8 @@ class Parser(l.Parser):
             else:
                 funcs[name.value]=fn
             self.type_params=()
-        if set(self.templates)&set(self.record_templates) or (set(self.templates)|set(self.record_templates))&(set(funcs)|set(self.records)|set(self.enums)|set(SIGNATURES)|l._BUILTINS|{"main"}):
+        nominal_templates={**self.record_templates,**self.enum_templates}
+        if set(self.templates)&set(nominal_templates) or (set(self.templates)|set(nominal_templates))&(set(funcs)|set(self.records)|set(self.enums)|set(SIGNATURES)|l._BUILTINS|{"main"}):
             raise l.TypeError("reserved generic function name")
         specialized=self.specialize(funcs)
         return self.lift_closures(specialized) if self.closure_names else specialized
@@ -305,16 +310,17 @@ class Parser(l.Parser):
         projected=len(funcs)+sum(len(list(product(*self.constraints[n]))) for n in self.templates)
         if self.templates and projected>MAX_SPECIALIZED_FUNCTIONS:
             raise l.TypeError("generic specialization function limit exceeded")
-        record_count=sum(len(list(product(*bounds))) for _,bounds,_ in self.record_templates.values())
+        nominal_templates={**self.record_templates,**self.enum_templates}
+        record_count=sum(len(list(product(*bounds))) for _,bounds,_ in nominal_templates.values())
         if record_count+len(self.records)+len(self.enums)>MAX_STRUCTURED_TYPES:
-            raise l.TypeError("generic record specialization limit exceeded")
+            raise l.TypeError("generic nominal specialization limit exceeded")
         nodes=0
         def encoded(args):
             # Preserve existing scalar specialization names. Hex encodes all
             # non-scalars without punctuation or ambiguous underscore joins.
             return "_".join(t if t in SCALARS else "X"+t.encode("utf-8").hex() for t in args)
         def record_name(f,args):
-            return PREFIX+"record_"+f+"_"+encoded(args)
+            return PREFIX+("enum_" if f in self.enum_templates else "record_")+f+"_"+encoded(args)
         def charge(chosen):
             nonlocal nodes
             if chosen:
@@ -339,7 +345,7 @@ class Parser(l.Parser):
             if inner is not None:
                 resolved=typ(inner,chosen)
                 return f"List[{resolved}]"
-            for base,(params,bounds,_) in self.record_templates.items():
+            for base,(params,bounds,_) in nominal_templates.items():
                 args=type_arguments(t,base)
                 if args is not None:
                     args=tuple(typ(a,chosen) for a in args)
@@ -396,6 +402,13 @@ class Parser(l.Parser):
                 if len(candidates)!=1:
                     raise l.TypeError(f"{e.token.location()}: generic inference requires a unique constrained type; provide explicit arguments")
                 k,val="generic_call",(val,candidates[0])
+            if k=="generic_enum":
+                f,args=val
+                params,bounds,_=self.enum_templates[f]
+                args=tuple(typ(t,chosen) for t in args)
+                if len(args)!=len(params) or any(t not in b for t,b in zip(args,bounds)):
+                    raise l.TypeError(f"invalid constrained type arguments for {f}")
+                k,val="name",record_name(f,args)
             if k=="generic_call":
                 f,args=val
                 args=tuple(typ(t,chosen) for t in args)
@@ -427,7 +440,8 @@ class Parser(l.Parser):
                     body_env=dict((*val[1],*val[3]))
                     env[name]=None
                 elif s.kind=="match":
-                    val=tuple((enum,tag,b,block(body,chosen,{**env,**({b:None} if b else {})}),tok) for enum,tag,b,body,tok in val)
+                    actual=guess(expr,env)
+                    val=tuple((typ(enum,chosen),tag,b,block(body,chosen,{**env,**({b:self.enum_payloads.get((actual,tag))} if b else {})}),tok) for enum,tag,b,body,tok in val)
                 elif s.kind=="for":
                     collection=guess(expr,env)
                     body_env[val]=l._inner(collection) if collection else None
@@ -447,8 +461,17 @@ class Parser(l.Parser):
                 if concrete in self.records:raise l.TypeError("generic record specialization name collision")
                 chosen=dict(zip(params,args))
                 self.records[concrete]=tuple((n,typ(t,chosen)) for n,t in fields)
+        for name,(params,bounds,variants) in self.enum_templates.items():
+            for args in product(*bounds):
+                concrete=record_name(name,args)
+                if concrete in self.enums:raise l.TypeError("generic enum specialization name collision")
+                chosen=dict(zip(params,args))
+                self.enums[concrete]=tuple(n for n,_ in variants)
+                for n,t in variants:self.enum_payloads[concrete,n]=typ(t,chosen)
         for name,fields in list(self.records.items()):
             self.records[name]=tuple((n,typ(t,{})) for n,t in fields)
+        for key,value in list(self.enum_payloads.items()):
+            self.enum_payloads[key]=typ(value,{})
         out={n:one(fn,{}) for n,fn in funcs.items()}
         for name,(params,fn) in self.templates.items():
             for args in product(*self.constraints[name]):
@@ -468,7 +491,7 @@ class Parser(l.Parser):
         mutable reference capture, recursion through the local name, or
         passing/returning closure values.
         """
-        reserved=set(funcs)|set(self.templates)|set(self.records)|set(self.enums)|set(SIGNATURES)|l._BUILTINS
+        reserved=set(funcs)|set(self.templates)|set(self.record_templates)|set(self.enum_templates)|set(self.records)|set(self.enums)|set(SIGNATURES)|l._BUILTINS
         hidden={}
         counter=0
         def err(token,msg):
@@ -612,13 +635,18 @@ class Parser(l.Parser):
             if len(cases)>=MAX_FIELDS:
                 raise l.ParseError("match case limit exceeded")
             tag = self.need("id")
+            qualifier=tag.value
+            if tag.value in self.enum_templates and self.cur.kind=="[":
+                self.i-=1
+                qualifier=self.type_name()
+                if self.cur.kind!=".":raise l.ParseError("generic enum match requires variant qualifier")
             if self.accept("."):
                 variant = self.need("id").value
                 binder=None
                 if self.accept("("):
                     binder=self.need("id").value
                     self.need(")")
-                case = (tag.value,variant,binder)
+                case = (qualifier,variant,binder)
             else:
                 binder=None
                 if self.accept("("):

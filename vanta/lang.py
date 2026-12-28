@@ -309,6 +309,7 @@ class Parser:
             # Generic instantiation may contain nested type applications;
             # indexing is distinguished by an invocation after the outer ']'.
             type_args = None
+            qualified_enum = False
             if self.cur.kind == "[":
                 j=self.i
                 depth=0
@@ -319,8 +320,10 @@ class Parser:
                         depth-=1
                         if depth==0:break
                     j+=1
+                qualified_enum=(j+1<len(self.tokens) and depth==0 and self.tokens[j].kind=="]"
+                    and self.tokens[j+1].kind=="." and token.value in getattr(self,"enum_templates",{}))
                 if (j+1<len(self.tokens) and depth==0 and self.tokens[j].kind=="]"
-                        and self.tokens[j+1].kind=="("):
+                        and (self.tokens[j+1].kind=="(" or qualified_enum)):
                     self.need("[")
                     args=[self.type_name()]
                     while self.accept(","):
@@ -338,6 +341,8 @@ class Parser:
                             break
                 self.need(")")
                 expr = Expr("generic_call", token, (token.value,type_args), tuple(args)) if type_args is not None else Expr("call", token, token.value, tuple(args))
+            elif qualified_enum:
+                expr=Expr("generic_enum",token,(token.value,type_args))
             else:
                 expr = Expr("name", token, token.value)
         else:
