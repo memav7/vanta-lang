@@ -702,6 +702,8 @@ class Checker:
             b = self.block(stmt.alternate)
             return stmt.kind == "if" and a and b
         elif stmt.kind == "for":
+            if stmt.value == self.async_handle:
+                self.err(t,"cannot shadow a live task handle")
             actual = self.expression(stmt.expr)
             item = _inner(actual)
             if item in (None, "?"):

@@ -1,6 +1,6 @@
 # Guest structured async scopes (P0 partial)
 
-Two CPU-only structured async forms are available:
+Three CPU-only structured async forms are available:
 
 ~~~vanta
 fn square(x:Int) -> Int { return x*x; }
@@ -15,6 +15,11 @@ fn main() {
         print(independent); // 10
     } // mandatory join; results becomes bound only here
     print(results); // [1, 4, 9]
+
+    spawn task = square([2,3,4]);
+    let offset = 5; // caller work, immediately after nonblocking launch
+    let values = await task; // explicit mandatory join
+    print(values[0]+offset); // 9; offset remains visible after await
 }
 ~~~
 
@@ -24,8 +29,19 @@ starts the jobs, continues the calling guest's independent lexical block,
 then joins and declares the immutable result. The worker input is a snapshot:
 parent reassignment cannot modify it. Results preserve input order.
 
-Both forms are implemented by the AST interpreter, stack VVM (independently
+All three forms are implemented by the AST interpreter, stack VVM (independently
 verified ASYNCMAP, ASYNCBEGIN, ASYNCEND) and trusted C++ AOT.
+Named tasks deliberately reuse the verified begin/end instructions, rather
+than adding an unchecked task-valued operand. The launch and exact matching
+await must be direct siblings of the same lexical block. Both statements
+require a semicolon. The only named-join syntax is
+`let immutableResult = await taskLabel;`; no return before the join, transfer
+to another block, second await, task copying, or task argument is permitted.
+A task label is not a guest value and cannot collide with a visible binding.
+One task is live per function frame. After a join the label can be reused.
+Unlike the brace-delimited form, normal declarations between spawn and await
+are in the surrounding lexical block and remain visible after the join.
+All task ownership and cancellation rules below apply equally to named tasks.
 Register and direct LLVM backends reject unsupported async instructions.
 
 ## Scheduling, budgets, and fault semantics
@@ -65,17 +81,20 @@ Register and direct LLVM backends reject unsupported async instructions.
 
 ## Remaining P0 concurrency limits
 
-This is a real **overlapping lexical continuation with a mandatory join**, not a
-general coroutine, transferable future or arbitrary awaitable task handle.
-General async functions, first-class futures, async I/O capabilities and
-nonblocking embedding APIs remain open, as do register and LLVM async parity.
+These are real **overlapping lexical continuations with mandatory joins**.
+Named tasks add explicit nonblocking launch and await barriers, not general
+coroutines, transferable/first-class futures or arbitrary CFG suspension.
+General async functions, multiple simultaneous handles in a frame, async I/O
+capabilities and nonblocking embedding APIs remain open, as do register and
+LLVM async parity.
 Guest workers cannot access ambient filesystem or network authority. Cross-
 platform and large-scale scheduler performance audits are still required.
 
 ## Validation
 
-The guest async scope tests, immediate async tests, and native async pool
-test cover cross-engine continuation results, input snapshot semantics, empty
+The named-task, guest async scope, immediate async and native async pool tests
+cover same-block launch/join pairing, post-await local and closure visibility,
+unmatched and repeated await rejection, forbidden handle use, and cross-engine continuation results, input snapshot semantics, empty
 and repeated batches, scheduler saturation, cancellation/RAII join, ordered
 results, parent/worker failures, embedding live-stack leases, strict Linux
 sandbox, hostile raw VBC control-flow and worker effects, and concurrent host

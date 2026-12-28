@@ -611,15 +611,26 @@ class Parser(l.Parser):
                 target,aliases=env[e.value]
                 return replace(e,value=target,children=tuple(l.Expr("name",e.token,a) for a in aliases)+children)
             return replace(e,children=children)
-        def block(ss,outer,bindings=(),inside=False):
+        def block(ss,outer,bindings=(),inside=False,active_task=None):
             nonlocal counter
             env=dict(outer)
             local=set(bindings)
             env.update((n,None) for n in bindings)
             out=[]
             for s in ss:
+                if s.kind=="async_spawn":
+                    # A legacy non-escaping closure is removed during
+                    # lifting; preserve its original lexical collision
+                    # check before the core checker sees the erased tree.
+                    if s.value in env or s.value in reserved:
+                        err(s.token,"task label collides with a visible name")
+                    active_task=s.value
+                elif s.kind=="async_join":
+                    active_task=None
                 if s.kind=="closure":
                     name,params,result,captures,first_class=s.value
+                    if name==active_task:
+                        err(s.token,"cannot shadow a live task handle")
                     if inside and not first_class:
                         err(s.token,"nested closure declarations are not supported")
                     if name in local or name in reserved:
@@ -673,10 +684,10 @@ class Parser(l.Parser):
                 e=expr(s.expr,env)
                 val=s.value
                 if s.kind=="match":
-                    val=tuple((enum,tag,b,block(body,env,(b,) if b else (),inside),tok)
+                    val=tuple((enum,tag,b,block(body,env,(b,) if b else (),inside,active_task),tok)
                               for enum,tag,b,body,tok in val)
-                body=block(s.body,env,(s.value,) if s.kind=="for" else (),inside)
-                alt=block(s.alternate,env,(s.value,) if s.kind=="try" else (),inside)
+                body=block(s.body,env,(s.value,) if s.kind=="for" else (),inside,active_task)
+                alt=block(s.alternate,env,(s.value,) if s.kind=="try" else (),inside,active_task)
                 if s.kind in ("let","var","async_scope","async_join"):
                     n=val if s.kind in ("async_scope","async_join") else val[0]
                     if n in local:
@@ -896,6 +907,8 @@ class Checker(l.Checker):
             else:payload=self.enum_payloads.get((typ,tag))
             if (builtin and enum is not None) or (not builtin and enum!=typ) or (binder is None)!=(payload is None):
                 self.err(token,"unknown, duplicate or wrong-type match case")
+            if binder is not None and binder==self.async_handle:
+                self.err(token,"cannot shadow a live task handle")
             seen.add(tag)
             self.scopes.append({binder:l.Binding(payload,False)} if binder else {})
             branch_returns=self.block(body,scoped=False)
