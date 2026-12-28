@@ -103,6 +103,19 @@ class LLVMCollectionTests(unittest.TestCase):
                 else:
                     self.assertEqual(k.invoke(3,steps=steps),expected)
 
+    def test_static_closure_and_nested_generic_specialization(self):
+        source="""
+        fn first[T](rows:List[List[T]])->T {return rows[0][0];}
+        fn hot(n:Int)->Int {
+            var base=n;
+            let add=fn(x:Int)->Int capture(base:Int){return base+x;};
+            base=100;
+            return add(first[Int]([[2],[]]));
+        }"""
+        k=self.kernel(source)
+        self.assertEqual(k.invoke(5),7)
+        self.assertEqual(k.invoke(-1),1)
+
     def test_unsupported_boundary_and_operations(self):
         for source in (
             'fn hot(xs:List[Int])->Int{return len(xs);}',

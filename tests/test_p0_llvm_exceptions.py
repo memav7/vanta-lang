@@ -81,6 +81,29 @@ class LLVMExceptionTests(unittest.TestCase):
         }""")
         with self.assertRaisesRegex(RuntimeError,"step budget"): k.invoke(0,steps=100)
 
+    def test_exception_fuel_boundaries(self):
+        from vanta.bytecode import compile_source
+        from vanta.embed import Program, Limits, EmbedError
+        source="""
+        fn bad(n:Int)->Int{throw n;}
+        fn hot(n:Int)->Int{
+            var result=0;
+            try {
+                try{result=1+bad(n);}
+                catch(code:Int){result=code;throw code+1;}
+                finally{result=result*2;}
+            } catch(code:Int){return result+code;}
+            return 0;
+        }"""
+        k=self.kernel(source)
+        with Program(compile_source(source+"fn main(){}").encode()) as vm:
+            for steps in range(1,100):
+                try: expected=vm.invoke("hot",3,limits=Limits(steps=steps)).value
+                except EmbedError:
+                    with self.assertRaisesRegex(RuntimeError,"step budget"):
+                        k.invoke(3,steps=steps)
+                else: self.assertEqual(k.invoke(3,steps=steps),expected)
+
     def test_uncaught_exception_redacted_at_wrapper_boundary(self):
         k=self.kernel("fn hot(n:Int)->Int{throw n;}")
         with self.assertRaisesRegex(RuntimeError,"^uncaught guest exception$"):
