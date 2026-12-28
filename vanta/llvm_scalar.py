@@ -24,7 +24,14 @@ MAX_REACHABLE=64
 MAX_TOTAL=16384
 MAX_FLOW_VISITS=1_000_000
 MAX_LIST_ITEMS=100_000
-MAX_ARENA_CELLS=1_048_576  # 8 MiB cumulative native list storage per invocation
+MAX_ARENA_CELLS=1_048_576  # 8 MiB cumulative native immutable storage per invocation
+RECORD_TYPE="RecordValue"
+RECORD_TAGS={"Int":1,"Bool":2,"Float":3,"Record":4}
+RECORD_NATIVE={"__v8_recEmpty":((),RECORD_TYPE), "__v8_collectionFail":(("Int",),"List[Int]")}
+for _field in RECORD_TAGS:
+    _actual=RECORD_TYPE if _field=="Record" else _field
+    RECORD_NATIVE["__v8_recPush"+_field]=((RECORD_TYPE,_actual),RECORD_TYPE)
+    RECORD_NATIVE["__v8_recGet"+_field]=((RECORD_TYPE,"Int"),_actual)
 
 @dataclass
 class _Function:
@@ -64,11 +71,11 @@ def _merge_collection_types(a,b):
     if x is None or y is None:raise CompileError("LLVM incompatible collection element types")
     return "List["+_merge_collection_types(x,y)+"]"
 
-def _supported_type(t):
+def _supported_type(t, *, boundary=False):
     depth=0
     while _inner_list(t) is not None:
         depth+=1;t=_inner_list(t)
-    return depth<=16 and t in TYPES
+    return depth<=16 and (t in TYPES or (not boundary and t==RECORD_TYPE))
 
 def _compatible_type(actual,expected):
     if actual==expected:return True
@@ -141,7 +148,8 @@ def _flow(fn,functions):
         elif op in CMP:
             b,a=pop(),pop()
             if op in ("EQ","NE") and _inner_list(a) is not None and _inner_list(b) is not None:
-                _merge_collection_types(a,b)
+                merged=_merge_collection_types(a,b)
+                need(_supported_type(_concrete_empty(merged),boundary=True),"non-printable collection comparison")
             else:need((a in NUMERIC and b in NUMERIC) or op in ("EQ","NE") and a==b and a in TYPES,"comparison types")
             vals.append("Bool")
         elif op in ("JF","JT"):need(pop()=="Bool","Boolean branch")
@@ -157,11 +165,15 @@ def _flow(fn,functions):
             need(pop()=="Int","exception code must be Int")
         elif op=="CALL":
             target=args[0];n=int(args[1])
-            need(target in functions,"unsupported native call: "+target)
-            callee=functions[target];need(n==len(callee.params) and n<=len(vals),"call arity")
-            actual=tuple(vals[len(vals)-n:]);need(all(_compatible_type(a,b) for a,b in zip(actual,callee.params)),"call argument types")
+            need(target in functions or target in RECORD_NATIVE,"unsupported native call: "+target)
+            if target in functions:
+                callee=functions[target];params,result=callee.params,callee.result
+                calls.add(target)
+            else:params,result=RECORD_NATIVE[target]
+            need(n==len(params) and n<=len(vals),"call arity")
+            actual=tuple(vals[len(vals)-n:]);need(all(_compatible_type(a,b) for a,b in zip(actual,params)),"call argument types")
             if n:del vals[-n:]
-            vals.append(callee.result);calls.add(target)
+            vals.append(result)
         elif op=="RET":
             need(not handlers and len(vals)==1 and _compatible_type(pop(),fn.result),"return type or live exception handler")
         else:raise CompileError("LLVM unsupported instruction: "+op)
@@ -169,7 +181,7 @@ def _flow(fn,functions):
         need(peak<=256,"stack item limit")
         successors=() if op in ("RET","THROW") else (int(args[0]),) if op=="JMP" else (pc+1,int(args[0])) if op in ("JF","JT") else (pc+1,)
         edges=[(target,(tuple(vals),tuple(slots),handlers)) for target in successors]
-        if op in ("THROW","CALL") and handlers:
+        if handlers and (op=="THROW" or (op=="CALL" and args[0] in functions)):
             # Only explicit guest throws unwind. Fatal traps use a distinct
             # status and bypass all catch/finally blocks.
             edges.append((handlers[-1],(("Int",),tuple(slots),handlers[:-1])))
@@ -534,6 +546,38 @@ def _emit_function(fn,states,peak,ids,inline,uses_arena):
                 ir.append(f'  br label %p{handlers[-1]}')
             else:ir += [f'  store i64 {a}, ptr %out','  ret i32 8']
             continue
+        elif op=="CALL" and args[0] in RECORD_NATIVE:
+            n=int(args[1]);values=[load(h-n+i,f'a{i}') for i in range(n)]
+            name=args[0]
+            # Native calls charge one dispatch tick and one per scalar/opaque
+            # argument, independently of the outer VBC CALL tick.
+            ir += [f'  {p}nativefuel = load i64, ptr %remaining',
+                   f'  {p}nativeok = icmp uge i64 {p}nativefuel, {n+1}',
+                   f'  br i1 {p}nativeok, label %{tag}_native, label %exhausted',
+                   f'{tag}_native:', f'  {p}nativeleft = sub i64 {p}nativefuel, {n+1}',
+                   f'  store i64 {p}nativeleft, ptr %remaining']
+            if name=="__v8_collectionFail":
+                ir += [f'  {p}validcode = icmp ule i64 {values[0]}, 8',
+                       f'  {p}status64 = add i64 {values[0]}, 20',
+                       f'  {p}status32 = trunc i64 {p}status64 to i32',
+                       f'  {p}status = select i1 {p}validcode, i32 {p}status32, i32 20',
+                       f'  ret i32 {p}status']
+                continue
+            if name=="__v8_recEmpty":
+                check_push()
+                store(h,'ptrtoint (ptr @vanta_empty_record to i64)')
+            else:
+                push=name.startswith("__v8_recPush")
+                field=name[len("__v8_recPush"):] if push else name[len("__v8_recGet"):]
+                fieldtag=RECORD_TAGS[field]
+                callargs=(f'ptr %remaining, ptr %arena, ptr %used, i64 {values[0]}, i64 {values[1]}, i64 {fieldtag}, ptr %callout'
+                          if push else f'i64 {values[0]}, i64 {values[1]}, i64 {fieldtag}, ptr %callout')
+                ir += [f'  {p}status = call i32 @vanta_record_{"push" if push else "get"}({callargs})',
+                       f'  {p}success = icmp eq i32 {p}status, 0',
+                       f'  br i1 {p}success, label %{tag}_native_ok, label %{tag}_native_trap',
+                       f'{tag}_native_trap:',f'  ret i32 {p}status',
+                       f'{tag}_native_ok:',f'  {p}result = load i64, ptr %callout']
+                store(h-n,p+'result')
         elif op=="CALL":
             n=int(args[1]);values=[load(h-n+i,f'a{i}') for i in range(n)]
             ir += [f'  {p}depth = add i32 %depth, 1',
@@ -575,6 +619,98 @@ def _emit_function(fn,states,peak,ids,inline,uses_arena):
             ir += [f'  store i64 {a}, ptr %out','  ret i32 0'];continue
         ir.append(f'  br label %p{pc+1}')
     return ir+['overflow:','  ret i32 1','exhausted:','  ret i32 2','zero:','  ret i32 4','nonfinite:','  ret i32 5','depth_limit:','  ret i32 6','stack_limit:','  ret i32 7','memory_limit:','  ret i32 9','index_error:','  ret i32 10','list_limit:','  ret i32 11','}']
+
+# Record nodes are immutable [length, depth, (tag,value)...] allocations in
+# the same invocation arena as lists. A record is never a foreign ABI value:
+# only trusted lowered instructions can construct a handle. Every projection
+# checks its field tag because nominal source types erase to RecordValue.
+_RECORD_IR="""@vanta_empty_record = private constant [2 x i64] [i64 0, i64 1], align 8
+
+define internal i32 @vanta_record_push(ptr %remaining, ptr %arena, ptr %used, i64 %raw, i64 %value, i64 %tag, ptr %out) {
+entry:
+  %record = inttoptr i64 %raw to ptr
+  %n = load i64, ptr %record
+  %hasroom = icmp ult i64 %n, 32
+  br i1 %hasroom, label %fuel, label %bounds
+fuel:
+  %nextn = add i64 %n, 1
+  %fuelold = load i64, ptr %remaining
+  %fuelok = icmp uge i64 %fuelold, %nextn
+  br i1 %fuelok, label %depth, label %exhausted
+depth:
+  %fuelleft = sub i64 %fuelold, %nextn
+  store i64 %fuelleft, ptr %remaining
+  %dptr = getelementptr i64, ptr %record, i64 1
+  %olddepth = load i64, ptr %dptr
+  %nested = icmp eq i64 %tag, 4
+  br i1 %nested, label %child, label %depthcheck
+child:
+  %childptr = inttoptr i64 %value to ptr
+  %childdptr = getelementptr i64, ptr %childptr, i64 1
+  %childdepth = load i64, ptr %childdptr
+  %candidate = add i64 %childdepth, 1
+  br label %depthcheck
+depthcheck:
+  %needdepth = phi i64 [1, %depth], [%candidate, %child]
+  %deeper = icmp ugt i64 %needdepth, %olddepth
+  %newdepth = select i1 %deeper, i64 %needdepth, i64 %olddepth
+  %depthok = icmp ule i64 %newdepth, 16
+  br i1 %depthok, label %alloc, label %bounds
+alloc:
+  %oldfields = mul i64 %n, 2
+  %cells = add i64 %oldfields, 4
+  %offset = load i64, ptr %used
+  %next = add i64 %offset, %cells
+  %ok = icmp ule i64 %next, 1048576
+  br i1 %ok, label %copy, label %memory
+copy:
+  store i64 %next, ptr %used
+  %destination = getelementptr i64, ptr %arena, i64 %offset
+  store i64 %nextn, ptr %destination
+  %newdptr = getelementptr i64, ptr %destination, i64 1
+  store i64 %newdepth, ptr %newdptr
+  %olddata = getelementptr i64, ptr %record, i64 2
+  %newdata = getelementptr i64, ptr %destination, i64 2
+  %copybytes = mul i64 %oldfields, 8
+  call void @llvm.memcpy.p0.p0.i64(ptr %newdata, ptr %olddata, i64 %copybytes, i1 false)
+  %tagptr = getelementptr i64, ptr %newdata, i64 %oldfields
+  store i64 %tag, ptr %tagptr
+  %valueptr = getelementptr i64, ptr %tagptr, i64 1
+  store i64 %value, ptr %valueptr
+  %result = ptrtoint ptr %destination to i64
+  store i64 %result, ptr %out
+  ret i32 0
+bounds:
+  ret i32 13
+exhausted:
+  ret i32 2
+memory:
+  ret i32 9
+}
+
+define internal i32 @vanta_record_get(i64 %raw, i64 %index, i64 %tag, ptr %out) {
+entry:
+  %record = inttoptr i64 %raw to ptr
+  %n = load i64, ptr %record
+  %ok = icmp ult i64 %index, %n
+  br i1 %ok, label %field, label %bounds
+field:
+  %fieldoffset = mul i64 %index, 2
+  %offset = add i64 %fieldoffset, 2
+  %tagptr = getelementptr i64, ptr %record, i64 %offset
+  %actualtag = load i64, ptr %tagptr
+  %typeok = icmp eq i64 %tag, %actualtag
+  br i1 %typeok, label %get, label %mismatch
+get:
+  %valueptr = getelementptr i64, ptr %tagptr, i64 1
+  %value = load i64, ptr %valueptr
+  store i64 %value, ptr %out
+  ret i32 0
+bounds:
+  ret i32 14
+mismatch:
+  ret i32 15
+}"""
 
 # Collection entry ABI uses bounded, pointer-free i64 cells. A scalar consumes
 # one cell; a list consumes a length cell followed by recursively encoded
@@ -787,13 +923,18 @@ def emit_ir(source,function):
         q.extend(c for c in analysis[name][2] if c not in analysis)
     ids={name:i for i,name in enumerate(analysis)}
     entry=functions[function];argc=len(entry.params)
+    if any(not _supported_type(t,boundary=True) for t in (*entry.params,entry.result)):
+        raise CompileError("LLVM unsupported external signature; record and closure values remain invocation-local")
     collection_abi=any(_inner_list(t) is not None for t in (*entry.params,entry.result))
-    uses_arena=collection_abi or any(functions[n].code[pc][0] in ('LIST','LISTFLAT') for n,(states,_,_) in analysis.items() for pc in states)
+    reachable=[functions[n].code[pc] for n,(states,_,_) in analysis.items() for pc in states]
+    uses_records=any(op[0]=='CALL' and op[1] in RECORD_NATIVE for op in reachable)
+    uses_arena=collection_abi or uses_records or any(op[0] in ('LIST','LISTFLAT') for op in reachable)
     ir=['; Checked scalar LLVM native lowering',
         *(f'declare {{ i64, i1 }} @llvm.{op}.with.overflow.i64(i64, i64)' for op in ARITH.values()),
         'declare i64 @llvm.ctlz.i64(i64, i1 immarg)',
         'declare i64 @llvm.fptosi.sat.i64.f64(double)',_RATIO_IR,_MIXCMP_IR]
     if uses_arena:ir += ['declare ptr @malloc(i64)', 'declare void @free(ptr)', 'declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)']
+    if uses_records:ir.append(_RECORD_IR)
     equal_types=set()
     for name,(states,_,_) in analysis.items():
         for pc,(stack,_,_) in states.items():
@@ -996,7 +1137,12 @@ class Kernel:
                                 3:"invalid kernel input",4:"division by zero",5:"non-finite floating-point result",
                                 6:"call depth limit exceeded",7:"operand stack limit exceeded",8:"uncaught guest exception",
                                 9:"native list allocation budget exceeded",10:"list index out of bounds",
-                                11:"collection length limit exceeded",12:"collection output cell limit exceeded"}.get(status,"kernel execution failed"))
+                                11:"collection length limit exceeded",12:"collection output cell limit exceeded",
+                                13:"record bounds exceeded",14:"record field index out of bounds",15:"record field type mismatch",
+                                20:"invalid collection",21:"map requires key/value pairs",22:"map contains duplicate key",
+                                23:"map entry count limit",24:"set contains duplicate value",25:"set entry count limit",
+                                26:"sorted collection keys must be strictly increasing",27:"sorted map key/value length mismatch",
+                                28:"sorted collection entry count limit"}.get(status,"kernel execution failed"))
 
     def invoke(self,*args,steps=1_000_000,max_output_cells=None):
         if type(steps) is not int or not 1<=steps<=100_000_000 or len(args)!=self.argc:
