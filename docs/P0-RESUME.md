@@ -85,3 +85,16 @@ The integrated native suite passed, including 5,130 deterministic mutation
 inputs, C11 embedding and Linux portability regressions. Actual cross-platform
 GitHub CI, TSan/ASan whole-system qualification and independent audit are not
 claimed. Rust/Go toolchains and sustained libFuzzer remain unavailable locally.
+
+## Final checkpoint qualification
+
+The scoped async agent's 8 new tests and 5 previous immediate-async tests
+passed, including the embedding live-stack lease test and strict sandbox smoke.
+All 5,130 mutation inputs passed local ASan/UBSan; the 3,932 register checks also
+passed ASan/UBSan. LeakSanitizer was disabled for these local runs. All three
+local TSan targets (work pool, native task scope, and new async pool) passed.
+The full integrated Python discovery was interrupted by a workspace restart
+after more than 130 test entries had been observed with no failures at the
+last check. No clean complete Python-suite result is claimed for this build.
+All code and focused validations were retained in commits. A fresh integrated
+test run on the exact final source is still required before release.
