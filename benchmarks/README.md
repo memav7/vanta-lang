@@ -66,3 +66,11 @@ See docs/V06-PERFORMANCE.md. Four new reproducible benchmarks compare exact
 v0.5/v0.6 AOT processes, VVM cell sizes and retained arrays, native columnar
 computation against C++ controls, and libzstd vs zlib on two input types.
 Raw measurements are in v06-* results. Prior reports remain historical.
+
+## Vanta 1.0.0-rc7
+
+See docs/RC7-PERFORMANCE.md. The RC5 harness (`rc5_run.py`) was re-run on the
+rc7 candidate with `--require-rust`, so this is the first run with real Rust
+timings alongside the interpreter, VVM, AOT and C++. The raw results are
+`rc7-results.json` and `rc7-pack-results.json`. They come from a shared cloud
+VM and are not the controlled GA benchmark.

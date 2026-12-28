@@ -25,6 +25,9 @@ job succeeded. See https://github.com/memav7/vanta-lang/actions/runs/51519713525
   `tests/test_core_conversions.py` (randomized differential tests against
   Python reference arithmetic, identical fault messages and the embedding
   ABI) and by new VVM unit cases that run under the sanitizers.
+- **Performance re-measured** on the rc7 candidate, with Rust timed for the
+  first time. See RC7-PERFORMANCE.md. These are not the controlled GA
+  benchmark.
 - **Developer experience:** the language guide (LANGUAGE.md), a nine-step
   tour with golden outputs checked on all engines, and a self-tested
   per-platform developer preview bundle (DEVELOPER-PREVIEW.md), built by a

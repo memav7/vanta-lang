@@ -39,7 +39,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "cba29127eac5dda0b2b3cfb07a3b442a90d5b715fddd592edb6b13f12025199e"
+          "content": "45ca37270c724aaf5e9902624721b16ef888f047d4dd03aa50a6b6eb64b5aa9b"
         }
       ],
       "name": "README.md",
@@ -61,7 +61,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "2b4d474b127969e3df18e3d21df0d7ed2b24776b0ea1e98f413debe2e48f5e5e"
+          "content": "4894d7447564191c438c717e518a5edf207b669ff67d728b3aded268dc05abc9"
         }
       ],
       "name": "benchmarks/README.md",
@@ -340,6 +340,28 @@
         }
       ],
       "name": "benchmarks/rc5_run.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/rc7-pack-results.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "49f53ef47f47d62369878b0c3113b8158c6f907d8af48fa90a91b97c816cac17"
+        }
+      ],
+      "name": "benchmarks/rc7-pack-results.json",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/rc7-results.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2873905e3622f9c676e49b84e20fe2b277ff170f904a66c1ee59398ab9a5536f"
+        }
+      ],
+      "name": "benchmarks/rc7-results.json",
       "type": "file"
     },
     {
@@ -743,7 +765,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "be6e8c658736cb3329919a71372bc3f9c81fc82678b530bfd95e6e20b1c210e0"
+          "content": "c85de63e688860c5813b86ad213e4cb79a486b33a7e45b0d77cb969a320fba1a"
         }
       ],
       "name": "docs/GA-RELEASE-CHECKLIST.md",
@@ -827,11 +849,22 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:docs/RC7-PERFORMANCE.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1927a7d19f25616228ca5bde613c202b4af31f69a10d05814832d8093a8cde57"
+        }
+      ],
+      "name": "docs/RC7-PERFORMANCE.md",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:docs/RC7-RELEASE.md",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "8d9b116b627bf2dfcc7478f86fb7c5a3f7bc7ae75e52315bc641eeb5aae988d5"
+          "content": "fe8fc9004b003ba16ecd8b0be67885a468dbdac78588b1eb57ef4bd48b32bae2"
         }
       ],
       "name": "docs/RC7-RELEASE.md",
@@ -2700,6 +2733,8 @@
         "file:benchmarks/rc5_measure.cpp",
         "file:benchmarks/rc5_pack.cpp",
         "file:benchmarks/rc5_run.py",
+        "file:benchmarks/rc7-pack-results.json",
+        "file:benchmarks/rc7-results.json",
         "file:benchmarks/results.json",
         "file:benchmarks/simd.cpp",
         "file:benchmarks/tls_transport.cpp",
@@ -2744,6 +2779,7 @@
         "file:docs/RC5-VERIFICATION.txt",
         "file:docs/RC6-RELEASE.md",
         "file:docs/RC6-VERIFICATION.txt",
+        "file:docs/RC7-PERFORMANCE.md",
         "file:docs/RC7-RELEASE.md",
         "file:docs/RELEASE-TRUST.md",
         "file:docs/RUNTIME-BENCHMARK.md",
