@@ -62,20 +62,32 @@ happens once; subsequent invocations do not reverify or re-lower.
   field checks, depth/size caps and immutable append. Compiler-lowered
   closures, generic records and nested structured collections run through
   these primitives. No list, record or opaque handle crosses the ABI.
-- Explicit native allowlist: compiler record/collection primitives, sortInts,
-  binarySearch, sortedInts, sortedSearch and topInts, with runtime input
-  conformance checks, checked bounds and work/allocation budgets.
+- Explicit native allowlist now covers all 51 current fixed NativeSpec
+  functions: compiler record/collection primitives, sort/search/top-k,
+  parallelSquares, Bytes (hex/ASCII/Latin-1/UTF-8), packed wire conversion,
+  vector reductions/add/dot/filter, paged packed access, SIMD backend reporting,
+  and bounded gzip/zstd. The register adapter invokes the same native kernels
+  as the stack executor, retaining immutable handles rather than unpacking
+  values unnecessarily. No opaque data crosses the scalar host ABI.
+  Input conformance, logical fuel, checked bounds and allocation/codec workspace
+  limits are enforced before dispatch. Compression/paged storage and SIMD
+  dispatch do not imply cryptographic authenticity or unbounded execution.
 - Guest Int exceptions via TRY/ENDTRY/THROW, including cross-call unwinding and
   cleanup of live register/handler state. Runtime traps, fuel exhaustion and
   cancellation are not catchable; uncaught guest values are not exposed.
-- Fixed register slots plus append-only per-invocation list, string and record
-  arenas; their payloads and growth are cumulatively charged. No guest pointers or cycles.
+- Fixed register slots plus append-only per-invocation list, string, record,
+  Bytes, PackedInts and PagedPacked arenas; their payloads and growth are
+  cumulatively charged. No guest pointers or cycles.
   Allocation accounting differs from the stack interpreter and is not a claim
   of exact RSS. Arena storage lasts until invocation ends.
 - Cooperative deadlines and fuel/frame/live operand/list/heap budgets. Process
   isolation remains necessary for hard untrusted guest limits.
 
-Full parity is not claimed: Bytes, packed/paged/compression/SIMD native
-operations, parallelSquares and async opcodes are not supported by this
-register checkpoint. Stack interpreter is still the default. No general
-throughput/RSS superiority is claimed.
+Data-native coverage does not imply full interpreter parity: async opcodes are
+not supported by this register checkpoint and preparation rejects them without
+falling back, even within unreachable instructions of an included function.
+The host ABI still admits scalar values only. Native operations may poll
+cancellation only around bounded native calls, not within every library
+operation. Register and stack cumulative memory policies differ. Stack
+interpreter is still the default; no general throughput/RSS superiority is
+claimed.

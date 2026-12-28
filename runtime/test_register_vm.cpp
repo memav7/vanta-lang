@@ -290,10 +290,67 @@ int main(){
         p.functions["square"]=fn("square",{ins("LOAD",{"0"}),ins("LIST",{"1"}),
             ins("CALL",{"parallelSquares","1"}),ins("PUSHI",{"0"}),ins("INDEX"),ins("RET")},"Int",{"Int"},1);
         for(auto n:{std::int64_t{0},std::int64_t{-7},std::int64_t{3037000500LL},INT64_MIN})differential(p,"square",{integer(n)},40,"parallel square overflow and order");
-        p.functions["opaque"]=fn("opaque",{ins("CALL",{"simdBackend","0"}),ins("POP"),ins("PUSHU"),ins("RET")},"Unit");
-        rejects([&]{(void)reg::prepare(p,"opaque");},"rejects native calls","no implicit native capabilities");
-        p.functions["unreachable"]=fn("unreachable",{ins("PUSHU"),ins("RET"),ins("CALL",{"simdBackend","0"}),ins("POP")},"Unit");
-        rejects([&]{(void)reg::prepare(p,"unreachable");},"rejects native calls","unsupported unreachable operation rejected within graph");
+        p.functions["pack"]=fn("pack",{ins("PUSHI",{"-32769"}),ins("PUSHI",{"32768"}),ins("PUSHI",{"7"}),
+            ins("LIST",{"3"}),ins("CALL",{"packInts","1"}),ins("RET")},"PackedInts");
+        p.functions["wireRoundTrip"]=fn("wireRoundTrip",{ins("CALL",{"pack","0"}),ins("CALL",{"packedSerialize","1"}),
+            ins("CALL",{"packedDeserialize","1"}),ins("CALL",{"packedToList","1"}),ins("LOAD",{"0"}),ins("INDEX"),ins("RET")},"Int",{"Int"},1);
+        for(auto n:{-1,0,1,2,3})differential(p,"wireRoundTrip",{integer(n)},80,"packed frame sharing and materialize");
+        p.functions["wireBad"]=fn("wireBad",{ins("LOAD",{"0"}),ins("CALL",{"bytesFromHex","1"}),
+            ins("CALL",{"packedDeserialize","1"}),ins("CALL",{"packedCount","1"}),ins("RET")},"Int",{"String"},1);
+        for(auto t:{"","56404b31","56504b3101000000010000000000000000"})differential(p,"wireBad",{string(t)},40,"malformed packed frame");
+        p.functions["packedWidthTest"]=fn("packedWidthTest",{ins("CALL",{"pack","0"}),ins("CALL",{"packedWidth","1"}),ins("RET")},"Int");
+        differential(p,"packedWidthTest",{},50,"signed packed width");
+        for(auto native:{"packedSum","packedSumSquares","packedVectorSum","packedVectorSumSquares"}){
+            const auto name=std::string("test_")+native;
+            p.functions[name]=fn(name,{ins("CALL",{"pack","0"}),ins("CALL",{native,"1"}),ins("RET")},"Int");
+            differential(p,name,{},60,"packed reduction");
+        }
+        p.functions["packed_at"]=fn("packed_at",{ins("CALL",{"pack","0"}),ins("LOAD",{"0"}),
+            ins("CALL",{"packedAt","2"}),ins("RET")},"Int",{"Int"},1);
+        for(auto n:{-1,0,2,3})differential(p,"packed_at",{integer(n)},60,"packed index bounds");
+        p.functions["vectorAdd"]=fn("vectorAdd",{ins("CALL",{"pack","0"}),ins("DUP"),
+            ins("CALL",{"packedVectorAdd","2"}),ins("CALL",{"packedSum","1"}),ins("RET")},"Int");
+        differential(p,"vectorAdd",{},80,"packed vector add");
+        for(auto native:{"packedDot","packedParallelDot"}){
+            auto name=std::string("test_")+native;
+            p.functions[name]=fn(name,{ins("CALL",{"pack","0"}),ins("DUP"),ins("CALL",{native,"2"}),ins("RET")},"Int");
+            differential(p,name,{},70,"packed dot");
+        }
+        p.functions["where"]=fn("where",{ins("CALL",{"pack","0"}),ins("DUP"),ins("PUSHI",{"4"}),ins("PUSHI",{"8"}),
+            ins("CALL",{"packedSumWhere","4"}),ins("RET")},"Int");
+        differential(p,"where",{},70,"columnar filter sum");
+        p.functions["codec_backend"]=fn("codec_backend",{ins("CALL",{"simdBackend","0"}),ins("RET")},"String");
+        differential(p,"codec_backend",{},15,"SIMD backend");
+        for(auto codec:{"gzip","zstd"}){
+            auto c=std::string(codec),name=c+"RoundTrip";
+            p.functions[name]=fn(name,{ins("LOAD",{"0"}),ins("CALL",{"utf8Encode","1"}),ins("PUSHI",{"1"}),
+                ins("CALL",{c+"Compress","2"}),ins("LOAD",{"1"}),ins("CALL",{c+"Decompress","2"}),
+                ins("CALL",{"utf8Decode","1"}),ins("RET")},"String",{"String","Int"},2);
+            differential(p,name,{string("hello é"),integer(20)},60,"bounded compression roundtrip");
+            differential(p,name,{string("hello é"),integer(1)},50,"compression expansion trap");
+            Limits lim;lim.allocation_bytes=256;
+            rejects([&]{reg::prepare(p,name).invoke({string("hello"),integer(20)},lim);},"allocation budget","charge codec workspace");
+            auto bad=c+"Bad";
+            p.functions[bad]=fn(bad,{ins("LOAD",{"0"}),ins("CALL",{"bytesFromHex","1"}),ins("PUSHI",{"20"}),
+                ins("CALL",{c+"Decompress","2"}),ins("CALL",{"byteLength","1"}),ins("RET")},"Int",{"String"},1);
+            differential(p,bad,{string("abcd")},40,"malformed compression trap");
+        }
+        p.functions["packPagesTest"]=fn("packPagesTest",{ins("CALL",{"pack","0"}),ins("PUSHI",{"4096"}),ins("PUSHI",{"4096"}),
+            ins("PUSHI",{"1"}),ins("CALL",{"packPages","4"}),ins("RET")},"PagedPacked");
+        p.functions["pageAtTest"]=fn("pageAtTest",{ins("CALL",{"packPagesTest","0"}),ins("LOAD",{"0"}),
+            ins("CALL",{"pagedAt","2"}),ins("RET")},"Int",{"Int"},1);
+        for(auto n:{-1,0,1,2,3})differential(p,"pageAtTest",{integer(n)},250,"bounded paged access");
+        p.functions["pageCountTest"]=fn("pageCountTest",{ins("CALL",{"packPagesTest","0"}),ins("CALL",{"pagedCount","1"}),ins("RET")},"Int");
+        differential(p,"pageCountTest",{},150,"paged count");
+        rejects([&]{reg::prepare(p,"pack");},"scalar result","packed remains opaque at host boundary");
+        rejects([&]{reg::prepare(p,"packPagesTest");},"scalar result","paged remains opaque at host boundary");
+        p.functions["asyncWorker"]=fn("asyncWorker",{ins("LOAD",{"0"}),ins("RET")},"Int",{"Int"},1);
+        p.functions["opaque"]=fn("opaque",{ins("PUSHI",{"1"}),ins("LIST",{"1"}),ins("ASYNCMAP",{"asyncWorker"}),
+            ins("POP"),ins("PUSHU"),ins("RET")},"Unit");
+        rejects([&]{(void)reg::prepare(p,"opaque");},"unsupported opcode","no implicit async fallback");
+        p.functions["unreachable"]=fn("unreachable",{ins("PUSHU"),ins("RET"),ins("PUSHI",{"1"}),
+            ins("LIST",{"1"}),ins("ASYNCMAP",{"asyncWorker"}),ins("POP")},"Unit");
+        rejects([&]{(void)reg::prepare(p,"unreachable");},"unsupported opcode","unsupported unreachable opcode rejected within graph");
         auto good=reg::prepare(p,"sum");
         check(good.invoke({integer(5)}).integer==30,"unsupported unrelated graph accepted but not executed");
         rejects([&]{good.invoke({boolean(true)});},"argument type mismatch","host type check");

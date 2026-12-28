@@ -20,7 +20,8 @@ fn sum(n: Int) -> Int {
 fn half(x: Float) -> Float { return x / 2.0; }
 fn mixed(x: Int, y: Float) -> Bool { return x > y; }
 fn main() { print("register compatible"); }
-fn unsupported() -> String { return simdBackend(); }
+fn asyncWorker(x:Int)->Int {return x;}
+fn unsupported() -> Int { let xs=await async asyncWorker([1]); return xs[0]; }
 fn decorate(x:String)->String { print([x,"☃"]); return x+"!"; }
 fn opaque(x:String)->UntrustedString{return untrusted(x);}
 fn tainted(x:String)->Int { let ignored=opaque(x); return 7; }
@@ -132,6 +133,16 @@ class RegisterIntegration(unittest.TestCase):
             with self.subTest(name=name):
                 bc=compile_source((ROOT/"examples"/name).read_text(encoding="utf-8")).encode("utf-8")
                 with Program(bc, library=LIB) as stack, Program(bc, library=LIB, engine="register", entrypoint="main") as reg:
+                    self.assertEqual(reg.invoke("main"), stack.invoke("main"))
+
+    def test_compact_native_examples(self):
+        for name in ("compact_data.vanta","compact_compute.vanta","v06_columnar.vanta","v07_simd.vanta"):
+            with self.subTest(name=name):
+                bc=compile_source((ROOT/"examples"/name).read_text(encoding="utf-8")).encode("utf-8")
+                with Program(bc, library=LIB) as stack, Program(bc, library=LIB, engine="register", entrypoint="main") as reg:
+                    self.assertEqual(reg.invoke("main"), stack.invoke("main"))
+                    with self.assertRaises(EmbedError):
+                        reg.invoke("main", limits=Limits(allocation_bytes=100))
                     self.assertEqual(reg.invoke("main"), stack.invoke("main"))
 
     def test_cli(self):

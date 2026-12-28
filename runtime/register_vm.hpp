@@ -7,6 +7,10 @@
 #include "float_text.hpp"
 #include "record_value.hpp"
 #include "data.hpp"
+#include "simd.hpp"
+#include "columnar.hpp"
+#include "paged_data.hpp"
+#include "fast_codec.hpp"
 #include "parallel.hpp"
 #include <cstring>
 #include <algorithm>
@@ -23,7 +27,7 @@ inline void need(bool ok,const char* reason){if(!ok)throw Error(reason);}
 constexpr std::size_t max_stack=4096,max_locals=4096,max_code=100000;
 constexpr std::size_t unseen=std::numeric_limits<std::size_t>::max();
 
-enum class Kind : std::uint8_t {Unset,Int,Bool,Unit,Float,List,String,Untrusted,Record,Sorted,Bytes};
+enum class Kind : std::uint8_t {Unset,Int,Bool,Unit,Float,List,String,Untrusted,Record,Sorted,Bytes,Packed,Paged};
 struct Type {Kind scalar=Kind::Unset; std::uint8_t depth=0;};
 inline Type kind(std::string_view name){
     unsigned depth=0;
@@ -41,6 +45,8 @@ inline Type kind(std::string_view name){
     if(name=="RecordValue")base=Kind::Record;
     if(name=="SortedInts")base=Kind::Sorted;
     if(name=="Bytes")base=Kind::Bytes;
+    if(name=="PackedInts")base=Kind::Packed;
+    if(name=="PagedPacked")base=Kind::Paged;
     need(base!=Kind::Unset,"register VM unsupported signature type");
     return {base,static_cast<std::uint8_t>(depth)};
 }
@@ -59,7 +65,14 @@ inline bool supported_native(std::string_view name){
         name=="sortedSearch"||name=="topInts"||name=="parallelSquares"||
         name=="bytesFromHex"||name=="bytesToHex"||name=="byteLength"||name=="byteAt"||
         name=="asciiEncode"||name=="asciiDecode"||name=="latin1Encode"||name=="latin1Decode"||
-        name=="utf8Encode"||name=="utf8Decode";
+        name=="utf8Encode"||name=="utf8Decode"||
+        name=="packInts"||name=="packedCount"||name=="packedWidth"||name=="packedAt"||
+        name=="packedToList"||name=="packedSerialize"||name=="packedDeserialize"||
+        name=="packedVectorSum"||name=="packedVectorSumSquares"||name=="packedVectorAdd"||
+        name=="packedDot"||name=="packedParallelDot"||name=="simdBackend"||
+        name=="packedSumWhere"||name=="packedSum"||name=="packedSumSquares"||
+        name=="gzipCompress"||name=="gzipDecompress"||name=="zstdCompress"||name=="zstdDecompress"||
+        name=="packPages"||name=="pagedCount"||name=="pagedAt";
 }
 // Source constants have already passed strict UTF-8 verification before lowering.
 inline std::string literal_text(std::string_view hex){
@@ -372,6 +385,8 @@ class Prepared {
         std::vector<ListData> lists_;
         std::vector<std::string> texts_;
         std::vector<vd::Bytes> bytes_;
+        std::vector<vd::Packed> packed_;
+        std::vector<vd::PagedPacked> paged_;
         struct RecordData { std::vector<Cell> cells;std::size_t depth; };
         std::vector<RecordData> records_;
         void checkpoint(){
@@ -502,7 +517,7 @@ class Prepared {
         }
         bool printable(Cell v){
             tick();
-            if(v.type==Kind::Untrusted||v.type==Kind::Record||v.type==Kind::Sorted||v.type==Kind::Bytes||v.type==Kind::Unset)return false;
+            if(v.type==Kind::Untrusted||v.type==Kind::Record||v.type==Kind::Sorted||v.type==Kind::Bytes||v.type==Kind::Packed||v.type==Kind::Paged||v.type==Kind::Unset)return false;
             if(v.type==Kind::List)for(const auto& child:list(v).cells)if(!printable(child))return false;
             return true;
         }
@@ -596,6 +611,39 @@ class Prepared {
             charge(value.size()+1);checkpoint();
             return publish_text(std::move(value));
         }
+        Cell publish_packed(vd::Packed value){
+            vd::validatePackedExtent(value);checkpoint();arena_reserve(packed_);
+            const auto ix=packed_.size();packed_.push_back(std::move(value));
+            return {static_cast<std::int64_t>(ix),Kind::Packed};
+        }
+        const vd::Packed& packed(Cell v)const{
+            detail::need(v.type==Kind::Packed&&v.data>=0&&static_cast<std::size_t>(v.data)<packed_.size(),"invalid packed value");
+            return packed_[static_cast<std::size_t>(v.data)];
+        }
+        Cell publish_paged(vd::PagedPacked value){
+            checkpoint();arena_reserve(paged_);
+            const auto ix=paged_.size();paged_.push_back(std::move(value));
+            return {static_cast<std::int64_t>(ix),Kind::Paged};
+        }
+        const vd::PagedPacked& paged(Cell v)const{
+            detail::need(v.type==Kind::Paged&&v.data>=0&&static_cast<std::size_t>(v.data)<paged_.size(),"invalid paged value");
+            return paged_[static_cast<std::size_t>(v.data)];
+        }
+        static std::size_t size_policy(std::int64_t n,std::size_t max,const char* error){
+            detail::need(n>=0&&static_cast<std::uint64_t>(n)<=max,error);
+            return static_cast<std::size_t>(n);
+        }
+        // Match the conservative work and native workspace policy of the
+        // stack VM; register arena capacity adds further cumulative charges.
+        void charge_codec(std::size_t input,std::size_t output,bool compress){
+            detail::need(input<=vd::MaxBytes&&output<=vd::MaxBytes,"codec size limit exceeded");
+            tick(1+input/(compress?16:64)+output/64);
+            charge(compress?512*1024:192*1024);charge(output*4);
+            charge_owner<std::vector<vd::Octet>>();
+        }
+        static std::size_t gzip_output_bound(std::size_t input){
+            return std::min<std::size_t>(vd::MaxBytes,static_cast<std::size_t>(compressBound(static_cast<uLong>(input)))+32);
+        }
         Cell compact_native(std::string_view name,const Cell* a){
             if(name=="bytesFromHex"||name=="asciiEncode"||name=="latin1Encode"||name=="utf8Encode"){
                 const auto& t=text(a[0]);detail::need(t.size()<=vd::MaxText,"native text size exceeded");
@@ -623,6 +671,97 @@ class Prepared {
                 const auto& b=bytes(a[0]);const auto ix=a[1].as_int();
                 detail::need(ix>=0&&static_cast<std::uint64_t>(ix)<b.size,"byte index out of bounds");
                 return Cell::integer(b.at(static_cast<std::size_t>(ix)));
+            }
+            if(name=="packInts"){
+                const auto& xs=list(a[0]).cells;
+                detail::need(xs.size()<=vd::MaxCount&&xs.size()<=limits_.list_items,"packed count limit exceeded");
+                tick(xs.size()*2+1);charge(xs.size()*sizeof(vd::I));charge(vd::Header+8*xs.size());
+                charge_owner<std::vector<vd::Octet>>();
+                std::vector<vd::I> input;input.reserve(xs.size());
+                for(const auto& x:xs)input.push_back(x.as_int());
+                return publish_packed(vd::pack(input));
+            }
+            if(name=="packedDeserialize"){
+                const auto& b=bytes(a[0]);b.validate();tick(1+b.size/16);
+                return publish_packed(vd::deserialize(b));
+            }
+            if(name=="packedSerialize"){
+                const auto& p=packed(a[0]);
+                detail::need(p.frame.size!=0,"missing packed frame");tick(1+p.frame.size/16);
+                return publish_bytes(vd::serialize(p));
+            }
+            if(name=="packedCount")return Cell::integer(static_cast<vd::I>(packed(a[0]).count));
+            if(name=="packedWidth")return Cell::integer(packed(a[0]).width);
+            if(name=="packedAt")return Cell::integer(vd::packedAt(packed(a[0]),a[1].as_int()));
+            if(name=="packedSum"||name=="packedSumSquares"||name=="packedVectorSum"||name=="packedVectorSumSquares"){
+                const auto& p=packed(a[0]);tick(p.count+1);
+                return Cell::integer(name=="packedSum"||name=="packedVectorSum"?vd::packedVectorSum(p):vd::packedVectorSumSquares(p));
+            }
+            if(name=="packedVectorAdd"){
+                const auto& p=packed(a[0]);tick(p.count*3+1);
+                charge(vd::Header+8*p.count);charge_owner<std::vector<vd::Octet>>();
+                return publish_packed(vd::packedVectorAdd(p,packed(a[1])));
+            }
+            if(name=="packedDot"||name=="packedParallelDot"){
+                const auto& p=packed(a[0]);tick(p.count*2+1);
+                return Cell::integer(vd::packedDot(p,packed(a[1])));
+            }
+            if(name=="packedSumWhere"){
+                const auto& p=packed(a[0]);tick(p.count*2+1);
+                return Cell::integer(vd::columnarFilterSum(p,packed(a[1]),a[2].as_int(),a[3].as_int()).sum);
+            }
+            if(name=="simdBackend")return publish_native_text(std::string(vd::simdBackend()));
+            if(name=="packedToList"){
+                const auto& p=packed(a[0]);detail::need(p.count<=limits_.list_items,"collection length limit exceeded");
+                tick(p.count*2+1);charge(p.count*(sizeof(vd::I)+sizeof(Cell)));
+                auto input=vd::unpack(p);std::vector<Cell> values;values.reserve(input.size());
+                for(auto n:input)values.push_back(Cell::integer(n));
+                return publish_list(std::move(values));
+            }
+            if(name=="gzipCompress"||name=="gzipDecompress"){
+                const auto& b=bytes(a[0]);b.validate();detail::need(b.size<=vd::MaxBytes,"gzip input size limit");
+                if(name=="gzipCompress"){
+                    const auto level=size_policy(a[1].as_int(),9,"gzip level limit");
+                    charge_codec(b.size,gzip_output_bound(b.size),true);
+                    return publish_bytes(vd::gzip(b,static_cast<int>(level)));
+                }
+                const auto cap=size_policy(a[1].as_int(),vd::MaxBytes,"gzip expansion limit");
+                charge_codec(b.size,cap,false);
+                return publish_bytes(vd::gunzip(b,static_cast<vd::I>(cap)));
+            }
+            if(name=="zstdCompress"||name=="zstdDecompress"){
+                const auto& b=bytes(a[0]);b.validate();detail::need(b.size<=vd::MaxBytes,"zstd input size limit");
+                if(name=="zstdCompress"){
+                    const auto level=size_policy(a[1].as_int(),9,"zstd level limit");
+                    detail::need(level>=1,"zstd level limit");
+                    const auto out=std::min<std::size_t>(vd::MaxBytes,ZSTD_compressBound(b.size));
+                    tick(1+b.size*(level+1)/16+out/64);
+                    charge(32*1024*1024);charge(out*4);charge_owner<std::vector<vd::Octet>>();
+                    return publish_bytes(vd::zstdCompress(b,static_cast<int>(level)));
+                }
+                const auto cap=size_policy(a[1].as_int(),vd::MaxBytes,"zstd expansion limit");
+                tick(1+b.size/64+cap/64);charge(20*1024*1024);charge(cap*4);
+                charge_owner<std::vector<vd::Octet>>();
+                return publish_bytes(vd::zstdDecompress(b,static_cast<vd::I>(cap)));
+            }
+            if(name=="packPages"){
+                const auto& p=packed(a[0]);
+                const auto page=size_policy(a[1].as_int(),1024*1024,"page size limit");
+                const auto cache=size_policy(a[2].as_int(),vd::MaxBytes,"page cache limit");
+                const auto level=size_policy(a[3].as_int(),9,"gzip page level");
+                detail::need(page>=4096&&page%p.width==0,"invalid page size");charge(512);
+                for(std::size_t offset=0;offset<p.payload.size;offset+=page){
+                    const auto n=std::min(page,p.payload.size-offset);
+                    charge_codec(n,gzip_output_bound(n),true);charge(n+512);
+                }
+                return publish_paged(vd::PagedPacked(p,page,cache,static_cast<int>(level)));
+            }
+            if(name=="pagedCount")return Cell::integer(static_cast<vd::I>(paged(a[0]).count()));
+            if(name=="pagedAt"){
+                const auto& p=paged(a[0]);const auto ix=a[1].as_int();
+                detail::need(ix>=0&&static_cast<std::uint64_t>(ix)<p.count(),"paged index out of bounds");
+                charge_codec(p.page_bytes(),p.page_bytes(),false);charge(512);
+                return Cell::integer(p.at(ix));
             }
             throw Error("unknown compact native");
         }
