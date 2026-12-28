@@ -1,3 +1,4 @@
+#include <set>
 #include "vvm.hpp"
 #include "float_text.hpp"
 
@@ -187,6 +188,13 @@ StackEffect inspect(const Program& program, const Function& fn, const Instr& ins
         exact(1);
         if (num(args[0]) >= fn.code.size()) bad("jump target out of range");
         return {op == "JMP" ? 0u : 1u, 0};
+    }
+    if (op == "ASYNCMAP") {
+        exact(1);
+        auto target=program.functions.find(args[0]);
+        if(target==program.functions.end() || target->second.params!=std::vector<std::string>{"Int"} ||
+           target->second.result!="Int") bad("async target requires guest Int -> Int");
+        return {1,1};
     }
     if (op == "CALL") {
         exact(2);
@@ -411,6 +419,9 @@ void check_function(const Program& prog, const Function& fn, std::size_t& budget
             }else if(op=="THROW"){
                 if(!scalar_only(pop(),Int))bad("throw requires Int");
                 exceptional();break;
+            }else if(op=="ASYNCMAP"){
+                if(!assignable(pop(),from_name("List[Int]")))bad("async input must be List[Int]");
+                push(from_name("List[Int]"));
             }else if(op=="CALL"){
                 auto f=prog.functions.find(ins.args[0]);
                 const auto* spec=f==prog.functions.end()?find_native(ins.args[0]):nullptr;
@@ -483,6 +494,26 @@ void verify(const Program& program) {
     }
     std::size_t analysis_budget=MaxAnalysisWork;
     for (const auto& pair : program.functions) check_function(program, pair.second, analysis_budget);
+    // All instructions (including dead code) have passed operand validation.
+    // Each reachable worker function is scanned once; no worker can cause
+    // nested pool entry or invoke a host/native capability.
+    std::set<std::string> pending,seen;
+    for(const auto& pair:program.functions)
+        for(const auto& ins:pair.second.code)
+            if(ins.op=="ASYNCMAP")pending.insert(ins.args[0]);
+    while(!pending.empty()){
+        auto it=pending.begin();auto name=*it;pending.erase(it);
+        if(!seen.insert(name).second)continue;
+        for(const auto& ins:program.functions.at(name).code){
+            if(ins.op=="ASYNCMAP"||ins.op=="PRINT"||ins.op=="UNTRUST")
+                bad("async worker must not dispatch or perform I/O");
+            if(ins.op=="CALL"){
+                if(!program.functions.count(ins.args[0]))
+                    bad("async worker must not call native capability");
+                if(!seen.count(ins.args[0]))pending.insert(ins.args[0]);
+            }
+        }
+    }
 }
 
 Program load(std::istream& input) {

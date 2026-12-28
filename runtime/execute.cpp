@@ -16,6 +16,7 @@
 #include <memory>
 #include <optional>
 #include <queue>
+#include <sstream>
 #include <system_error>
 #include <variant>
 
@@ -173,14 +174,14 @@ int compare_numeric(const Value&a,const Value&b) {
     if(b.tag()==Tag::Int) return -cmp_int_double(b.integer(),a.number());
     return a.number()<b.number()?-1:a.number()>b.number()?1:0;
 }
-enum class Op : std::uint8_t { PUSHI, PUSHF, PUSHB, PUSHS, PUSHU, LOAD, STORE, LIST, INDEX, LEN, NEG, NOT, ADD, SUB, MUL, DIV, MOD, EQ, NE, LT, LE, GT, GE, JMP, JF, JT, CALL, RET, PRINT, UNTRUST, POP, DUP, LISTFLAT, TRY, ENDTRY, THROW, LOCAL_ARITH_STORE, LOCAL_ORDER_BRANCH };
+enum class Op : std::uint8_t { PUSHI, PUSHF, PUSHB, PUSHS, PUSHU, LOAD, STORE, LIST, INDEX, LEN, NEG, NOT, ADD, SUB, MUL, DIV, MOD, EQ, NE, LT, LE, GT, GE, JMP, JF, JT, CALL, RET, PRINT, UNTRUST, POP, DUP, LISTFLAT, TRY, ENDTRY, THROW, ASYNCMAP, LOCAL_ARITH_STORE, LOCAL_ORDER_BRANCH };
 struct Decoded {
     Op op;
     union {std::int64_t integer;double number;std::size_t index;} operand{};
     const std::string* text=nullptr; // immutable source operand, CALL/PUSHS only
 };
 Decoded decode_instruction(const Instr& ins) {
-    static constexpr std::array names{"PUSHI", "PUSHF", "PUSHB", "PUSHS", "PUSHU", "LOAD", "STORE", "LIST", "INDEX", "LEN", "NEG", "NOT", "ADD", "SUB", "MUL", "DIV", "MOD", "EQ", "NE", "LT", "LE", "GT", "GE", "JMP", "JF", "JT", "CALL", "RET", "PRINT", "UNTRUST", "POP", "DUP", "LISTFLAT", "TRY", "ENDTRY", "THROW"};
+    static constexpr std::array names{"PUSHI", "PUSHF", "PUSHB", "PUSHS", "PUSHU", "LOAD", "STORE", "LIST", "INDEX", "LEN", "NEG", "NOT", "ADD", "SUB", "MUL", "DIV", "MOD", "EQ", "NE", "LT", "LE", "GT", "GE", "JMP", "JF", "JT", "CALL", "RET", "PRINT", "UNTRUST", "POP", "DUP", "LISTFLAT", "TRY", "ENDTRY", "THROW", "ASYNCMAP"};
     auto found=std::find(names.begin(),names.end(),ins.op);
     need(found!=names.end(),"unknown instruction");
     Decoded d{static_cast<Op>(found-names.begin()),{},nullptr};
@@ -189,7 +190,7 @@ Decoded decode_instruction(const Instr& ins) {
         case Op::PUSHI:d.operand.integer=parse_int(one());break;
         case Op::PUSHF:d.operand.number=parse_float(one());break;
         case Op::PUSHB:{auto& v=one();need(v=="0"||v=="1","invalid boolean operand");d.operand.integer=v=="1";break;}
-        case Op::PUSHS:d.text=&one();break;
+        case Op::PUSHS:case Op::ASYNCMAP:d.text=&one();break;
         case Op::LOAD:case Op::STORE:case Op::LIST:case Op::LISTFLAT:case Op::JMP:case Op::JF:case Op::JT:case Op::TRY:
             d.operand.index=parse_size(one());break;
         case Op::CALL:need(ins.args.size()==2,"missing or invalid operand");d.text=&ins.args[0];d.operand.index=parse_size(ins.args[1]);break;
@@ -231,10 +232,12 @@ class Machine {
     Clock::time_point deadline=Clock::time_point::max();
     unsigned poll_counter=0;
     bool controlled=false;
+    const std::atomic<bool>* scope_cancel=nullptr;
 
     void checkpoint() {
         if(!controlled)return;
-        if((lim.cancel && lim.cancel->load(std::memory_order_relaxed)) ||
+        if((scope_cancel && scope_cancel->load(std::memory_order_relaxed)) ||
+           (lim.cancel && lim.cancel->load(std::memory_order_relaxed)) ||
            (lim.timeout_ms && Clock::now()>=deadline))
             throw Cancelled("execution cancelled or deadline exceeded");
     }
@@ -669,6 +672,49 @@ class Machine {
         }
         throw Error("unknown native");
     }
+    Value async_map(const std::string& name,const Value& input) {
+        need(conforms(input,"List[Int]"),"async input must be List[Int]");
+        const auto& items=input.list();
+        const auto n=items.size();
+        need(n<=32,"async batch exceeds 32 jobs");
+        if(!n)return list_value({});
+        checkpoint();
+        charge_array<Value>(n);
+        std::vector<Value> out(n);
+        // Deterministic resource partitions. Reserve at most half of the
+        // remaining step/heap budget for the batch, without refunds; all
+        // child allocations and live operand slots remain inside the total.
+        auto share=lim;
+        share.steps=steps/(2*n);
+        share.allocation_bytes=budget/(2*n);
+        share.stack_items=(lim.stack_items-live_stack)/n;
+        share.frame_depth=std::min(lim.frame_depth,std::size_t(256))-frames;
+        need(share.steps&&share.allocation_bytes&&share.stack_items&&share.frame_depth,
+             "insufficient async execution budget");
+        steps-=share.steps*n;budget-=share.allocation_bytes*n;
+        std::atomic<bool> failed{false};
+        auto worker=[&](std::size_t i){
+            if(failed.load(std::memory_order_acquire))return;
+            try {
+                std::ostringstream discard;
+                Machine child(program,prepared,0,discard,share);
+                // Exact absolute parent deadline, and both host and sibling
+                // cancellation; the pool joins before the flag expires.
+                child.deadline=deadline;child.scope_cancel=&failed;child.controlled=true;
+                child.checkpoint();
+                Value arg=items[i];
+                out[i]=child.call(name,&arg,1);
+                child.checkpoint();
+            } catch(...) {
+                failed.store(true,std::memory_order_release);
+            }
+        };
+        if(n==1)worker(0);else vd::defaultWorkPool().run(n,worker);
+        checkpoint();
+        need(!failed.load(std::memory_order_acquire),"async task failed");
+        return list_value(std::move(out));
+    }
+
     Value call(const std::string& name,Value* args,std::size_t argc) {
         tick();
         auto found=program.functions.find(name);
@@ -816,6 +862,9 @@ class Machine {
                 push(Value::Bool(op==Op::LT?c<0:op==Op::LE?c<=0:op==Op::GT?c>0:c>=0));
             } else if(op==Op::JMP)pc=target();
             else if(op==Op::JF || op==Op::JT) {auto cond=boolean(pop());if(cond==(op==Op::JT))pc=target();}
+            else if(op==Op::ASYNCMAP) {
+                auto values=pop();push(async_map(*ins.text,values));
+            }
             else if(op==Op::CALL) {
                 auto count=ins.operand.index;need(count<=stack.size(),"call argument stack underflow");
                 // Borrow the contiguous tail of this frame until the

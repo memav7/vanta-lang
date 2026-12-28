@@ -33,13 +33,17 @@ namespace va {
 
 struct Unit { friend bool operator==(Unit,Unit){return true;} friend bool operator!=(Unit,Unit){return false;} };
 struct Error:std::runtime_error {using std::runtime_error::runtime_error;};
-inline std::uint64_t fuel=10'000'000;
-inline unsigned depth=0;
+inline thread_local std::uint64_t fuel=10'000'000;
+inline thread_local unsigned depth=0;
 inline std::size_t out_left=1'000'000;
 inline int argc=0;
 inline char** argv=nullptr;
 inline void need(bool ok,const char* why){if(!ok)throw Error(why);}
-inline void tick(std::uint64_t n=1){need(n<=fuel,"execution budget exceeded");fuel-=n;}
+inline thread_local const std::atomic<bool>* scope_cancel=nullptr;
+inline void tick(std::uint64_t n=1){
+    if(scope_cancel && scope_cancel->load(std::memory_order_acquire))throw Error("async task cancelled");
+    need(n<=fuel,"execution budget exceeded");fuel-=n;
+}
 struct Frame {Frame(){tick();need(depth<128,"call depth exceeded");++depth;}~Frame(){--depth;}};
 inline I add(I a,I b){I r;need(!__builtin_add_overflow(a,b,&r),"integer overflow");return r;}
 inline I sub(I a,I b){I r;need(!__builtin_sub_overflow(a,b,&r),"integer overflow");return r;}
@@ -153,6 +157,36 @@ public:
 inline SortedInts sortedInts(const L&v){return SortedInts(v);}
 inline I sortedSearch(const SortedInts&v,I target){return v.find(target);}
 inline L topInts(const L& v,I k){bound(v);need(k>=0&&k<=100000,"top-k budget exceeded");auto n=std::min(v.size(),static_cast<std::size_t>(k));tick(v.size()*18);std::vector<I> out(n);std::partial_sort_copy(v.begin(),v.end(),out.begin(),out.end(),std::greater<I>());return L(std::move(out));}
+// The source checker proves the target is deterministic guest-only code
+// with no native, I/O or nested async calls. AOT has the same trusted-only
+// status as before; it is not a sandbox for hostile C++ modifications.
+template<class F> L asyncMap(const L& xs,F worker){
+    const auto n=xs.size();
+    need(n<=32,"async batch exceeds 32 jobs");
+    if(!n)return {};
+    auto share=fuel/(2*n);need(share>0,"insufficient async execution budget");
+    fuel-=share*n;
+    auto parent_depth=depth;
+    std::atomic<bool> failed{false};
+    std::vector<I> out(n);
+    auto process=[&](std::size_t i){
+        if(failed.load(std::memory_order_acquire))return;
+        // Caller participates in the pool; restore its thread-local meter
+        // and frame depth even if guest execution throws.
+        struct Restore {
+            std::uint64_t fuel_ = fuel;
+            unsigned depth_ = depth;
+            const std::atomic<bool>* cancel_ = scope_cancel;
+            ~Restore(){fuel=fuel_;depth=depth_;scope_cancel=cancel_;}
+        } restore;
+        fuel=share;depth=parent_depth;scope_cancel=&failed;
+        try {out[i]=worker(xs[i]);}
+        catch(...){failed.store(true,std::memory_order_release);}
+    };
+    if(n==1)process(0);else vd::defaultWorkPool().run(n,process);
+    need(!failed.load(std::memory_order_acquire),"async task failed");
+    return L(std::move(out));
+}
 inline L parallelSquares(const L& v){bound(v);tick(v.size());return L(vvm::parallel_squares(v.values()));}
 inline std::uint64_t magnitude(I x){return x<0?std::uint64_t(-(x+1))+1:std::uint64_t(x);}
 inline I reduceSquares(I initial,const L& v) {
