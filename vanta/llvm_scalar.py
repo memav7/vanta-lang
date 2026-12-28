@@ -61,14 +61,14 @@ def _flow(fn,functions):
     if len(fn.params)>16 or not len(fn.params)<=fn.locals<=256 or any(t not in TYPES for t in (*fn.params,fn.result)):
         raise CompileError("LLVM expects scalar signatures with up to 16 arguments / 256 locals")
     if not code or len(code)>4096:raise CompileError("LLVM instruction limit")
-    states={0:((),fn.params+(None,)*(fn.locals-len(fn.params)))}
+    states={0:((),fn.params+(None,)*(fn.locals-len(fn.params)),())}
     q=deque([0]);calls=set();peak=0;visits=0
     def need(condition,msg):
         if not condition:raise CompileError("LLVM "+msg)
     while q:
         visits+=1
         need(visits<=MAX_FLOW_VISITS,"dataflow work limit")
-        pc=q.popleft();op,*args=code[pc];stack,local=states[pc]
+        pc=q.popleft();op,*args=code[pc];stack,local,handlers=states[pc]
         vals=list(stack);slots=list(local)
         def pop():
             need(vals,"stack underflow")
@@ -98,6 +98,15 @@ def _flow(fn,functions):
             vals.append("Bool")
         elif op in ("JF","JT"):need(pop()=="Bool","Boolean branch")
         elif op=="JMP":pass
+        elif op=="TRY":
+            need(not vals and len(handlers)<32,"invalid exception handler stack")
+            handler=int(args[0]);need(0<=handler<len(code),"invalid handler target")
+            handlers=handlers+(handler,)
+        elif op=="ENDTRY":
+            need(not vals and handlers,"invalid ENDTRY")
+            handlers=handlers[:-1]
+        elif op=="THROW":
+            need(pop()=="Int","exception code must be Int")
         elif op=="CALL":
             target=args[0];n=int(args[1])
             need(target in functions,"unsupported native call: "+target)
@@ -106,17 +115,23 @@ def _flow(fn,functions):
             if n:del vals[-n:]
             vals.append(callee.result);calls.add(target)
         elif op=="RET":
-            need(len(vals)==1 and pop()==fn.result,"return type")
+            need(not handlers and len(vals)==1 and pop()==fn.result,"return type or live exception handler")
         else:raise CompileError("LLVM unsupported instruction: "+op)
         peak=max(peak,len(stack),len(vals))
         need(peak<=256,"stack item limit")
-        successors=() if op=="RET" else (int(args[0]),) if op=="JMP" else (pc+1,int(args[0])) if op in ("JF","JT") else (pc+1,)
-        for t in successors:
+        successors=() if op in ("RET","THROW") else (int(args[0]),) if op=="JMP" else (pc+1,int(args[0])) if op in ("JF","JT") else (pc+1,)
+        edges=[(target,(tuple(vals),tuple(slots),handlers)) for target in successors]
+        if op in ("THROW","CALL") and handlers:
+            # Only explicit guest throws unwind. Fatal traps use a distinct
+            # status and bypass all catch/finally blocks.
+            edges.append((handlers[-1],(("Int",),tuple(slots),handlers[:-1])))
+            peak=max(peak,1)
+        for t,new in edges:
             need(0<=t<len(code),"branch target")
-            new=(tuple(vals),tuple(slots))
             if t in states:
                 old=states[t];need(old[0]==new[0],"stack type join")
-                new=(old[0],tuple(a if a==b else None for a,b in zip(old[1],new[1])))
+                need(old[2]==new[2],"handler stack join")
+                new=(old[0],tuple(a if a==b else None for a,b in zip(old[1],new[1])),old[2])
                 if new==old:continue
             states[t]=new;q.append(t)
     return states,peak,sorted(calls)
@@ -229,7 +244,7 @@ def _emit_function(fn,states,peak,ids,inline):
         f'  %depthok = icmp ult i32 %depth, {MAX_DEPTH}',
         '  br i1 %depthok, label %depth_ok, label %depth_limit','depth_ok:',
         *(f'  store i64 %arg{i}, ptr %l{i}' for i in range(argc)),'  br label %p0']
-    for pc,(stack,_) in sorted(states.items()):
+    for pc,(stack,_,handlers) in sorted(states.items()):
         h=len(stack);op,*args=fn.code[pc];tag=f'p{pc}';p=f'%v{pc}_'
         cost=4 if op in ('EQ','NE') else 2 if op=='RET' else 1
         ir += [f'{tag}:',f'  {p}fuel = load i64, ptr %remaining',
@@ -322,15 +337,35 @@ def _emit_function(fn,states,peak,ids,inline):
             ir.append(f'  {p}result = zext i1 {p}cmp to i64');store(h-2,p+'result')
         elif op=="NOT":
             a=load(h-1,'a');ir += [f'  {p}cmp = icmp eq i64 {a}, 0',f'  {p}result = zext i1 {p}cmp to i64'];store(h-1,p+'result')
-        elif op=="POP":pass
+        elif op in ("POP","TRY","ENDTRY"):pass
+        elif op=="THROW":
+            a=load(h-1,'code')
+            if handlers:
+                ir += [f'  {p}catch_stackok = icmp ult i32 %stackbase, {MAX_LIVE_STACK}',
+                       f'  br i1 {p}catch_stackok, label %{tag}_catch, label %stack_limit',
+                       f'{tag}_catch:']
+                store(0,a)
+                ir.append(f'  br label %p{handlers[-1]}')
+            else:ir += [f'  store i64 {a}, ptr %out','  ret i32 8']
+            continue
         elif op=="CALL":
             n=int(args[1]);values=[load(h-n+i,f'a{i}') for i in range(n)]
             ir += [f'  {p}depth = add i32 %depth, 1',
                    f'  {p}base = add i32 %stackbase, {h-n}',
                    f'  {p}status = call i32 @vanta_guest{ids[args[0]]}(ptr %remaining, i32 {p}depth, i32 {p}base, ptr %callout'+''.join(f', i64 {a}' for a in values)+')',
                    f'  {p}success = icmp eq i32 {p}status, 0',f'  br i1 {p}success, label %{tag}_call_ok, label %{tag}_call_error',
-                   f'{tag}_call_error:',f'  ret i32 {p}status',
-                   f'{tag}_call_ok:',f'  {p}result = load i64, ptr %callout']
+                   f'{tag}_call_error:',f'  {p}thrown = icmp eq i32 {p}status, 8',
+                   f'  br i1 {p}thrown, label %{tag}_call_throw, label %{tag}_fatal',
+                   f'{tag}_fatal:',f'  ret i32 {p}status',
+                   f'{tag}_call_throw:',f'  {p}exception = load i64, ptr %callout']
+            if handlers:
+                ir += [f'  {p}catch_stackok = icmp ult i32 %stackbase, {MAX_LIVE_STACK}',
+                       f'  br i1 {p}catch_stackok, label %{tag}_catch, label %stack_limit',
+                       f'{tag}_catch:']
+                store(0,p+'exception')
+                ir.append(f'  br label %p{handlers[-1]}')
+            else:ir += [f'  store i64 {p}exception, ptr %out','  ret i32 8']
+            ir += [f'{tag}_call_ok:',f'  {p}result = load i64, ptr %callout']
             if n==0:check_push()
             store(h-n,p+'result')
         elif op=="JMP":ir.append(f'  br label %p{int(args[0])}');continue
@@ -506,7 +541,7 @@ class Kernel:
         if status:
             raise RuntimeError({1:"integer overflow",2:"execution step budget exceeded",
                                 3:"invalid kernel input",4:"division by zero",5:"non-finite floating-point result",
-                                6:"call depth limit exceeded",7:"operand stack limit exceeded"}.get(status,"kernel execution failed"))
+                                6:"call depth limit exceeded",7:"operand stack limit exceeded",8:"uncaught guest exception"}.get(status,"kernel execution failed"))
         if self.result_type=="Float":return _float(out.value)
         if self.result_type=="Bool":return bool(out.value)
         if self.result_type=="Unit":return None
