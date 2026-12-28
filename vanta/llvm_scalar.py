@@ -140,7 +140,9 @@ def _flow(fn,functions):
             vals.append("Float" if op=="DIV" or "Float" in (a,b) else "Int")
         elif op in CMP:
             b,a=pop(),pop()
-            need((a in NUMERIC and b in NUMERIC) or op in ("EQ","NE") and a==b and a in TYPES,"comparison types")
+            if op in ("EQ","NE") and _inner_list(a) is not None and _inner_list(b) is not None:
+                _merge_collection_types(a,b)
+            else:need((a in NUMERIC and b in NUMERIC) or op in ("EQ","NE") and a==b and a in TYPES,"comparison types")
             vals.append("Bool")
         elif op in ("JF","JT"):need(pop()=="Bool","Boolean branch")
         elif op=="JMP":pass
@@ -311,7 +313,8 @@ def _emit_function(fn,states,peak,ids,inline,uses_arena):
         *(f'  store i64 %arg{i}, ptr %l{i}' for i in range(argc)),'  br label %p0']
     for pc,(stack,_,handlers) in sorted(states.items()):
         h=len(stack);op,*args=fn.code[pc];tag=f'p{pc}';p=f'%v{pc}_'
-        cost=4 if op in ('EQ','NE') else 2 if op=='RET' else 1
+        list_eq=op in ('EQ','NE') and _inner_list(stack[-1]) is not None
+        cost=4 if op in ('EQ','NE') and not list_eq else 2 if op=='RET' else 1
         ir += [f'{tag}:',f'  {p}fuel = load i64, ptr %remaining',
                f'  {p}has = icmp uge i64 {p}fuel, {cost}',f'  br i1 {p}has, label %{tag}_body, label %exhausted',
                f'{tag}_body:',f'  {p}left = sub i64 {p}fuel, {cost}',f'  store i64 {p}left, ptr %remaining']
@@ -483,7 +486,29 @@ def _emit_function(fn,states,peak,ids,inline,uses_arena):
         elif op in CMP:
             a,b=load(h-2,'a'),load(h-1,'b')
             x,y=stack[-2:]
-            if x==y=="Float":
+            if list_eq:
+                typ=_concrete_empty(_merge_collection_types(x,y))
+                # The VM first charges printable() for both complete trees.
+                # A cached conformance count has the same bound and shape.
+                ir += [f'  {p}leftlist = inttoptr i64 {a} to ptr',
+                       f'  {p}rightlist = inttoptr i64 {b} to ptr',
+                       f'  {p}leftcostptr = getelementptr i64, ptr {p}leftlist, i64 1',
+                       f'  {p}rightcostptr = getelementptr i64, ptr {p}rightlist, i64 1',
+                       f'  {p}leftcost = load i64, ptr {p}leftcostptr',
+                       f'  {p}rightcost = load i64, ptr {p}rightcostptr',
+                       f'  {p}totalcost = add i64 {p}leftcost, {p}rightcost',
+                       f'  {p}eqfuel = load i64, ptr %remaining',
+                       f'  {p}eqok = icmp uge i64 {p}eqfuel, {p}totalcost',
+                       f'  br i1 {p}eqok, label %{tag}_eq, label %exhausted',
+                       f'{tag}_eq:',
+                       f'  {p}eqleft = sub i64 {p}eqfuel, {p}totalcost',
+                       f'  store i64 {p}eqleft, ptr %remaining',
+                       f'  {p}eqstatus = call i32 @vanta_equal_{_type_id(typ)}(ptr %remaining, i64 {a}, i64 {b})',
+                       f'  {p}eqtrap = icmp eq i32 {p}eqstatus, 2',
+                       f'  br i1 {p}eqtrap, label %exhausted, label %{tag}_eqdone',
+                       f'{tag}_eqdone:',
+                       f'  {p}cmp = icmp eq i32 {p}eqstatus, {1 if op=="EQ" else 0}']
+            elif x==y=="Float":
                 fa=as_float(a,x,'fa');fb=as_float(b,y,'fb')
                 fcmp={"EQ":"oeq","NE":"one","LT":"olt","LE":"ole","GT":"ogt","GE":"oge"}[op]
                 ir.append(f'  {p}cmp = fcmp {fcmp} double {fa}, {fb}')
@@ -606,6 +631,37 @@ write:
 bad:
   ret i32 12
 }"""
+
+def _concrete_empty(t):
+    # A '?' element type arises only where there are no actual elements.
+    # Choosing any primitive leaf for such empty shapes is unobservable.
+    inner=_inner_list(t)
+    if inner is not None:return "List["+_concrete_empty(inner)+"]"
+    return "Int" if t=="?" else t
+
+def _emit_equal(t):
+    key=_type_id(t);inner=_inner_list(t)
+    ir=[f'define internal i32 @vanta_equal_{key}(ptr %remaining, i64 %a, i64 %b) {{',
+        'entry:','  %fuel = load i64, ptr %remaining','  %has = icmp ugt i64 %fuel, 0',
+        '  br i1 %has, label %check, label %exhausted','check:',
+        '  %left = sub i64 %fuel, 1','  store i64 %left, ptr %remaining']
+    if inner is None:
+        if t=="Float":ir+=['  %x = bitcast i64 %a to double','  %y = bitcast i64 %b to double',
+                           '  %eq = fcmp oeq double %x, %y']
+        else:ir+=['  %eq = icmp eq i64 %a, %b']
+        return ir+['  %result = zext i1 %eq to i32','  ret i32 %result','exhausted:','  ret i32 2','}']
+    return ir+['  %x = inttoptr i64 %a to ptr','  %y = inttoptr i64 %b to ptr',
+               '  %nx = load i64, ptr %x','  %ny = load i64, ptr %y','  %same = icmp eq i64 %nx, %ny',
+               '  br i1 %same, label %init, label %different','init:',
+               '  %datax = getelementptr i64, ptr %x, i64 2','  %datay = getelementptr i64, ptr %y, i64 2',
+               '  br label %loop','loop:','  %i = phi i64 [0, %init], [%next, %advance]',
+               '  %more = icmp ult i64 %i, %nx','  br i1 %more, label %item, label %equal','item:',
+               '  %px = getelementptr i64, ptr %datax, i64 %i','  %py = getelementptr i64, ptr %datay, i64 %i',
+               '  %ex = load i64, ptr %px','  %ey = load i64, ptr %py',
+               f'  %status = call i32 @vanta_equal_{_type_id(inner)}(ptr %remaining, i64 %ex, i64 %ey)',
+               '  %match = icmp eq i32 %status, 1','  br i1 %match, label %advance, label %stop',
+               'advance:','  %next = add i64 %i, 1','  br label %loop','stop:','  ret i32 %status',
+               'different:','  ret i32 0','equal:','  ret i32 1','exhausted:','  ret i32 2','}']
 
 def _wire_decode(t):
     key=_type_id(t);inner=_inner_list(t)
@@ -738,6 +794,13 @@ def emit_ir(source,function):
         'declare i64 @llvm.ctlz.i64(i64, i1 immarg)',
         'declare i64 @llvm.fptosi.sat.i64.f64(double)',_RATIO_IR,_MIXCMP_IR]
     if uses_arena:ir += ['declare ptr @malloc(i64)', 'declare void @free(ptr)', 'declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)']
+    equal_types=set()
+    for name,(states,_,_) in analysis.items():
+        for pc,(stack,_,_) in states.items():
+            if functions[name].code[pc][0] in ("EQ","NE") and _inner_list(stack[-1]) is not None:
+                t=_concrete_empty(_merge_collection_types(*stack[-2:]))
+                while t is not None:equal_types.add(t);t=_inner_list(t)
+    for t in sorted(equal_types,key=_type_id):ir.extend(_emit_equal(t))
     for name,(states,peak,calls) in analysis.items():
         ir.extend(_emit_function(functions[name],states,peak,ids,len(analysis)==1 and not calls,uses_arena))
     # Preserve the existing machine ABI: i64 cells. Float cells are raw

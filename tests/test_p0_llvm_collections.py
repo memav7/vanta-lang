@@ -207,9 +207,31 @@ class LLVMCollectionTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,"output cell limit"):
             k.invoke([4,5],max_output_cells=9)
 
+    def test_deep_collection_equality_exact_fuel(self):
+        from vanta.bytecode import compile_source
+        from vanta.embed import Program, Limits, EmbedError
+        source="""
+        fn hot(n:Int)->Bool{
+            if n==0{return [1,2]==[1];}
+            if n==1{return [[1,2],[3]]!=[[9,2],[3]];}
+            if n==2{return [[1,2],[3]]==[[1,2],[9]];}
+            return [[1,2],[],[3]]==[[1,2],[],[3]];
+        }"""
+        k=self.kernel(source)
+        with Program(compile_source(source+'fn main(){}').encode()) as vm:
+            for n in range(4):
+                for steps in range(1,140):
+                    try:expected=vm.invoke('hot',n,limits=Limits(steps=steps)).value
+                    except EmbedError:
+                        with self.assertRaisesRegex(RuntimeError,'step budget'):k.invoke(n,steps=steps)
+                    else:self.assertIs(k.invoke(n,steps=steps),expected)
+        k=self.kernel("fn hot(a:List[List[Float]],b:List[List[Float]])->Bool{return a==b;}",2)
+        self.assertTrue(k.invoke([[-0.0]],[ [0.0] ]))
+        self.assertFalse(k.invoke([[-0.0]],[[0.25]]))
+        self.assertTrue(k.invoke([],[]))
+
     def test_unsupported_boundary_and_operations(self):
         for source in (
-            'fn hot(n:Int)->Bool{return [n]==[n];}',
             'fn hot(n:Int)->Int{return len(["unsupported"]);}',
         ):
             with self.subTest(source=source), self.assertRaises(CompileError):

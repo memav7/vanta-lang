@@ -3,7 +3,9 @@
 The trusted Linux x86-64 direct LLVM backend now accepts and returns nested
 lists of supported primitive values (`Int`, finite `Float`, `Bool`, `Unit`
 where accepted by the source checker). Internal list operations retain bounded
-immutable arena storage. Chunked `LISTFLAT` lowering preserves evaluation
+immutable arena storage. Deep list equality and inequality charge exact printable-tree fuel (cached
+conformance cost) and compare elements in order with short circuiting.
+Chunked `LISTFLAT` lowering preserves evaluation
 order and charges the VM's extra chunk count plus merged item count.
 
 ## Python host usage
@@ -75,7 +77,7 @@ Focused tests cover raw malformed inputs (negative/oversized counts, truncation,
 trailing cells, noncanonical Bool, NaN/Inf), output capacity, arena exhaustion,
 zero-argument list results, 100,000-item input, Float signed zero, nested
 collections, trapping and repeated invocation cleanup, and exact VM fuel
-boundaries for a nested chunked literal. No arbitrary record/closure ABI,
+boundaries for a nested chunked literal and deep equality. No arbitrary record/closure ABI,
 string/opaque values, cancellation, general native VM parity or new platform
 qualification is claimed.
 
