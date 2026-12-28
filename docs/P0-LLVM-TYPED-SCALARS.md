@@ -1,5 +1,7 @@
 # Direct LLVM typed-scalar development checkpoint
 
+> Historical checkpoint. See [P0 integration status](P0-INTEGRATION.md) for the latest capabilities and open gates.
+
 The LLVM backend now lowers reachable typed scalar guest functions directly to
 LLVM IR and Linux x86-64 machine code. The input is checked Vanta source (not
 arbitrary LLVM IR or external VBC). A stack/local type and definite-assignment

@@ -1,5 +1,7 @@
 # P0 completion development checkpoint
 
+> Historical checkpoint. See [P0 integration status](P0-INTEGRATION.md) for the latest capabilities and open gates.
+
 Branch `dev/p0-completion`, based on `43ece09` (`dev/p0-next`).
 This is not a GA version or an assertion that all P0 gates are closed.
 

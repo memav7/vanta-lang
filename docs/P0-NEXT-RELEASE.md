@@ -1,5 +1,7 @@
 # P0 native-core development checkpoint
 
+> Historical checkpoint. See [P0 integration status](P0-INTEGRATION.md) for the latest capabilities and open gates.
+
 Base: `bc96a5d` (`dev/native-core`). Branch: `dev/p0-next`.
 This is a development checkpoint, not a release or GA qualification. Version metadata is unchanged.
 
