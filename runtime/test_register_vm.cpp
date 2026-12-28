@@ -266,6 +266,30 @@ int main(){
         p.functions["top"]=fn("top",{ins("PUSHI",{"8"}),ins("PUSHI",{"2"}),ins("PUSHI",{"4"}),ins("LIST",{"3"}),
             ins("LOAD",{"0"}),ins("CALL",{"topInts","2"}),ins("PUSHI",{"0"}),ins("INDEX"),ins("RET")},"Int",{"Int"},1);
         for(auto n:{0,1,3,-1})differential(p,"top",{integer(n)},80,"bounded top-k native");
+        p.functions["hexRoundTrip"]=fn("hexRoundTrip",{ins("LOAD",{"0"}),ins("CALL",{"bytesFromHex","1"}),
+            ins("CALL",{"bytesToHex","1"}),ins("RET")},"String",{"String"},1);
+        for(auto t:{"00FF7a","","123","zz"})differential(p,"hexRoundTrip",{string(t)},50,"hex byte roundtrip and validation");
+        for(auto codec:{"utf8","ascii","latin1"}){
+            auto name=std::string(codec)+"RoundTrip";
+            p.functions[name]=fn(name,{ins("LOAD",{"0"}),ins("CALL",{std::string(codec)+"Encode","1"}),
+                ins("CALL",{std::string(codec)+"Decode","1"}),ins("RET")},"String",{"String"},1);
+            for(auto t:{"ASCII","é","☃",""})differential(p,name,{string(t)},40,"explicit encoding roundtrip");
+        }
+        p.functions["byteRead"]=fn("byteRead",{ins("PUSHS",{"30306666"}),ins("CALL",{"bytesFromHex","1"}),
+            ins("LOAD",{"0"}),ins("CALL",{"byteAt","2"}),ins("RET")},"Int",{"Int"},1);
+        for(auto n:{-1,0,1,2})differential(p,"byteRead",{integer(n)},40,"byte index bounds");
+        p.functions["byteLen"]=fn("byteLen",{ins("LOAD",{"0"}),ins("CALL",{"utf8Encode","1"}),
+            ins("CALL",{"byteLength","1"}),ins("RET")},"Int",{"String"},1);
+        differential(p,"byteLen",{string("é☃")},50,"UTF8 byte length");
+        p.functions["invalidUTF8"]=fn("invalidUTF8",{ins("LOAD",{"0"}),ins("CALL",{"bytesFromHex","1"}),
+            ins("CALL",{"utf8Decode","1"}),ins("RET")},"String",{"String"},1);
+        for(auto t:{"c080","f4908080","edb080","c3"})differential(p,"invalidUTF8",{string(t)},40,"invalid UTF8 trap");
+        p.functions["opaqueBytes"]=fn("opaqueBytes",{ins("PUSHS",{"3030"}),ins("CALL",{"bytesFromHex","1"}),
+            ins("RET")},"Bytes");
+        rejects([&]{reg::prepare(p,"opaqueBytes");},"scalar result","bytes remain opaque host handles");
+        p.functions["square"]=fn("square",{ins("LOAD",{"0"}),ins("LIST",{"1"}),
+            ins("CALL",{"parallelSquares","1"}),ins("PUSHI",{"0"}),ins("INDEX"),ins("RET")},"Int",{"Int"},1);
+        for(auto n:{std::int64_t{0},std::int64_t{-7},std::int64_t{3037000500LL},INT64_MIN})differential(p,"square",{integer(n)},40,"parallel square overflow and order");
         p.functions["opaque"]=fn("opaque",{ins("CALL",{"simdBackend","0"}),ins("POP"),ins("PUSHU"),ins("RET")},"Unit");
         rejects([&]{(void)reg::prepare(p,"opaque");},"rejects native calls","no implicit native capabilities");
         p.functions["unreachable"]=fn("unreachable",{ins("PUSHU"),ins("RET"),ins("CALL",{"simdBackend","0"}),ins("POP")},"Unit");

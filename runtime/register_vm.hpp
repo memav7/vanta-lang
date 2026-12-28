@@ -6,6 +6,8 @@
 #include "numeric.hpp"
 #include "float_text.hpp"
 #include "record_value.hpp"
+#include "data.hpp"
+#include "parallel.hpp"
 #include <cstring>
 #include <algorithm>
 #include <charconv>
@@ -21,7 +23,7 @@ inline void need(bool ok,const char* reason){if(!ok)throw Error(reason);}
 constexpr std::size_t max_stack=4096,max_locals=4096,max_code=100000;
 constexpr std::size_t unseen=std::numeric_limits<std::size_t>::max();
 
-enum class Kind : std::uint8_t {Unset,Int,Bool,Unit,Float,List,String,Untrusted,Record,Sorted};
+enum class Kind : std::uint8_t {Unset,Int,Bool,Unit,Float,List,String,Untrusted,Record,Sorted,Bytes};
 struct Type {Kind scalar=Kind::Unset; std::uint8_t depth=0;};
 inline Type kind(std::string_view name){
     unsigned depth=0;
@@ -38,6 +40,7 @@ inline Type kind(std::string_view name){
     if(name=="UntrustedString")base=Kind::Untrusted;
     if(name=="RecordValue")base=Kind::Record;
     if(name=="SortedInts")base=Kind::Sorted;
+    if(name=="Bytes")base=Kind::Bytes;
     need(base!=Kind::Unset,"register VM unsupported signature type");
     return {base,static_cast<std::uint8_t>(depth)};
 }
@@ -53,7 +56,10 @@ inline bool supported_native(std::string_view name){
         name=="__v8_recPushString"||name=="__v8_recGetString"||
         name=="__v8_recPushRecord"||name=="__v8_recGetRecord"||
         name=="sortInts"||name=="binarySearch"||name=="sortedInts"||
-        name=="sortedSearch"||name=="topInts";
+        name=="sortedSearch"||name=="topInts"||name=="parallelSquares"||
+        name=="bytesFromHex"||name=="bytesToHex"||name=="byteLength"||name=="byteAt"||
+        name=="asciiEncode"||name=="asciiDecode"||name=="latin1Encode"||name=="latin1Decode"||
+        name=="utf8Encode"||name=="utf8Decode";
 }
 // Source constants have already passed strict UTF-8 verification before lowering.
 inline std::string literal_text(std::string_view hex){
@@ -365,6 +371,7 @@ class Prepared {
         // pointers, cycles or mutation. Logical allocation is cumulative.
         std::vector<ListData> lists_;
         std::vector<std::string> texts_;
+        std::vector<vd::Bytes> bytes_;
         struct RecordData { std::vector<Cell> cells;std::size_t depth; };
         std::vector<RecordData> records_;
         void checkpoint(){
@@ -495,7 +502,7 @@ class Prepared {
         }
         bool printable(Cell v){
             tick();
-            if(v.type==Kind::Untrusted||v.type==Kind::Record||v.type==Kind::Sorted||v.type==Kind::Unset)return false;
+            if(v.type==Kind::Untrusted||v.type==Kind::Record||v.type==Kind::Sorted||v.type==Kind::Bytes||v.type==Kind::Unset)return false;
             if(v.type==Kind::List)for(const auto& child:list(v).cells)if(!printable(child))return false;
             return true;
         }
@@ -569,6 +576,56 @@ class Prepared {
             const auto ix=records_.size();records_.push_back({std::move(fields),depth});
             return {static_cast<std::int64_t>(ix),Kind::Record};
         }
+        // Opaque byte handles never cross the scalar host ABI. All backing
+        // owners are immutable, validated, and charged before construction.
+        template<class T> void charge_owner(){charge(sizeof(T)+2*sizeof(void*));}
+        Cell publish_bytes(vd::Bytes value){
+            value.validate();checkpoint();
+            arena_reserve(bytes_);
+            const auto ix=bytes_.size();bytes_.push_back(std::move(value));
+            return {static_cast<std::int64_t>(ix),Kind::Bytes};
+        }
+        const vd::Bytes& bytes(Cell v)const{
+            detail::need(v.type==Kind::Bytes&&v.data>=0&&static_cast<std::size_t>(v.data)<bytes_.size(),"invalid byte value");
+            return bytes_[static_cast<std::size_t>(v.data)];
+        }
+        Cell publish_native_text(std::string value){
+            detail::need(value.size()<=limits_.string_bytes,"string byte limit exceeded");
+            // The native codec's temporary output was already charged.
+            // Conservatively charge the retained register text payload as well.
+            charge(value.size()+1);checkpoint();
+            return publish_text(std::move(value));
+        }
+        Cell compact_native(std::string_view name,const Cell* a){
+            if(name=="bytesFromHex"||name=="asciiEncode"||name=="latin1Encode"||name=="utf8Encode"){
+                const auto& t=text(a[0]);detail::need(t.size()<=vd::MaxText,"native text size exceeded");
+                tick(1+t.size()/16);
+                charge_owner<std::vector<vd::Octet>>();
+                charge(name=="bytesFromHex"?t.size()/2:t.size());
+                if(name=="bytesFromHex")return publish_bytes(vd::fromHex(t));
+                if(name=="utf8Encode")return publish_bytes(vd::utf8Encode(t));
+                return publish_bytes(vd::encode8(t,name=="asciiEncode"));
+            }
+            if(name=="bytesToHex"||name=="asciiDecode"||name=="latin1Decode"||name=="utf8Decode"){
+                const auto& b=bytes(a[0]);b.validate();
+                detail::need(b.size<=vd::MaxText,"native text size exceeded");tick(1+b.size/16);
+                if(name=="bytesToHex"){
+                    detail::need(b.size<=vd::MaxText/2&&b.size<=limits_.string_bytes/2,"hex text limit exceeded");
+                    charge(b.size*2+1);return publish_native_text(vd::toHex(b));
+                }
+                detail::need(b.size<=limits_.string_bytes,"native text size exceeded");
+                charge(name=="latin1Decode"?4*b.size+1:b.size+1);
+                if(name=="utf8Decode")return publish_native_text(vd::utf8Decode(b));
+                return publish_native_text(vd::decode8(b,name=="asciiDecode"));
+            }
+            if(name=="byteLength")return Cell::integer(static_cast<vd::I>(bytes(a[0]).size));
+            if(name=="byteAt"){
+                const auto& b=bytes(a[0]);const auto ix=a[1].as_int();
+                detail::need(ix>=0&&static_cast<std::uint64_t>(ix)<b.size,"byte index out of bounds");
+                return Cell::integer(b.at(static_cast<std::size_t>(ix)));
+            }
+            throw Error("unknown compact native");
+        }
         Cell call_native(std::size_t id,const Cell* args,std::size_t argc){
             tick();
             detail::need(id<std::size(natives),"register VM invalid native index");
@@ -598,6 +655,8 @@ class Prepared {
                 auto i=std::lower_bound(xs.begin(),xs.end(),target,[](Cell a,std::int64_t b){return a.as_int()<b;});
                 return Cell::integer(i!=xs.end()&&i->as_int()==target?static_cast<std::int64_t>(i-xs.begin()):-1);
             }
+            if(name!="sortInts"&&name!="parallelSquares"&&name!="binarySearch"&&name!="sortedInts"&&name!="topInts")
+                return compact_native(name,args);
             const auto& xs=list(args[0]).cells;
             detail::need(xs.size()<=limits_.list_items,"native collection limit exceeded");
             auto less=[](Cell a,Cell b){return a.as_int()<b.as_int();};
@@ -607,6 +666,16 @@ class Prepared {
                 charge(xs.size()*sizeof(Cell));std::vector<Cell> values(xs);
                 std::sort(values.begin(),values.end(),less);checkpoint();
                 return publish_list(std::move(values));
+            }
+            if(name=="parallelSquares"){
+                tick(xs.size());
+                charge(xs.size()*(2*sizeof(std::int64_t)+sizeof(Cell)));charge(4*sizeof(std::thread));
+                std::vector<std::int64_t> input;input.reserve(xs.size());
+                for(const auto& x:xs)input.push_back(x.as_int());
+                auto squares=parallel_squares(input,input.size()<4096?1:4);
+                std::vector<Cell> result;result.reserve(squares.size());
+                for(auto n:squares)result.push_back(Cell::integer(n));
+                checkpoint();return publish_list(std::move(result));
             }
             if(name=="binarySearch"||name=="sortedInts"){
                 tick(xs.size());
@@ -812,6 +881,7 @@ public:
         detail::need(!functions_.empty(),"invalid prepared register VM program");
         try{return Machine(*this,limits,output).run(args,remaining);}
         catch(const GuestThrow&){throw Error("uncaught guest exception");}
+        catch(const vd::Error& e){throw Error(e.what());}
         catch(const std::bad_alloc&){throw Error("runtime allocation failed");}
         catch(const std::length_error&){throw Error("runtime size limit exceeded");}
     }
