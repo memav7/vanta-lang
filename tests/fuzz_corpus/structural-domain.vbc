@@ -1,0 +1,30 @@
+VANTA-BC 3
+FUNC main 0 0 Unit
+CALL __v8_recEmpty 0
+PUSHI 42
+CALL __v8_recPushInt 2
+PUSHS 6e
+CALL __v8_recPushString 2
+CALL __v8_internal___v8_generic_age_X456d706c6f796565 1
+PRINT
+POP
+PUSHU
+RET
+END
+FUNC __v8_internal___v8_generic_age_X506572736f6e 1 1 Int RecordValue
+LOAD 0
+PUSHI 0
+CALL __v8_recGetInt 2
+RET
+PUSHU
+RET
+END
+FUNC __v8_internal___v8_generic_age_X456d706c6f796565 1 1 Int RecordValue
+LOAD 0
+PUSHI 0
+CALL __v8_recGetInt 2
+RET
+PUSHU
+RET
+END
+DONE
