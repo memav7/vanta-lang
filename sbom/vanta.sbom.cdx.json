@@ -28,7 +28,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "d0728aacdc5ed92a4e20d4c95d3d82d9509ff616c6a218fc32ee2f52cf8ea66d"
+          "content": "516571440974dd0a6c065e32b4fd69a7f5ecae778256e9a1c333621e961f2cc0"
         }
       ],
       "name": "Makefile",
@@ -39,7 +39,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "8781eea57a78d2f0d4472c5b9f7bdd527786ccb71d3841196276b824e1e07a48"
+          "content": "28e01e08a3c3864f2afd696d4aa2bd8cc36eb20ce1601342bdc25e57e0f8cdaa"
         }
       ],
       "name": "README.md",
@@ -1080,6 +1080,28 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:docs/DEVELOPMENT-HISTORY.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ac6861b80ab11d3e267daf90189119e6878b89e38a840c40f63f152e0861cc5b"
+        }
+      ],
+      "name": "docs/DEVELOPMENT-HISTORY.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/EMBEDDED-RULES-PREVIEW.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "056e7d5701e8f18cd9fdbfd6f125a8bd832e00fe43ba458de38ef4e1cae54ffa"
+        }
+      ],
+      "name": "docs/EMBEDDED-RULES-PREVIEW.md",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:docs/EMBEDDING.md",
       "hashes": [
         {
@@ -1990,6 +2012,28 @@
         }
       ],
       "name": "examples/rejected-taint.vanta",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:examples/rules_preview.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7e33194c7b23a54803f2df4d37da05bfb8c606f0c702892dc700974f6e63b08a"
+        }
+      ],
+      "name": "examples/rules_preview.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:examples/rules_preview.vanta",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d1ea3ae1152b382d39ae0bbe581720e85cd70c90d59d9ef5ae2b82b412da51c4"
+        }
+      ],
+      "name": "examples/rules_preview.vanta",
       "type": "file"
     },
     {
@@ -3324,6 +3368,17 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:tests/test_rules_preview.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5e83a1149bc2ce58e93970b7773ac24fa0c2981041464e2b7189b7d7c5398504"
+        }
+      ],
+      "name": "tests/test_rules_preview.py",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:tests/test_security.py",
       "hashes": [
         {
@@ -3966,6 +4021,8 @@
         "file:docs/ARCHITECTURE.md",
         "file:docs/COMPACT-DATA.md",
         "file:docs/COMPATIBILITY.md",
+        "file:docs/DEVELOPMENT-HISTORY.md",
+        "file:docs/EMBEDDED-RULES-PREVIEW.md",
         "file:docs/EMBEDDING.md",
         "file:docs/GA-ISOLATION.md",
         "file:docs/GA-PROMOTION.md",
@@ -4049,6 +4106,8 @@
         "file:examples/rc4_secure_stream.py",
         "file:examples/rejected-immutable.vanta",
         "file:examples/rejected-taint.vanta",
+        "file:examples/rules_preview.py",
+        "file:examples/rules_preview.vanta",
         "file:examples/runtime_stress.vanta",
         "file:examples/synthetic-advisories.json",
         "file:examples/synthetic-sbom.json",
@@ -4170,6 +4229,7 @@
         "file:tests/test_regressions.py",
         "file:tests/test_release.py",
         "file:tests/test_replay.py",
+        "file:tests/test_rules_preview.py",
         "file:tests/test_security.py",
         "file:tests/test_structured_v10.py",
         "file:tests/test_structured_v8.py",

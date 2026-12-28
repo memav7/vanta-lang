@@ -102,3 +102,11 @@ $(RUNTIME)/test_mutation: runtime/test_mutation.cpp runtime/fuzz_execute.cpp $(S
 mutation-test: $(RUNTIME)/test_mutation
 	$(RUNTIME)/test_mutation tests/fuzz_corpus/* tests/fixtures/rc2/*.vbc
 test: mutation-test
+
+# Developer preview: one native stack engine, no silent skips of preview checks.
+.PHONY: rules-preview-test
+rules-preview-test: embed $(RUNTIME)/test_embed
+	$(RUNTIME)/test_embed
+	python3 -m unittest discover -s tests -p 'test_rules_preview.py' -v
+	python3 -m unittest discover -s tests -p 'test_embed_v8.py' -v
+	python3 -m examples.rules_preview

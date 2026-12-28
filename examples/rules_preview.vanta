@@ -1,0 +1,8 @@
+// Synthetic review workflow. Does not approve or decline credit.
+fn reviewRoute(documentsComplete: Bool, verificationComplete: Bool,
+               hasDiscrepancy: Bool) -> Int {
+    if !documentsComplete || !verificationComplete { return 1; }
+    if hasDiscrepancy { return 2; }
+    return 0;
+}
+fn main() {}
