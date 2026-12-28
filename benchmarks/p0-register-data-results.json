@@ -1,0 +1,193 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "input_items": 2048,
+  "fuel": 2000000,
+  "checksum": 44689566,
+  "results": {
+    "numeric": {
+      "vm": {
+        "median_peak_rss_kib": 15272,
+        "median_ms": 0.155891,
+        "process_samples": [
+          {
+            "peak_rss_kib": 15272,
+            "samples_ms": [
+              0.234458,
+              0.163563,
+              0.201799,
+              3.387718,
+              0.220537,
+              0.139207,
+              0.127429
+            ],
+            "checksum": 44689566
+          },
+          {
+            "peak_rss_kib": 15276,
+            "samples_ms": [
+              0.212374,
+              0.165796,
+              0.155741,
+              0.154759,
+              0.155891,
+              0.151153,
+              1.697062
+            ],
+            "checksum": 44689566
+          },
+          {
+            "peak_rss_kib": 15160,
+            "samples_ms": [
+              0.16858,
+              0.137934,
+              0.395856,
+              0.142771,
+              0.130282,
+              0.12784,
+              0.126127
+            ],
+            "checksum": 44689566
+          }
+        ]
+      },
+      "register": {
+        "median_peak_rss_kib": 15240,
+        "median_ms": 0.052287,
+        "process_samples": [
+          {
+            "peak_rss_kib": 15240,
+            "samples_ms": [
+              0.077495,
+              0.058517,
+              0.05415,
+              0.053159,
+              0.051757,
+              0.050956,
+              0.051316
+            ],
+            "checksum": 44689566
+          },
+          {
+            "peak_rss_kib": 15272,
+            "samples_ms": [
+              0.083003,
+              0.056904,
+              0.051977,
+              0.052287,
+              0.052748,
+              0.048602,
+              0.050054
+            ],
+            "checksum": 44689566
+          },
+          {
+            "peak_rss_kib": 15188,
+            "samples_ms": [
+              0.08812,
+              0.058987,
+              0.051036,
+              0.052628,
+              0.04765,
+              0.044225,
+              0.043103
+            ],
+            "checksum": 44689566
+          }
+        ]
+      }
+    },
+    "compressed": {
+      "vm": {
+        "median_peak_rss_kib": 15360,
+        "median_ms": 0.210672,
+        "process_samples": [
+          {
+            "peak_rss_kib": 15360,
+            "samples_ms": [
+              0.181589,
+              0.204552,
+              0.160918,
+              0.436606,
+              0.187277,
+              0.195039,
+              0.163312
+            ],
+            "checksum": 44689566
+          },
+          {
+            "peak_rss_kib": 15408,
+            "samples_ms": [
+              0.33083,
+              0.242519,
+              0.272844,
+              0.240846,
+              0.222089,
+              0.212104,
+              0.254336
+            ],
+            "checksum": 44689566
+          },
+          {
+            "peak_rss_kib": 15316,
+            "samples_ms": [
+              0.218363,
+              0.188189,
+              0.174468,
+              0.413592,
+              0.183051,
+              0.210672,
+              0.206206
+            ],
+            "checksum": 44689566
+          }
+        ]
+      },
+      "register": {
+        "median_peak_rss_kib": 15364,
+        "median_ms": 0.137313,
+        "process_samples": [
+          {
+            "peak_rss_kib": 15364,
+            "samples_ms": [
+              0.375817,
+              0.265573,
+              0.131014,
+              0.145315,
+              0.122551,
+              0.104284,
+              0.248818
+            ],
+            "checksum": 44689566
+          },
+          {
+            "peak_rss_kib": 15328,
+            "samples_ms": [
+              0.301656,
+              0.137313,
+              0.115441,
+              0.120769,
+              0.132676,
+              0.124244,
+              0.151264
+            ],
+            "checksum": 44689566
+          },
+          {
+            "peak_rss_kib": 15364,
+            "samples_ms": [
+              0.175069,
+              0.145215,
+              0.176611,
+              0.171564,
+              0.13529,
+              0.134789,
+              0.132546
+            ],
+            "checksum": 44689566
+          }
+        ]
+      }
+    }
+  },
+  "note": "Same verified bytecode and equal checked result. Separate Python process per sample (3 per variant, 1 warmup + 7 timed calls). Peak RSS includes Python and loaded libraries; allocation accounting differs. Compilation and startup excluded, shared host; no general performance claim."
+}
