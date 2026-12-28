@@ -1,0 +1,35 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "input": 20000,
+  "checksum": 4947015,
+  "workers": 4,
+  "samples_ms": {
+    "immediate": [
+      42.56179,
+      28.372048,
+      49.689341,
+      38.172808,
+      18.192828,
+      19.233604,
+      21.469234,
+      20.895333,
+      30.721601
+    ],
+    "overlap": [
+      19.10922,
+      14.853905,
+      20.719418,
+      43.436309,
+      17.082305,
+      14.035788,
+      21.769278,
+      13.51576,
+      21.35158
+    ]
+  },
+  "median_ms": {
+    "immediate": 28.372048,
+    "overlap": 19.10922
+  },
+  "note": "Both modes run the same four worker jobs and one parent loop under identical guest step limit; warm Python embedding calls, startup excluded, shared host during regression tests. Scope allows overlap but does not guarantee wall-clock speedup."
+}
