@@ -1,5 +1,7 @@
 # P0 integration checkpoint — 2026-12-28
 
+> Historical checkpoint: see [P0 continuation status](P0-RESUME.md) for newer capabilities and validation.
+
 Development branch `dev/p0-integration`, based on `c259505`. This is not a GA tag.
 Supersedes the status tables in earlier P0 checkpoint documents.
 

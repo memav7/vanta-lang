@@ -1,6 +1,8 @@
 # Vanta — security-first embedded compute language
 
-**P0 integration development checkpoint:** [guest async, opt-in register engine, LLVM collections/exceptions, nominal generics, benchmarks and open gates](docs/P0-INTEGRATION.md).
+**P0 continuation checkpoint:** [scoped async, register parity, LLVM collection ABI, generic enums, validation and remaining gates](docs/P0-RESUME.md).
+
+**P0 integration development checkpoint (historical):** [guest async, opt-in register engine, LLVM collections/exceptions, nominal generics, benchmarks and open gates](docs/P0-INTEGRATION.md).
 
 **P0 completion development checkpoint (historical):** [implemented language/runtime changes and remaining release gates](docs/P0-COMPLETION.md).
 
