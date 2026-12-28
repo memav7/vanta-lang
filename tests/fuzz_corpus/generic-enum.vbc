@@ -1,0 +1,201 @@
+VANTA-BC 3
+FUNC main 0 2 Unit
+PUSHI 7
+PUSHB 1
+CALL __v8_internal___v8_generic_f_Int_Bool 2
+STORE 0
+LOAD 0
+PUSHI 0
+CALL __v8_recGetInt 2
+PUSHI 0
+EQ
+JF 18
+LOAD 0
+PUSHI 1
+CALL __v8_recGetInt 2
+STORE 1
+LOAD 1
+PRINT
+POP
+JMP 35
+LOAD 0
+PUSHI 0
+CALL __v8_recGetInt 2
+PUSHI 1
+EQ
+JF 32
+LOAD 0
+PUSHI 1
+CALL __v8_recGetBool 2
+STORE 1
+LOAD 1
+PRINT
+POP
+JMP 35
+PUSHI 0
+PRINT
+POP
+PUSHU
+RET
+END
+FUNC __v8_internal___v8_generic_f_Int_Int 2 2 RecordValue Int Int
+CALL __v8_recEmpty 0
+PUSHI 0
+CALL __v8_recPushInt 2
+LOAD 0
+CALL __v8_recPushInt 2
+RET
+PUSHU
+RET
+END
+FUNC __v8_internal___v8_generic_f_Int_Bool 2 2 RecordValue Int Bool
+CALL __v8_recEmpty 0
+PUSHI 0
+CALL __v8_recPushInt 2
+LOAD 0
+CALL __v8_recPushInt 2
+RET
+PUSHU
+RET
+END
+FUNC __v8_internal___v8_generic_f_Int_Float 2 2 RecordValue Int Float
+CALL __v8_recEmpty 0
+PUSHI 0
+CALL __v8_recPushInt 2
+LOAD 0
+CALL __v8_recPushInt 2
+RET
+PUSHU
+RET
+END
+FUNC __v8_internal___v8_generic_f_Int_String 2 2 RecordValue Int String
+CALL __v8_recEmpty 0
+PUSHI 0
+CALL __v8_recPushInt 2
+LOAD 0
+CALL __v8_recPushInt 2
+RET
+PUSHU
+RET
+END
+FUNC __v8_internal___v8_generic_f_Bool_Int 2 2 RecordValue Bool Int
+CALL __v8_recEmpty 0
+PUSHI 0
+CALL __v8_recPushInt 2
+LOAD 0
+CALL __v8_recPushBool 2
+RET
+PUSHU
+RET
+END
+FUNC __v8_internal___v8_generic_f_Bool_Bool 2 2 RecordValue Bool Bool
+CALL __v8_recEmpty 0
+PUSHI 0
+CALL __v8_recPushInt 2
+LOAD 0
+CALL __v8_recPushBool 2
+RET
+PUSHU
+RET
+END
+FUNC __v8_internal___v8_generic_f_Bool_Float 2 2 RecordValue Bool Float
+CALL __v8_recEmpty 0
+PUSHI 0
+CALL __v8_recPushInt 2
+LOAD 0
+CALL __v8_recPushBool 2
+RET
+PUSHU
+RET
+END
+FUNC __v8_internal___v8_generic_f_Bool_String 2 2 RecordValue Bool String
+CALL __v8_recEmpty 0
+PUSHI 0
+CALL __v8_recPushInt 2
+LOAD 0
+CALL __v8_recPushBool 2
+RET
+PUSHU
+RET
+END
+FUNC __v8_internal___v8_generic_f_Float_Int 2 2 RecordValue Float Int
+CALL __v8_recEmpty 0
+PUSHI 0
+CALL __v8_recPushInt 2
+LOAD 0
+CALL __v8_recPushFloat 2
+RET
+PUSHU
+RET
+END
+FUNC __v8_internal___v8_generic_f_Float_Bool 2 2 RecordValue Float Bool
+CALL __v8_recEmpty 0
+PUSHI 0
+CALL __v8_recPushInt 2
+LOAD 0
+CALL __v8_recPushFloat 2
+RET
+PUSHU
+RET
+END
+FUNC __v8_internal___v8_generic_f_Float_Float 2 2 RecordValue Float Float
+CALL __v8_recEmpty 0
+PUSHI 0
+CALL __v8_recPushInt 2
+LOAD 0
+CALL __v8_recPushFloat 2
+RET
+PUSHU
+RET
+END
+FUNC __v8_internal___v8_generic_f_Float_String 2 2 RecordValue Float String
+CALL __v8_recEmpty 0
+PUSHI 0
+CALL __v8_recPushInt 2
+LOAD 0
+CALL __v8_recPushFloat 2
+RET
+PUSHU
+RET
+END
+FUNC __v8_internal___v8_generic_f_String_Int 2 2 RecordValue String Int
+CALL __v8_recEmpty 0
+PUSHI 0
+CALL __v8_recPushInt 2
+LOAD 0
+CALL __v8_recPushString 2
+RET
+PUSHU
+RET
+END
+FUNC __v8_internal___v8_generic_f_String_Bool 2 2 RecordValue String Bool
+CALL __v8_recEmpty 0
+PUSHI 0
+CALL __v8_recPushInt 2
+LOAD 0
+CALL __v8_recPushString 2
+RET
+PUSHU
+RET
+END
+FUNC __v8_internal___v8_generic_f_String_Float 2 2 RecordValue String Float
+CALL __v8_recEmpty 0
+PUSHI 0
+CALL __v8_recPushInt 2
+LOAD 0
+CALL __v8_recPushString 2
+RET
+PUSHU
+RET
+END
+FUNC __v8_internal___v8_generic_f_String_String 2 2 RecordValue String String
+CALL __v8_recEmpty 0
+PUSHI 0
+CALL __v8_recPushInt 2
+LOAD 0
+CALL __v8_recPushString 2
+RET
+PUSHU
+RET
+END
+DONE

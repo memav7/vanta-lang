@@ -34,6 +34,12 @@ jobs:
       - run: bash ci/sanitize.sh
         env:
           CXX: ${{ matrix.compiler }}
+  thread-sanitizer:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y g++ zlib1g-dev libzstd-dev
+      - run: bash ci/tsan.sh
   verifier-fuzz:
     runs-on: ubuntu-24.04
     steps:
@@ -44,7 +50,7 @@ jobs:
           VANTA_FUZZ_RUNS: 100000
   attested-source:
     if: github.event_name != 'pull_request'
-    needs: [verify, sanitizer, verifier-fuzz]
+    needs: [verify, sanitizer, verifier-fuzz, thread-sanitizer]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
