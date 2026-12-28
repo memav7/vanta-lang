@@ -10,7 +10,7 @@ Supersedes the status tables in earlier P0 checkpoint documents.
 | LLVM compiler | Typed Int exceptions and finally, internal scalar/nested list parameters and returns, bounded immutable arena, static scalar closure specialization | External collection ABI, arbitrary first-class closures/records, LISTFLAT, cancellation, resource accounting and other runtime operations |
 | Generics | Finite named domains with nominal/list members, generic records, nested type arguments, unique argument inference | General traits/interfaces, open-ended or recursive specialization, generic enum and arbitrary type inference |
 | Memory | Register bounded immutable list arena, LLVM checked 8 MiB invocation arena with cleanup, per-task deterministic allocations | Consistent logical accounting and RSS measurements across all engines; list fields and captures in arbitrary records |
-| Security | Bounded execution mutation harness, 4,104 deterministic seed mutations, CI libFuzzer execution and expanded sanitizer targets | Independent audit, actual sustained libFuzzer/sanitizers and cross-platform CI runs; no assertion of complete coverage |
+| Security | Bounded execution mutation harness, 4,104 deterministic seed mutations, CI libFuzzer execution and expanded sanitizer targets, 4,104 inputs passed ASan/UBSan (local LeakSanitizer disabled) | Independent audit, actual sustained libFuzzer/sanitizers and cross-platform CI runs; no assertion of complete coverage |
 | Performance | Matched checked numeric workloads with Java reference added | Rust/Go execution, comparable process RSS, equivalent limits and repeated isolated baseline qualification |
 | Portability | Linux regression target | Independently successful macOS and ARM64 CI, other platform ABI qualification |
 
@@ -58,7 +58,23 @@ other engines use Python host wrappers. Java/C++ check arithmetic but do not
 enforce guest fuel and resource constraints. These shared-host numbers do not
 establish general performance superiority; LLVM is slower than C++ and Java
 for these samples. Rust compiler and actual Go compiler are unavailable.
-No new apples-to-apples peak RSS benchmark was performed.
+A separate process-isolated internal nested-list benchmark (4,000 iterations,
+same checksum and fuel cap) provides initial RSS and latency measurements:
+[raw samples](../benchmarks/p0-list-memory-results.json).
+
+| Engine | Median process peak RSS (KiB) | Median warm latency (ms) |
+|---|---:|---:|
+| Stack VM | 15,672 | 7.553 |
+| Register VM | 16,392 | 3.052 |
+| Direct LLVM | 14,604 | 0.030 |
+
+Each engine ran in three separate Python processes, using precompiled artifacts
+(one warmup plus five timed calls per process). Peak RSS includes the Python
+host and loaded libraries, not just guest list memory. LLVM optimization can
+eliminate work; allocation budgets differ. These shared-host measurements
+overlapped other regression tests; repeat on an isolated machine for release
+qualification. Register is faster for this workload but uses more process RSS
+than the stack VM; no generalized claim is made.
 
 ## Reproduction
 
@@ -66,6 +82,7 @@ No new apples-to-apples peak RSS benchmark was performed.
 make -j2 test portability-regression
 make mutation-test
 python3 benchmarks/p0_numeric_cross_language.py
+python3 benchmarks/p0_list_memory.py
 bash ci/sanitize.sh
 bash ci/fuzz.sh   # requires clang/libFuzzer
 ```

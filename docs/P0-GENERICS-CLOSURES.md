@@ -1,5 +1,7 @@
 # P0: explicit scalar generics and local snapshot closures
 
+> Historical checkpoint. See [P0 integration status](P0-INTEGRATION.md) for finite nominal domains, records and argument inference.
+
 This document describes the first P0 checkpoint. The later explicit first-class closure and constrained specialization design is documented in [P0-FUNCTION-VALUES.md](P0-FUNCTION-VALUES.md).
 
 ## Independent scalar type parameters

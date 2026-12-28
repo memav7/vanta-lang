@@ -88,7 +88,7 @@ class GenericContainers(unittest.TestCase):
             'fn wrong[T](x:List[Option[List[T]]])->Int{return len(x);} fn main(){}',
             'fn wrong[T](x:List[T])->Int{return len(x);} fn main(){print(wrong[Int]([true]));}',
             'fn wrong[T](x:List[T])->Int{return len(x);} fn main(){print(wrong[UntrustedString]([]));}',
-            'fn wrong[T](x:List[T])->Int{return len(x);} fn main(){print(wrong([1]));}',
+            'fn wrong[T](x:List[T])->Int{return len(x);} fn main(){print(wrong([]));}',
             'fn wrong[T](x:SortedMap[T,Int,Bool])->Int{return 0;} fn main(){}',
             'fn wrong[T](x:Map[T,Int])->Int{return 0;} fn main(){}',
             'fn wrong[T](x:Option[T])->Bool{match x{Some(v){return true;}}} fn main(){}',

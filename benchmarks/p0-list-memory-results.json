@@ -1,0 +1,126 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "input": 4000,
+  "fuel": 2000000,
+  "checksum": 16012000,
+  "results": {
+    "vm": {
+      "median_peak_rss_kib": 15672,
+      "median_ms": 7.552841,
+      "process_samples": [
+        {
+          "checksum": 16012000,
+          "peak_rss_kib": 15676,
+          "samples_ms": [
+            7.259596,
+            6.811312,
+            7.519441,
+            8.568233,
+            8.204505
+          ]
+        },
+        {
+          "checksum": 16012000,
+          "peak_rss_kib": 15672,
+          "samples_ms": [
+            15.690756,
+            17.821891,
+            10.715101,
+            11.459543,
+            9.756812
+          ]
+        },
+        {
+          "checksum": 16012000,
+          "peak_rss_kib": 15668,
+          "samples_ms": [
+            6.292825,
+            7.214679,
+            7.552841,
+            6.266656,
+            6.596515
+          ]
+        }
+      ]
+    },
+    "register": {
+      "median_peak_rss_kib": 16392,
+      "median_ms": 3.051727,
+      "process_samples": [
+        {
+          "checksum": 16012000,
+          "peak_rss_kib": 16384,
+          "samples_ms": [
+            2.889868,
+            2.551537,
+            2.598847,
+            2.628511,
+            2.569773
+          ]
+        },
+        {
+          "checksum": 16012000,
+          "peak_rss_kib": 16444,
+          "samples_ms": [
+            4.512079,
+            3.014993,
+            3.589514,
+            2.617234,
+            3.051727
+          ]
+        },
+        {
+          "checksum": 16012000,
+          "peak_rss_kib": 16392,
+          "samples_ms": [
+            9.377111,
+            5.996025,
+            5.862457,
+            8.230774,
+            5.810121
+          ]
+        }
+      ]
+    },
+    "llvm": {
+      "median_peak_rss_kib": 14604,
+      "median_ms": 0.029654,
+      "process_samples": [
+        {
+          "checksum": 16012000,
+          "peak_rss_kib": 14600,
+          "samples_ms": [
+            0.118635,
+            0.031186,
+            0.024977,
+            0.023204,
+            0.021752
+          ]
+        },
+        {
+          "checksum": 16012000,
+          "peak_rss_kib": 14604,
+          "samples_ms": [
+            0.102191,
+            0.027931,
+            0.023955,
+            0.022613,
+            0.021441
+          ]
+        },
+        {
+          "checksum": 16012000,
+          "peak_rss_kib": 14608,
+          "samples_ms": [
+            0.09408,
+            0.029654,
+            0.030865,
+            0.030856,
+            0.029884
+          ]
+        }
+      ]
+    }
+  },
+  "note": "Three separate Python processes per engine, one warmup and five timed calls each. Peak process RSS includes Python, dynamically loaded runtime and allocator, not just guest allocations. Compilation excluded. Guest allocation meters differ, so no exact memory budget equivalence. Shared host; not a general performance guarantee."
+}
