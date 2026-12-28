@@ -81,7 +81,7 @@ EMBED_FLAG := -shared
 endif
 .PHONY: embed
 embed: $(EMBED_LIB)
-$(EMBED_LIB): runtime/embed.cpp runtime/embed.h runtime/register_vm.hpp $(SOURCES) runtime/vvm.hpp runtime/record_value.hpp runtime/float_text.hpp runtime/numeric.hpp runtime/data.hpp runtime/fast_codec.hpp runtime/paged_data.hpp runtime/parallel.hpp runtime/work_pool.hpp runtime/async_pool.hpp | $(RUNTIME)
+$(EMBED_LIB): runtime/embed.cpp runtime/embed.h runtime/register_vm.hpp $(SOURCES) runtime/vvm.hpp runtime/record_value.hpp runtime/float_text.hpp runtime/numeric.hpp runtime/data.hpp runtime/fast_codec.hpp runtime/paged_data.hpp runtime/parallel.hpp runtime/work_pool.hpp runtime/async_pool.hpp runtime/packed_kernels.hpp runtime/simd.hpp runtime/columnar.hpp runtime/parallel_packed.hpp | $(RUNTIME)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -fPIC -fvisibility=hidden $(EMBED_FLAG) runtime/embed.cpp $(SOURCES) -lz -lzstd $(LDFLAGS) -o $@
 
 $(RUNTIME)/test_embed: runtime/test_embed.c runtime/embed.h $(EMBED_LIB)
