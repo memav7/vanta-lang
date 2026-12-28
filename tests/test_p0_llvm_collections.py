@@ -1,4 +1,4 @@
-"""Bounded local LLVM native list arena and fail-closed scalar ABI."""
+"""Bounded LLVM native list arena and pointer-free collection ABI."""
 import platform
 import tempfile
 import unittest
@@ -141,10 +141,74 @@ class LLVMCollectionTests(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError,'step budget'):k.invoke(-7,steps=steps)
                 else:self.assertEqual(k.invoke(-7,steps=steps),expected)
 
+    def test_external_collection_roundtrip(self):
+        import math
+        k=self.kernel("""
+        fn pick(rows:List[List[Float]],i:Int)->List[Float]{return rows[i];}
+        fn hot(rows:List[List[Float]],i:Int)->List[List[Float]] {
+            return [pick(rows,i),[],pick(rows,0)];
+        }""",2)
+        self.assertEqual(k.parameter_types,("List[List[Float]]","Int"))
+        self.assertEqual(k.result_type,"List[List[Float]]")
+        result=k.invoke(((1.25,),(-0.0,2.5)),1)
+        self.assertEqual(result,[[-0.0,2.5],[],[1.25]])
+        self.assertEqual(math.copysign(1,result[0][0]),-1)
+        for args in (([["x"]],0),([[float("inf")]],0),([[True]],0),([[1]],0)):
+            with self.subTest(args=args),self.assertRaises(ValueError):k.invoke(*args)
+        with self.assertRaisesRegex(RuntimeError,"output cell limit"):
+            k.invoke([[1.25],[-0.0,2.5]],1,max_output_cells=6)
+        with self.assertRaisesRegex(RuntimeError,"index out of bounds"):k.invoke([],0)
+        with self.assertRaisesRegex(RuntimeError,"step budget"):k.invoke([[1.25]],0,steps=2)
+        # Arena and outputs are invocation-owned and never reused after an error.
+        self.assertEqual(k.invoke([[1.25]],0),[[1.25],[],[1.25]])
+
+    def test_external_raw_wire_rejects_invalid_inputs(self):
+        import ctypes as C
+        k=self.kernel("fn hot(x:List[Bool],n:Float)->List[Bool]{return x;}",2)
+        def raw(cells,*,fuel=1000000,cap=8,claimed=None):
+            data=(C.c_int64*len(cells))(*cells)
+            output=(C.c_int64*8)()
+            count=C.c_uint64(0)
+            code=k._call(fuel,data,len(cells) if claimed is None else claimed,
+                         output,cap,C.byref(count))
+            return code,count.value,list(output)[:count.value]
+        self.assertEqual(raw([2,0,1,0]),(0,3,[2,0,1]))
+        for cells in ([2,0,2,0],[3,0,1,0],[1,-1,0],[-1],[100001],[],
+                      [0,0,0],[0,0x7ff0000000000000],[0,0x7ff8000000000000]):
+            with self.subTest(cells=cells):self.assertEqual(raw(cells)[:2],(3,0))
+        self.assertEqual(raw([0,0],fuel=0)[:2],(3,0))
+        self.assertEqual(raw([0,0],claimed=2_000_000)[:2],(3,0))
+        self.assertEqual(raw([0,0],cap=2_000_000)[:2],(3,0))
+        self.assertEqual(raw([2,0,1,0],cap=2)[:2],(12,0))
+        self.assertEqual(raw([1,0,0]),(0,2,[1,0]))
+
+    def test_external_zero_arg_and_large_input(self):
+        k=self.kernel("fn hot()->List[Int]{return [1,2,3];}",0)
+        self.assertEqual(k.invoke(),[1,2,3])
+        k=self.kernel("fn hot(xs:List[Int])->Int{return len(xs)+xs[99999];}")
+        self.assertEqual(k.invoke([7]*100000),100007)
+        with self.assertRaises(ValueError):k.invoke([0]*100001)
+        with self.assertRaisesRegex(RuntimeError,"step budget"):k.invoke([7]*100000,steps=1000)
+        # Deep shapes are bounded by the frontend and native wire limits, and
+        # no pointer-bearing host handles are accepted.
+        k=self.kernel("fn hot(xs:List[List[Bool]])->Bool{return xs[0][0];}")
+        with self.assertRaises(ValueError):k.invoke([[1]])
+        self.assertIs(k.invoke([[True]]),True)
+
+    def test_external_arena_and_expansion_limits(self):
+        k=self.kernel("fn hot(xs:List[List[List[List[List[Int]]]]])->Int{return len(xs);}")
+        # The pointer-free wire fits, but arena header overhead exhausts
+        # eight MiB. Native decoder rejects before calling guest code.
+        with self.assertRaisesRegex(RuntimeError,"native list allocation budget"):
+            k.invoke([[[[[]]]]]*100000)
+        self.assertEqual(k.invoke([]),0)
+        k=self.kernel("fn hot(xs:List[Int])->List[List[Int]]{return [xs,xs,xs];}")
+        self.assertEqual(k.invoke([4,5],max_output_cells=10),[[4,5],[4,5],[4,5]])
+        with self.assertRaisesRegex(RuntimeError,"output cell limit"):
+            k.invoke([4,5],max_output_cells=9)
+
     def test_unsupported_boundary_and_operations(self):
         for source in (
-            'fn hot(xs:List[Int])->Int{return len(xs);}',
-            'fn hot(n:Int)->List[Int]{return [n];}',
             'fn hot(n:Int)->Bool{return [n]==[n];}',
             'fn hot(n:Int)->Int{return len(["unsupported"]);}',
         ):

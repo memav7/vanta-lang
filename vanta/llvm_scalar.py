@@ -551,6 +551,174 @@ def _emit_function(fn,states,peak,ids,inline,uses_arena):
         ir.append(f'  br label %p{pc+1}')
     return ir+['overflow:','  ret i32 1','exhausted:','  ret i32 2','zero:','  ret i32 4','nonfinite:','  ret i32 5','depth_limit:','  ret i32 6','stack_limit:','  ret i32 7','memory_limit:','  ret i32 9','index_error:','  ret i32 10','list_limit:','  ret i32 11','}']
 
+# Collection entry ABI uses bounded, pointer-free i64 cells. A scalar consumes
+# one cell; a list consumes a length cell followed by recursively encoded
+# elements. Only trusted native pointers to the input/output buffers cross the
+# machine ABI. All lengths, scalar encodings and exact input consumption are
+# validated natively before any guest function is called.
+MAX_ABI_CELLS=MAX_ARENA_CELLS
+
+def _type_id(t):
+    depth=0
+    while _inner_list(t) is not None:
+        t=_inner_list(t);depth+=1
+    return TYPES[t]+4*depth
+
+def _id_type(n):
+    if not 0<=n<4*17:raise ValueError("unsupported kernel signature")
+    depth,base=divmod(n,4)
+    return 'List['*depth+tuple(TYPES)[base]+']'*depth
+
+def _scalar_valid(t,v,tag):
+    if t=="Int":return [],"true"
+    if t=="Float":
+        return [f'  %{tag}_exp = and i64 {v}, 9218868437227405312',
+                f'  %{tag}_valid = icmp ne i64 %{tag}_exp, 9218868437227405312'],f'%{tag}_valid'
+    if t=="Bool":return [f'  %{tag}_valid = icmp ule i64 {v}, 1'],f'%{tag}_valid'
+    return [f'  %{tag}_valid = icmp eq i64 {v}, 0'],f'%{tag}_valid'
+
+_WIRE_IR="""define internal i32 @vanta_wire_read(ptr %buffer, i64 %size, ptr %pos, ptr %out) {
+entry:
+  %index = load i64, ptr %pos
+  %ok = icmp ult i64 %index, %size
+  br i1 %ok, label %read, label %bad
+read:
+  %addr = getelementptr i64, ptr %buffer, i64 %index
+  %value = load i64, ptr %addr
+  store i64 %value, ptr %out
+  %next = add i64 %index, 1
+  store i64 %next, ptr %pos
+  ret i32 0
+bad:
+  ret i32 3
+}
+define internal i32 @vanta_wire_write(ptr %buffer, i64 %size, ptr %pos, i64 %value) {
+entry:
+  %index = load i64, ptr %pos
+  %ok = icmp ult i64 %index, %size
+  br i1 %ok, label %write, label %bad
+write:
+  %addr = getelementptr i64, ptr %buffer, i64 %index
+  store i64 %value, ptr %addr
+  %next = add i64 %index, 1
+  store i64 %next, ptr %pos
+  ret i32 0
+bad:
+  ret i32 12
+}"""
+
+def _wire_decode(t):
+    key=_type_id(t);inner=_inner_list(t)
+    ir=[f'define internal i32 @vanta_decode_{key}(ptr %input, i64 %size, ptr %pos, ptr %arena, ptr %used, ptr %out) {{','entry:']
+    if inner is None:
+        ir+=['  %status = call i32 @vanta_wire_read(ptr %input, i64 %size, ptr %pos, ptr %out)',
+             '  %ok = icmp eq i32 %status, 0',
+             '  br i1 %ok, label %check, label %bad','check:',
+             '  %value = load i64, ptr %out']
+        valid_ir,valid=_scalar_valid(t,'%value','leaf')
+        return ir+valid_ir+[f'  br i1 {valid}, label %good, label %bad','good:','  ret i32 0','bad:','  ret i32 3','}']
+    ir+=['  %lentmp = alloca i64',
+         '  %status = call i32 @vanta_wire_read(ptr %input, i64 %size, ptr %pos, ptr %lentmp)',
+         '  %ok = icmp eq i32 %status, 0','  br i1 %ok, label %length, label %bad','length:',
+         '  %len = load i64, ptr %lentmp',f'  %bounded = icmp ule i64 %len, {MAX_LIST_ITEMS}',
+         # Each element needs >=1 cell, even an empty nested list. Avoid large
+         # reservations for a truncated wire buffer.
+         '  %readpos = load i64, ptr %pos','  %remaining = sub i64 %size, %readpos',
+         '  %fits = icmp ule i64 %len, %remaining','  %valid = and i1 %bounded, %fits',
+         '  br i1 %valid, label %allocate, label %bad','allocate:',
+         '  %offset = load i64, ptr %used','  %cells = add i64 %len, 2','  %next = add i64 %offset, %cells',
+         f'  %capacity = icmp ule i64 %next, {MAX_ARENA_CELLS}',
+         '  br i1 %capacity, label %init, label %memory','init:',
+         '  store i64 %next, ptr %used',
+         '  %list = getelementptr i64, ptr %arena, i64 %offset','  store i64 %len, ptr %list',
+         '  %data = getelementptr i64, ptr %list, i64 2','  br label %loop','loop:',
+         '  %i = phi i64 [0, %init], [%advance, %nextitem]',
+         '  %cost = phi i64 [1, %init], [%sum, %nextitem]',
+         '  %more = icmp ult i64 %i, %len','  br i1 %more, label %item, label %finish','item:',
+         '  %element = getelementptr i64, ptr %data, i64 %i',
+         f'  %child = call i32 @vanta_decode_{_type_id(inner)}(ptr %input, i64 %size, ptr %pos, ptr %arena, ptr %used, ptr %element)',
+         '  %childok = icmp eq i32 %child, 0','  br i1 %childok, label %nextitem, label %failed','nextitem:']
+    extra='1'
+    if _inner_list(inner) is not None:
+        ir+=['  %handle = load i64, ptr %element','  %childlist = inttoptr i64 %handle to ptr',
+             '  %costaddr = getelementptr i64, ptr %childlist, i64 1',
+             '  %subcost = load i64, ptr %costaddr']
+        extra='%subcost'
+    return ir+[f'  %sum = add i64 %cost, {extra}','  %advance = add i64 %i, 1','  br label %loop','finish:',
+               '  %costptr = getelementptr i64, ptr %list, i64 1',
+               '  %overflow = icmp ugt i64 %cost, 100000001',
+               '  %capped = select i1 %overflow, i64 100000001, i64 %cost',
+               '  store i64 %capped, ptr %costptr',
+               '  %result = ptrtoint ptr %list to i64','  store i64 %result, ptr %out','  ret i32 0',
+               'bad:','  ret i32 3','memory:','  ret i32 9','failed:','  ret i32 %child','}']
+
+def _wire_encode(t):
+    key=_type_id(t);inner=_inner_list(t)
+    ir=[f'define internal i32 @vanta_encode_{key}(ptr %output, i64 %size, ptr %pos, i64 %value) {{','entry:']
+    if inner is None:
+        return ir+['  %status = call i32 @vanta_wire_write(ptr %output, i64 %size, ptr %pos, i64 %value)',
+                   '  ret i32 %status','}']
+    return ir+['  %list = inttoptr i64 %value to ptr','  %len = load i64, ptr %list',
+               '  %status = call i32 @vanta_wire_write(ptr %output, i64 %size, ptr %pos, i64 %len)',
+               '  %ok = icmp eq i32 %status, 0','  br i1 %ok, label %init, label %bad','init:',
+               '  %data = getelementptr i64, ptr %list, i64 2','  br label %loop','loop:',
+               '  %i = phi i64 [0, %init], [%next, %advance]',
+               '  %more = icmp ult i64 %i, %len','  br i1 %more, label %item, label %finish','item:',
+               '  %element = getelementptr i64, ptr %data, i64 %i','  %child = load i64, ptr %element',
+               f'  %result = call i32 @vanta_encode_{_type_id(inner)}(ptr %output, i64 %size, ptr %pos, i64 %child)',
+               '  %wrote = icmp eq i32 %result, 0','  br i1 %wrote, label %advance, label %bad','advance:',
+               '  %next = add i64 %i, 1','  br label %loop','finish:','  ret i32 0','bad:','  ret i32 12','}']
+
+def _collection_wrapper(entry):
+    argc=len(entry.params)
+    def shapes(types):
+        found=set()
+        for t in types:
+            while t is not None:
+                found.add(t);t=_inner_list(t)
+        return sorted(found,key=_type_id)
+    ir=[_WIRE_IR]
+    for t in shapes(entry.params):ir.extend(_wire_decode(t))
+    for t in shapes([entry.result]):ir.extend(_wire_encode(t))
+    ir += ['define i32 @vanta_collection(i64 %fuel, ptr %input, i64 %incells, ptr %output, i64 %outcapacity, ptr %outcells) {',
+           'entry:',
+           '  %remaining = alloca i64','  %used = alloca i64','  %inpos = alloca i64',
+           '  %outpos = alloca i64','  %result = alloca i64','  %status = alloca i32',
+           *(f'  %arg{i} = alloca i64' for i in range(argc)),
+           '  %goodfuel = icmp ule i64 %fuel, 100000000','  %positive = icmp ugt i64 %fuel, 0',
+           f'  %goodin = icmp ule i64 %incells, {MAX_ABI_CELLS}',f'  %goodout = icmp ule i64 %outcapacity, {MAX_ABI_CELLS}',
+           '  %inptr = icmp ne ptr %input, null','  %noinput = icmp eq i64 %incells, 0',
+           '  %inputok = or i1 %inptr, %noinput','  %outputok = icmp ne ptr %output, null',
+           '  %countok = icmp ne ptr %outcells, null',
+           '  %ok1 = and i1 %goodfuel, %positive','  %ok2 = and i1 %goodin, %goodout',
+           '  %ok3 = and i1 %inputok, %outputok','  %ok4 = and i1 %ok1, %ok2',
+           '  %ok5 = and i1 %ok3, %countok','  %ok = and i1 %ok4, %ok5',
+           '  br i1 %ok, label %allocate, label %invalid','allocate:',
+           '  store i64 0, ptr %outcells',
+           f'  %arena = call ptr @malloc(i64 {MAX_ARENA_CELLS*8})','  %allocated = icmp ne ptr %arena, null',
+           '  br i1 %allocated, label %decode, label %memory','decode:',
+           '  store i64 0, ptr %inpos','  store i64 0, ptr %used','  store i64 %fuel, ptr %remaining']
+    for i,t in enumerate(entry.params):
+        ir += [f'  %decode{i} = call i32 @vanta_decode_{_type_id(t)}(ptr %input, i64 %incells, ptr %inpos, ptr %arena, ptr %used, ptr %arg{i})',
+               f'  store i32 %decode{i}, ptr %status',f'  %decoded{i} = icmp eq i32 %decode{i}, 0',
+               f'  br i1 %decoded{i}, label %d{i}, label %cleanup',f'd{i}:']
+    ir += ['  %consumed = load i64, ptr %inpos','  %exact = icmp eq i64 %consumed, %incells',
+           '  store i32 3, ptr %status','  br i1 %exact, label %run, label %cleanup','run:',
+           *(f'  %value{i} = load i64, ptr %arg{i}' for i in range(argc)),
+           '  %guest = call i32 @vanta_guest0(ptr %remaining, i32 0, i32 0, ptr %result, ptr %arena, ptr %used'+
+           ''.join(f', i64 %value{i}' for i in range(argc))+')',
+           '  store i32 %guest, ptr %status','  %success = icmp eq i32 %guest, 0',
+           '  br i1 %success, label %encode, label %cleanup','encode:',
+           '  store i64 0, ptr %outpos','  %retvalue = load i64, ptr %result',
+           f'  %encoded = call i32 @vanta_encode_{_type_id(entry.result)}(ptr %output, i64 %outcapacity, ptr %outpos, i64 %retvalue)',
+           '  store i32 %encoded, ptr %status','  %wrote = icmp eq i32 %encoded, 0',
+           '  br i1 %wrote, label %commit, label %cleanup','commit:',
+           '  %written = load i64, ptr %outpos','  store i64 %written, ptr %outcells',
+           '  br label %cleanup','cleanup:','  call void @free(ptr %arena)',
+           '  %code = load i32, ptr %status','  ret i32 %code',
+           'invalid:','  ret i32 3','memory:','  ret i32 9','}']
+    return ir
+
 def emit_ir(source,function):
     functions=_functions(source,function);q=deque([function]);analysis={};total=0
     while q:
@@ -563,9 +731,8 @@ def emit_ir(source,function):
         q.extend(c for c in analysis[name][2] if c not in analysis)
     ids={name:i for i,name in enumerate(analysis)}
     entry=functions[function];argc=len(entry.params)
-    if any(t not in TYPES for t in (*entry.params,entry.result)):
-        raise CompileError("LLVM host ABI requires scalar entry signature")
-    uses_arena=any(functions[n].code[pc][0] in ('LIST','LISTFLAT') for n,(states,_,_) in analysis.items() for pc in states)
+    collection_abi=any(_inner_list(t) is not None for t in (*entry.params,entry.result))
+    uses_arena=collection_abi or any(functions[n].code[pc][0] in ('LIST','LISTFLAT') for n,(states,_,_) in analysis.items() for pc in states)
     ir=['; Checked scalar LLVM native lowering',
         *(f'declare {{ i64, i1 }} @llvm.{op}.with.overflow.i64(i64, i64)' for op in ARITH.values()),
         'declare i64 @llvm.ctlz.i64(i64, i1 immarg)',
@@ -576,39 +743,42 @@ def emit_ir(source,function):
     # Preserve the existing machine ABI: i64 cells. Float cells are raw
     # binary64 bits; Bool cells are 0/1; Unit is 0. Metadata is exported for
     # the host wrapper. Validate raw foreign input before invoking the guest.
-    ir += ['define i32 @vanta_scalar(i64 %fuel, ptr %out'+''.join(f', i64 %arg{i}' for i in range(argc))+') {',
-           'entry:','  %remaining = alloca i64','  %goodfuel = icmp ule i64 %fuel, 100000000',
-           '  %positive = icmp ugt i64 %fuel, 0','  %nonnull = icmp ne ptr %out, null',
-           '  %valid1 = and i1 %goodfuel, %positive','  %valid2 = and i1 %valid1, %nonnull']
-    valid='%valid2'
-    for i,t in enumerate(entry.params):
-        if t=="Int":continue
-        if t=="Float":
-            ir += [f'  %argexp{i} = and i64 %arg{i}, 9218868437227405312',
-                   f'  %argok{i} = icmp ne i64 %argexp{i}, 9218868437227405312']
-        elif t=="Bool":ir.append(f'  %argok{i} = icmp ule i64 %arg{i}, 1')
-        else:ir.append(f'  %argok{i} = icmp eq i64 %arg{i}, 0')
-        ir.append(f'  %argvalid{i} = and i1 {valid}, %argok{i}');valid=f'%argvalid{i}'
-    ir += [f'  br i1 {valid}, label %start, label %invalid','start:',
-           '  store i64 %fuel, ptr %remaining']
-    if uses_arena:
-        ir += ['  %used = alloca i64',
-               f'  %arena = call ptr @malloc(i64 {MAX_ARENA_CELLS*8})',
-               '  %arenaok = icmp ne ptr %arena, null',
-               '  br i1 %arenaok, label %arena_ok, label %arena_error',
-               'arena_error:', '  ret i32 9','arena_ok:',
-               '  store i64 0, ptr %used']
-    ir += ['  %status = call i32 @vanta_guest0(ptr %remaining, i32 0, i32 0, ptr %out'+
-           (', ptr %arena, ptr %used' if uses_arena else '')+''.join(f', i64 %arg{i}' for i in range(argc))+')']
-    if uses_arena:ir.append('  call void @free(ptr %arena)')
-    ir += ['  ret i32 %status','invalid:','  ret i32 3','}',
-           f'define i32 @vanta_scalar_arity() {{ ret i32 {argc} }}',
-           f'define i32 @vanta_scalar_result_type() {{ ret i32 {TYPES[entry.result]} }}',
+    if collection_abi:
+        ir.extend(_collection_wrapper(entry))
+    else:
+        ir += ['define i32 @vanta_scalar(i64 %fuel, ptr %out'+''.join(f', i64 %arg{i}' for i in range(argc))+') {',
+               'entry:','  %remaining = alloca i64','  %goodfuel = icmp ule i64 %fuel, 100000000',
+               '  %positive = icmp ugt i64 %fuel, 0','  %nonnull = icmp ne ptr %out, null',
+               '  %valid1 = and i1 %goodfuel, %positive','  %valid2 = and i1 %valid1, %nonnull']
+        valid='%valid2'
+        for i,t in enumerate(entry.params):
+            if t=="Int":continue
+            if t=="Float":
+                ir += [f'  %argexp{i} = and i64 %arg{i}, 9218868437227405312',
+                       f'  %argok{i} = icmp ne i64 %argexp{i}, 9218868437227405312']
+            elif t=="Bool":ir.append(f'  %argok{i} = icmp ule i64 %arg{i}, 1')
+            else:ir.append(f'  %argok{i} = icmp eq i64 %arg{i}, 0')
+            ir.append(f'  %argvalid{i} = and i1 {valid}, %argok{i}');valid=f'%argvalid{i}'
+        ir += [f'  br i1 {valid}, label %start, label %invalid','start:',
+               '  store i64 %fuel, ptr %remaining']
+        if uses_arena:
+            ir += ['  %used = alloca i64',
+                   f'  %arena = call ptr @malloc(i64 {MAX_ARENA_CELLS*8})',
+                   '  %arenaok = icmp ne ptr %arena, null',
+                   '  br i1 %arenaok, label %arena_ok, label %arena_error',
+                   'arena_error:', '  ret i32 9','arena_ok:',
+                   '  store i64 0, ptr %used']
+        ir += ['  %status = call i32 @vanta_guest0(ptr %remaining, i32 0, i32 0, ptr %out'+
+               (', ptr %arena, ptr %used' if uses_arena else '')+''.join(f', i64 %arg{i}' for i in range(argc))+')']
+        if uses_arena:ir.append('  call void @free(ptr %arena)')
+        ir += ['  ret i32 %status','invalid:','  ret i32 3','}']
+    ir += [           f'define i32 @vanta_scalar_arity() {{ ret i32 {argc} }}',
+           f'define i32 @vanta_scalar_result_type() {{ ret i32 {_type_id(entry.result)} }}',
            'define i32 @vanta_scalar_param_type(i32 %index) {','entry:',
            '  switch i32 %index, label %invalid [']
     ir += [f'    i32 {i}, label %p{i}' for i in range(argc)]
     ir += ['  ]']
-    for i,t in enumerate(entry.params):ir += [f'p{i}:',f'  ret i32 {TYPES[t]}']
+    for i,t in enumerate(entry.params):ir += [f'p{i}:',f'  ret i32 {_type_id(t)}']
     ir += ['invalid:','  ret i32 -1','}']
     return "\n".join(ir)+"\n"
 
@@ -702,13 +872,18 @@ class Kernel:
         if param_metadata:
             type_at=self._lib.vanta_scalar_param_type;type_at.argtypes=[C.c_int32];type_at.restype=C.c_int32
             result_type=self._lib.vanta_scalar_result_type;result_type.argtypes=[];result_type.restype=C.c_int32
-            ids={v:k for k,v in TYPES.items()}
-            try:self.parameter_types=tuple(ids[type_at(i)] for i in range(argc));self.result_type=ids[result_type()]
-            except KeyError:raise ValueError("unsupported kernel signature") from None
+            self.parameter_types=tuple(_id_type(type_at(i)) for i in range(argc))
+            self.result_type=_id_type(result_type())
         else:
             self.parameter_types=("Int",)*argc;self.result_type="Int"
-        self._call=self._lib.vanta_scalar
-        self._call.argtypes=[C.c_uint64,C.POINTER(C.c_int64)]+[C.c_int64]*argc
+        self.collection_abi=any(_inner_list(t) is not None for t in (*self.parameter_types,self.result_type))
+        if self.collection_abi:
+            self._call=self._lib.vanta_collection
+            self._call.argtypes=[C.c_uint64,C.POINTER(C.c_int64),C.c_uint64,
+                                 C.POINTER(C.c_int64),C.c_uint64,C.POINTER(C.c_uint64)]
+        else:
+            self._call=self._lib.vanta_scalar
+            self._call.argtypes=[C.c_uint64,C.POINTER(C.c_int64)]+[C.c_int64]*argc
         self._call.restype=C.c_int32
 
     @staticmethod
@@ -719,16 +894,65 @@ class Kernel:
         if typ=="Unit" and value is None:return 0
         raise ValueError("invalid scalar kernel argument")
 
-    def invoke(self,*args,steps=1_000_000):
-        if type(steps) is not int or not 1<=steps<=100_000_000 or len(args)!=self.argc:
-            raise ValueError("invalid scalar kernel arguments or steps")
-        encoded=[self._encode(v,t) for v,t in zip(args,self.parameter_types)]
-        out=C.c_int64();status=self._call(steps,C.byref(out),*encoded)
+    @staticmethod
+    def _decode(value,typ):
+        if typ=="Float":return _float(value)
+        if typ=="Bool":return bool(value)
+        if typ=="Unit":return None
+        return value
+
+    @classmethod
+    def _wire_arg(cls,value,typ,cells):
+        if len(cells)>=MAX_ABI_CELLS:raise ValueError("collection input cell limit exceeded")
+        inner=_inner_list(typ)
+        if inner is None:
+            cells.append(cls._encode(value,typ));return
+        if type(value) not in (list,tuple) or len(value)>MAX_LIST_ITEMS:
+            raise ValueError("invalid collection kernel argument or list length")
+        cells.append(len(value))
+        for element in value:cls._wire_arg(element,inner,cells)
+
+    @classmethod
+    def _wire_result(cls,buffer,length,pos,typ):
+        if pos>=length:raise RuntimeError("invalid collection result metadata")
+        cell=buffer[pos];pos+=1
+        inner=_inner_list(typ)
+        if inner is None:return cls._decode(cell,typ),pos
+        if not 0<=cell<=MAX_LIST_ITEMS or cell>length-pos:
+            raise RuntimeError("invalid collection result length")
+        values=[]
+        for _ in range(cell):
+            value,pos=cls._wire_result(buffer,length,pos,inner)
+            values.append(value)
+        return values,pos
+
+    @staticmethod
+    def _check_status(status):
         if status:
             raise RuntimeError({1:"integer overflow",2:"execution step budget exceeded",
                                 3:"invalid kernel input",4:"division by zero",5:"non-finite floating-point result",
-                                6:"call depth limit exceeded",7:"operand stack limit exceeded",8:"uncaught guest exception",9:"native list allocation budget exceeded",10:"list index out of bounds",11:"collection length limit exceeded"}.get(status,"kernel execution failed"))
-        if self.result_type=="Float":return _float(out.value)
-        if self.result_type=="Bool":return bool(out.value)
-        if self.result_type=="Unit":return None
-        return out.value
+                                6:"call depth limit exceeded",7:"operand stack limit exceeded",8:"uncaught guest exception",
+                                9:"native list allocation budget exceeded",10:"list index out of bounds",
+                                11:"collection length limit exceeded",12:"collection output cell limit exceeded"}.get(status,"kernel execution failed"))
+
+    def invoke(self,*args,steps=1_000_000,max_output_cells=None):
+        if type(steps) is not int or not 1<=steps<=100_000_000 or len(args)!=self.argc:
+            raise ValueError("invalid scalar kernel arguments or steps")
+        if self.collection_abi:
+            if max_output_cells is None:max_output_cells=MAX_ABI_CELLS if _inner_list(self.result_type) is not None else 1
+            if type(max_output_cells) is not int or not 1<=max_output_cells<=MAX_ABI_CELLS:
+                raise ValueError("invalid collection output cell limit")
+            cells=[]
+            for v,t in zip(args,self.parameter_types):self._wire_arg(v,t,cells)
+            encoded=(C.c_int64*len(cells))(*cells)
+            output=(C.c_int64*max_output_cells)()
+            count=C.c_uint64()
+            self._check_status(self._call(steps,encoded,len(cells),output,max_output_cells,C.byref(count)))
+            if not 0<count.value<=max_output_cells:raise RuntimeError("invalid collection result metadata")
+            result,pos=self._wire_result(output,count.value,0,self.result_type)
+            if pos!=count.value:raise RuntimeError("invalid trailing collection result cells")
+            return result
+        if max_output_cells is not None:raise ValueError("output cell limit is for collection ABI only")
+        encoded=[self._encode(v,t) for v,t in zip(args,self.parameter_types)]
+        out=C.c_int64();self._check_status(self._call(steps,C.byref(out),*encoded))
+        return self._decode(out.value,self.result_type)
