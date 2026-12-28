@@ -87,7 +87,7 @@ class StructuredV8(unittest.TestCase):
         self.assertEqual(execute(src),"4\ntrue\n")
         for text in ('fn id[T](x:T)->T{return x;} fn main(){print(id[Int](false));}',
                      'fn id[T](x:T)->T{return x;} fn main(){print(id[Unit]("bad"));}',
-                     'fn id[T](x:T)->T{return x;} fn main(){print(id(1));}',
+                     'fn id[T](x:T)->T{return x;} fn main(){print(id([]));}',
                      'fn id[T](x:T)->T{return x+1;} fn main(){}',
                      'fn id[T](x:List[Option[List[T]]])->Int{return len(x);} fn main(){}'):
             with self.subTest(text=text),self.assertRaises(VantaError):

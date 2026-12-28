@@ -16,6 +16,7 @@ record Box[T:Data] { value:T }
 record Envelope[T:Data] { box:Box[T] }
 fn unbox[T:Data](a:Box[T])->T {return a.value;}
 fn identity[T:Rows](x:T)->T {return x;}
+fn scalar[T](x:T)->T {return x;}
 fn main(){
  let p=Box[Person](Person(7));
  print(unbox(p).age);
@@ -24,9 +25,10 @@ fn main(){
  print(identity[List[List[Int]]]([[5]])[0][0]);
  let e:Envelope[Int]=Envelope[Int](Box[Int](3));
  print(e.box.value);
+ print(scalar(6));
 }
 """
-EXPECTED="7\n42\n9\n5\n3\n"
+EXPECTED="7\n42\n9\n5\n3\n6\n"
 VM=Path(__file__).resolve().parents[1]/"runtime/build/vvm"
 
 class NominalGenerics(unittest.TestCase):
