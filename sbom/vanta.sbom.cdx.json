@@ -699,7 +699,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "471abfaea8cd1abf60ba9e8fc6224f2bbb68f3dfea4b801b00d090ee842cd8b1"
+          "content": "1289abc385fc5ad09c3279899a0b9647797253d3601c3bc36d40866fdce0d70e"
         }
       ],
       "name": "docs/DEVELOPER-PREVIEW.md",
@@ -743,7 +743,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "3311c5ef999643abd848664df338bfcd80f06a1b215dda0ba712ee5bc9c72624"
+          "content": "13513b19f401df3a78ff79c860f99353424eb778b9426caf29eea6c374f140dc"
         }
       ],
       "name": "docs/GA-RELEASE-CHECKLIST.md",
@@ -831,7 +831,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "9224183bd0a0380cd367fe332036bcab7d2281fa607b44652c16bfb9562d412f"
+          "content": "10966bdb94c35b12eb41ce4ad05df3ab05fe43e8e79b56c6a81cfb855d22e58a"
         }
       ],
       "name": "docs/RELEASE-1.0.0.md",

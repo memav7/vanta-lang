@@ -27,6 +27,9 @@ This writes `dist/vanta-1.0.0-devpreview-<os>-<arch>.tar.gz` and a `.sha256`
 file. It then extracts the archive to a scratch directory and runs the
 self-test against the extracted copy.
 
+The first CI-built preview comes from commit `52b1dde` in
+[run 52331129718](https://github.com/memav7/vanta-lang/actions/runs/52331129718), which passed every job on all four platforms.
+
 ## Requirements
 
 | Needed for | Linux (Debian/Ubuntu) | macOS (Homebrew) |

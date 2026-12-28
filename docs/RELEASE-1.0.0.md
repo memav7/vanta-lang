@@ -58,10 +58,29 @@ skips, all 17 native suites (VVM execution: 64 checks) and the portability
 regressions passed. The GCC address and undefined-behaviour sanitizer run
 passed, and the changed VVM sources build cleanly under clang with
 `-Werror`. The developer preview bundle passed its 26-check self-test after
-extraction. The clang sanitizer job, verifier fuzzing and the macOS and ARM64
-runners have not yet run on this commit; public CI must pass on the exact
-commit. No new runtime performance or independent security certification is
-asserted.
+extraction.
+
+Public CI then passed all 12 jobs on commit
+`52b1ddeddcc036f4391b92934b45d8391e569a3a` in GitHub Actions run 52331129718
+(https://github.com/memav7/vanta-lang/actions/runs/52331129718), attempt 2:
+
+- Linux x86-64, Linux ARM64, macOS ARM64 and macOS Intel each passed all
+  214 Python tests with no skips, including the optional BSON and DuckDB
+  driver tests, plus the native and portability suites. The SIMD backends
+  exercised were AVX2, NEON and scalar.
+- The GCC and Clang address and undefined-behaviour sanitizer jobs passed,
+  including the 64 VVM execution checks. The verifier completed 100,000
+  libFuzzer iterations.
+- The source archive was attested with Sigstore build provenance:
+  `vanta-source.zip` sha256
+  `2332933a0f5c8e7c377a252dee44f126d08e11b713ed9c845c2f0c5b98f27db8`.
+- Developer preview bundles for all four platforms were built, passed their
+  26-check self-test after extraction, and were uploaded as workflow
+  artifacts.
+
+On the first attempt, both macOS jobs were cancelled before a runner was
+assigned. Only those jobs were re-run, without changes. No new runtime
+performance or independent security certification is asserted.
 
 This is a version promotion build, not a declaration of independent security
 certification. The exact 1.0.0 commit must pass public CI and artifact provenance
