@@ -186,6 +186,14 @@ class _LowerFunction:
             slot = self.slot()
             self.scopes[-1][name] = slot
             self.emit("STORE", slot)
+        elif kind == "async_scope":
+            self.expression(stmt.expr.children[0])
+            self.emit("ASYNCBEGIN", stmt.expr.value)
+            self.block(stmt.body)
+            self.emit("ASYNCEND")
+            slot = self.slot()
+            self.scopes[-1][stmt.value] = slot
+            self.emit("STORE", slot)
         elif kind == "assign":
             self.expression(stmt.expr)
             self.emit("STORE", self.lookup(stmt.value))
@@ -404,8 +412,10 @@ class _LowerFunction:
             height = depths[pc]
             if op.startswith("PUSH") or op == "LOAD":
                 pops, pushes = 0, 1
-            elif op in ("STORE", "POP", "RET", "JF", "JT", "THROW"):
+            elif op in ("STORE", "POP", "RET", "JF", "JT", "THROW", "ASYNCBEGIN"):
                 pops, pushes = 1, 0
+            elif op == "ASYNCEND":
+                pops, pushes = 0, 1
             elif op in ("JMP","TRY","ENDTRY"):
                 pops, pushes = 0, 0
             elif op in ("LIST", "LISTFLAT"):

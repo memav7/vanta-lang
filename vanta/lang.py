@@ -209,6 +209,15 @@ class Parser:
             annotation = self.type_name() if self.accept(":") else None
             self.need("=")
             return Stmt(token.kind, token, (name.value, annotation), self.expression())
+        if self.accept("async"):
+            name = self.need("id")
+            self.need("=")
+            callee = self.need("id")
+            self.need("(")
+            values = self.expression()
+            self.need(")")
+            return Stmt("async_scope", token, name.value,
+                        Expr("async_map", token, callee.value, (values,)), self.block())
         if self.accept("throw"):
             return Stmt("throw", token, expr=self.expression())
         if self.accept("try"):
@@ -455,6 +464,7 @@ class Checker:
         self.types = set(_BASE)
         self.scopes: list[dict[str, Binding]] = []
         self.result = "Unit"
+        self.async_active = False
         for name, native in natives.items():
             if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) or name in _KEYWORDS | _BUILTINS:
                 raise TypeError(f"invalid or reserved native name {name!r}")
@@ -509,6 +519,7 @@ class Checker:
                 self.valid_type(t, fn.token)
         for fn in self.funcs.values():
             self.result = fn.result
+            self.async_active = False
             self.scopes = [{n: Binding(t, False) for n, t in fn.params}]
             returns = self.block(fn.body, scoped=False)
             if fn.result != "Unit" and not returns:
@@ -585,6 +596,18 @@ class Checker:
             elif actual == "List[?]":
                 self.err(t, "empty list requires a type annotation")
             self.bind(name, annotation or actual, stmt.kind == "var", t)
+        elif stmt.kind == "async_scope":
+            # The bounded lexical continuation is always joined before its
+            # immutable result becomes visible. No handle escapes the frame.
+            if self.async_active or getattr(self, "exception_depth", 0):
+                self.err(t, "nested async scopes or async inside protected blocks are prohibited")
+            self.require(self.expression(stmt.expr), "List[Int]", t)
+            self.async_active = True
+            try:
+                self.block(stmt.body)
+            finally:
+                self.async_active = False
+            self.bind(stmt.value, "List[Int]", False, t)
         elif stmt.kind == "assign":
             binding = self.lookup(stmt.value, t)
             if _credential_name(stmt.value) and stmt.expr.kind == "literal" and type(stmt.expr.value) is str:
@@ -598,6 +621,8 @@ class Checker:
             self.require(self.expression(stmt.expr), "Int", t)
             return True
         elif stmt.kind == "try":
+            if self.async_active:
+                self.err(t, "exception handlers within async scope are prohibited")
             body_returns=self.protected_block(stmt.body,t)
             self.scopes.append({stmt.value: Binding("Int", False)})
             try:
@@ -606,10 +631,14 @@ class Checker:
                 self.scopes.pop()
             return body_returns and catch_returns
         elif stmt.kind == "finally":
+            if self.async_active:
+                self.err(t, "exception handlers within async scope are prohibited")
             body_returns=self.protected_block(stmt.body,t)
             cleanup_returns=self.block(stmt.alternate)
             return body_returns or cleanup_returns
         elif stmt.kind == "return":
+            if self.async_active:
+                self.err(t, "return before async scope joins is prohibited")
             actual = self.expression(stmt.expr, self.result) if stmt.expr else "Unit"
             self.require(actual, self.result, t)
             return True
@@ -651,6 +680,8 @@ class Checker:
                 self.require(self.expression(e, elt), elt, e.token)
             return f"List[{elt}]"
         if kind == "async_map":
+            if self.async_active:
+                self.err(t, "nested async work is prohibited")
             fn = self.funcs.get(expr.value)
             if fn is None or tuple(t for _, t in fn.params) != ("Int",) or fn.result != "Int":
                 self.err(t, "async target requires a guest Int -> Int function")
@@ -865,6 +896,11 @@ class Interpreter:
         self.tick(stmt.token)
         if stmt.kind in ("let", "var"):
             self.scopes[-1][stmt.value[0]] = self.expression(stmt.expr)
+        elif stmt.kind == "async_scope":
+            self.tick(stmt.expr.token)
+            with self.start_async(stmt.expr) as batch:
+                self.block(stmt.body)
+                self.scopes[-1][stmt.value] = self.join_async(batch)
         elif stmt.kind == "assign":
             val = self.expression(stmt.expr)
             for scope in reversed(self.scopes):
@@ -910,6 +946,39 @@ class Interpreter:
                 finally:
                     self.scopes.pop()
 
+    def start_async(self, expr: Expr):
+        from io import StringIO
+        from .async_batch import Batch, AdmissionError
+        items = self.expression(expr.children[0])
+        if len(items) > 32:
+            raise RuntimeError("async batch exceeds 32 jobs")
+        share = self.remaining // (2 * len(items)) if items else 0
+        if items and not share:
+            raise RuntimeError("insufficient async execution budget")
+        self.remaining -= share * len(items)
+        depth = self.depth
+        funcs = self.funcs
+        target = expr.value
+
+        def worker(item, cancelled):
+            child = Interpreter(funcs, {}, StringIO(), share)
+            child.depth = depth
+            child.cancel = cancelled
+            return child.call(target, [item])
+
+        try:
+            return Batch(items, worker)
+        except AdmissionError as exc:
+            raise RuntimeError(str(exc)) from None
+        except Exception:
+            raise RuntimeError("async scheduler admission failed") from None
+
+    def join_async(self, batch):
+        try:
+            return batch.join()
+        except Exception:
+            raise RuntimeError("async task failed") from None
+
     def expression(self, expr: Expr):
         self.tick(expr.token)
         kind = expr.kind
@@ -926,36 +995,8 @@ class Interpreter:
                 raise RuntimeError(f"{expr.token.location()}: list index out of bounds")
             return items[index]
         if kind == "async_map":
-            items = self.expression(expr.children[0])
-            if len(items) > 32:
-                raise RuntimeError("async batch exceeds 32 jobs")
-            if not items:
-                return ()
-            from concurrent.futures import ThreadPoolExecutor
-            from io import StringIO
-            from threading import Event
-            share = self.remaining // (2 * len(items))
-            if share == 0:
-                raise RuntimeError("insufficient async execution budget")
-            self.remaining -= share * len(items)
-            cancelled = Event()
-            def worker(item):
-                if cancelled.is_set():
-                    raise RuntimeError("async task cancelled")
-                child = Interpreter(self.funcs, {}, StringIO(), share)
-                child.depth = self.depth
-                child.cancel = cancelled
-                try:
-                    return child.call(expr.value, [item])
-                except Exception:
-                    cancelled.set()
-                    raise
-            # No child can spawn a nested batch or escape the joined scope.
-            try:
-                with ThreadPoolExecutor(max_workers=min(4, len(items))) as pool:
-                    return tuple(pool.map(worker, items))
-            except Exception:
-                raise RuntimeError("async task failed") from None
+            with self.start_async(expr) as batch:
+                return self.join_async(batch)
         if kind == "call":
             return self.call(expr.value, [self.expression(child) for child in expr.children])
         if kind == "unary":

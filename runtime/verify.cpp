@@ -189,13 +189,14 @@ StackEffect inspect(const Program& program, const Function& fn, const Instr& ins
         if (num(args[0]) >= fn.code.size()) bad("jump target out of range");
         return {op == "JMP" ? 0u : 1u, 0};
     }
-    if (op == "ASYNCMAP") {
+    if (op == "ASYNCMAP" || op == "ASYNCBEGIN") {
         exact(1);
         auto target=program.functions.find(args[0]);
         if(target==program.functions.end() || target->second.params!=std::vector<std::string>{"Int"} ||
            target->second.result!="Int") bad("async target requires guest Int -> Int");
-        return {1,1};
+        return {1,op=="ASYNCMAP"?1u:0u};
     }
+    if (op == "ASYNCEND") { exact(0); return {0,1}; }
     if (op == "CALL") {
         exact(2);
         if (!identifier(args[0])) bad("invalid callee name");
@@ -271,6 +272,7 @@ struct State {
     std::vector<Type> locals;
     std::vector<unsigned char> initialized;
     std::vector<std::size_t> handlers;
+    bool async_active=false;
 };
 constexpr std::size_t MaxAnalysisCells=2'000'000; // ~64 MiB of type cells
 constexpr std::size_t MaxAnalysisWork=20'000'000;
@@ -309,6 +311,7 @@ void check_function(const Program& prog, const Function& fn, std::size_t& budget
         }else{
             auto& old=*states[pc];
             if(old.handlers!=incoming.handlers)bad("inconsistent exception handlers at control-flow join");
+            if(old.async_active!=incoming.async_active)bad("inconsistent async scope at control-flow join");
             if(old.stack.size()!=incoming.stack.size())bad("inconsistent stack height at control-flow join");
             for(std::size_t i=0;i<old.stack.size();++i){
                 auto t=old.stack[i]|incoming.stack[i];if(t!=old.stack[i]){changed=true;old.stack[i]=t;}
@@ -408,7 +411,7 @@ void check_function(const Program& prog, const Function& fn, std::size_t& budget
                 if(!scalar_only(pop(),Bool))bad("conditional jump requires Bool");
                 enqueue(num(ins.args[0]),state);enqueue(pc+1,state);break;
             }else if(op=="TRY"){
-                if(h!=0||state.handlers.size()>=32)bad("invalid exception handler stack");
+                if(h!=0||state.handlers.size()>=32||state.async_active)bad("invalid exception handler stack");
                 state.handlers.push_back(num(ins.args[0]));
                 // Conservative entry edge: handlers may not depend on
                 // initialization that occurs only in the protected region.
@@ -419,8 +422,16 @@ void check_function(const Program& prog, const Function& fn, std::size_t& budget
             }else if(op=="THROW"){
                 if(!scalar_only(pop(),Int))bad("throw requires Int");
                 exceptional();break;
-            }else if(op=="ASYNCMAP"){
+            }else if(op=="ASYNCMAP"||op=="ASYNCBEGIN"){
+                if(state.async_active)bad("nested async scope");
                 if(!assignable(pop(),from_name("List[Int]")))bad("async input must be List[Int]");
+                if(op=="ASYNCBEGIN"){
+                    if(h!=1||!state.handlers.empty())bad("invalid async scope entry");
+                    state.async_active=true;
+                }else push(from_name("List[Int]"));
+            }else if(op=="ASYNCEND"){
+                if(h||!state.async_active)bad("invalid async scope join");
+                state.async_active=false;
                 push(from_name("List[Int]"));
             }else if(op=="CALL"){
                 auto f=prog.functions.find(ins.args[0]);
@@ -433,7 +444,7 @@ void check_function(const Program& prog, const Function& fn, std::size_t& budget
                 if(!spec)exceptional();
                 push(from_name(spec?spec->result:std::string_view(f->second.result)));
             }else if(op=="RET"){
-                if(h!=1)bad("RET must consume exactly one stack value");
+                if(h!=1||state.async_active)bad("RET must consume exactly one stack value and join async scope");
                 if(!assignable(pop(),from_name(fn.result)))bad("function result type mismatch");
                 break;
             }else if(op=="PRINT"){
@@ -500,12 +511,12 @@ void verify(const Program& program) {
     std::set<std::string> pending,seen;
     for(const auto& pair:program.functions)
         for(const auto& ins:pair.second.code)
-            if(ins.op=="ASYNCMAP")pending.insert(ins.args[0]);
+            if(ins.op=="ASYNCMAP"||ins.op=="ASYNCBEGIN")pending.insert(ins.args[0]);
     while(!pending.empty()){
         auto it=pending.begin();auto name=*it;pending.erase(it);
         if(!seen.insert(name).second)continue;
         for(const auto& ins:program.functions.at(name).code){
-            if(ins.op=="ASYNCMAP"||ins.op=="PRINT"||ins.op=="UNTRUST")
+            if(ins.op=="ASYNCMAP"||ins.op=="ASYNCBEGIN"||ins.op=="ASYNCEND"||ins.op=="PRINT"||ins.op=="UNTRUST")
                 bad("async worker must not dispatch or perform I/O");
             if(ins.op=="CALL"){
                 if(!program.functions.count(ins.args[0]))

@@ -2,6 +2,7 @@
 // Checked, narrowly scoped support for the experimental AOT source backend.
 // Trusted host/compiler only; not a sandbox, no general allocation accounting.
 #include "parallel.hpp"
+#include "async_pool.hpp"
 #include "numeric.hpp"
 #include "float_text.hpp"
 #include "data.hpp"
@@ -160,33 +161,42 @@ inline L topInts(const L& v,I k){bound(v);need(k>=0&&k<=100000,"top-k budget exc
 // The source checker proves the target is deterministic guest-only code
 // with no native, I/O or nested async calls. AOT has the same trusted-only
 // status as before; it is not a sandbox for hostile C++ modifications.
-template<class F> L asyncMap(const L& xs,F worker){
+struct AsyncMapBatch {
+    std::shared_ptr<std::vector<I>> out;
+    vd::AsyncPool::Batch batch;
+    L join(){
+        need(batch.join(),"async task failed");
+        auto values=std::move(*out);
+        out.reset();
+        return L(std::move(values));
+    }
+};
+template<class F> AsyncMapBatch startAsyncMap(const L& xs,F worker){
     const auto n=xs.size();
     need(n<=32,"async batch exceeds 32 jobs");
-    if(!n)return {};
+    auto out=std::make_shared<std::vector<I>>(n);
+    if(!n)return {std::move(out),{}};
     auto share=fuel/(2*n);need(share>0,"insufficient async execution budget");
     fuel-=share*n;
     auto parent_depth=depth;
-    std::atomic<bool> failed{false};
-    std::vector<I> out(n);
-    auto process=[&](std::size_t i){
-        if(failed.load(std::memory_order_acquire))return;
-        // Caller participates in the pool; restore its thread-local meter
-        // and frame depth even if guest execution throws.
-        struct Restore {
-            std::uint64_t fuel_ = fuel;
-            unsigned depth_ = depth;
-            const std::atomic<bool>* cancel_ = scope_cancel;
-            ~Restore(){fuel=fuel_;depth=depth_;scope_cancel=cancel_;}
-        } restore;
-        fuel=share;depth=parent_depth;scope_cancel=&failed;
-        try {out[i]=worker(xs[i]);}
-        catch(...){failed.store(true,std::memory_order_release);}
-    };
-    if(n==1)process(0);else vd::defaultWorkPool().run(n,process);
-    need(!failed.load(std::memory_order_acquire),"async task failed");
-    return L(std::move(out));
+    vd::AsyncPool::Batch handle;
+    try{
+        handle=vd::guestAsyncPool().submit(n,
+            [xs,worker,out,share,parent_depth](std::size_t i,const std::atomic<bool>& cancelled){
+                // Restore the worker's thread-local state on success or fault.
+                struct Restore {
+                    std::uint64_t fuel_ = fuel;
+                    unsigned depth_ = depth;
+                    const std::atomic<bool>* cancel_ = scope_cancel;
+                    ~Restore(){fuel=fuel_;depth=depth_;scope_cancel=cancel_;}
+                } restore;
+                fuel=share;depth=parent_depth;scope_cancel=&cancelled;
+                (*out)[i]=worker(xs[i]);
+            });
+    }catch(const std::exception&){throw Error("async scheduler admission failed");}
+    return {std::move(out),std::move(handle)};
 }
+template<class F> L asyncMap(const L& xs,F worker){return startAsyncMap(xs,worker).join();}
 inline L parallelSquares(const L& v){bound(v);tick(v.size());return L(vvm::parallel_squares(v.values()));}
 inline std::uint64_t magnitude(I x){return x<0?std::uint64_t(-(x+1))+1:std::uint64_t(x);}
 inline I reduceSquares(I initial,const L& v) {

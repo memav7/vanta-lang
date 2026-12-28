@@ -1,4 +1,5 @@
 #include "vvm.hpp"
+#include "async_pool.hpp"
 #include <chrono>
 #include "parallel.hpp"
 #include "packed_kernels.hpp"
@@ -174,14 +175,14 @@ int compare_numeric(const Value&a,const Value&b) {
     if(b.tag()==Tag::Int) return -cmp_int_double(b.integer(),a.number());
     return a.number()<b.number()?-1:a.number()>b.number()?1:0;
 }
-enum class Op : std::uint8_t { PUSHI, PUSHF, PUSHB, PUSHS, PUSHU, LOAD, STORE, LIST, INDEX, LEN, NEG, NOT, ADD, SUB, MUL, DIV, MOD, EQ, NE, LT, LE, GT, GE, JMP, JF, JT, CALL, RET, PRINT, UNTRUST, POP, DUP, LISTFLAT, TRY, ENDTRY, THROW, ASYNCMAP, LOCAL_ARITH_STORE, LOCAL_ORDER_BRANCH };
+enum class Op : std::uint8_t { PUSHI, PUSHF, PUSHB, PUSHS, PUSHU, LOAD, STORE, LIST, INDEX, LEN, NEG, NOT, ADD, SUB, MUL, DIV, MOD, EQ, NE, LT, LE, GT, GE, JMP, JF, JT, CALL, RET, PRINT, UNTRUST, POP, DUP, LISTFLAT, TRY, ENDTRY, THROW, ASYNCMAP, ASYNCBEGIN, ASYNCEND, LOCAL_ARITH_STORE, LOCAL_ORDER_BRANCH };
 struct Decoded {
     Op op;
     union {std::int64_t integer;double number;std::size_t index;} operand{};
     const std::string* text=nullptr; // immutable source operand, CALL/PUSHS only
 };
 Decoded decode_instruction(const Instr& ins) {
-    static constexpr std::array names{"PUSHI", "PUSHF", "PUSHB", "PUSHS", "PUSHU", "LOAD", "STORE", "LIST", "INDEX", "LEN", "NEG", "NOT", "ADD", "SUB", "MUL", "DIV", "MOD", "EQ", "NE", "LT", "LE", "GT", "GE", "JMP", "JF", "JT", "CALL", "RET", "PRINT", "UNTRUST", "POP", "DUP", "LISTFLAT", "TRY", "ENDTRY", "THROW", "ASYNCMAP"};
+    static constexpr std::array names{"PUSHI", "PUSHF", "PUSHB", "PUSHS", "PUSHU", "LOAD", "STORE", "LIST", "INDEX", "LEN", "NEG", "NOT", "ADD", "SUB", "MUL", "DIV", "MOD", "EQ", "NE", "LT", "LE", "GT", "GE", "JMP", "JF", "JT", "CALL", "RET", "PRINT", "UNTRUST", "POP", "DUP", "LISTFLAT", "TRY", "ENDTRY", "THROW", "ASYNCMAP", "ASYNCBEGIN", "ASYNCEND"};
     auto found=std::find(names.begin(),names.end(),ins.op);
     need(found!=names.end(),"unknown instruction");
     Decoded d{static_cast<Op>(found-names.begin()),{},nullptr};
@@ -190,7 +191,7 @@ Decoded decode_instruction(const Instr& ins) {
         case Op::PUSHI:d.operand.integer=parse_int(one());break;
         case Op::PUSHF:d.operand.number=parse_float(one());break;
         case Op::PUSHB:{auto& v=one();need(v=="0"||v=="1","invalid boolean operand");d.operand.integer=v=="1";break;}
-        case Op::PUSHS:case Op::ASYNCMAP:d.text=&one();break;
+        case Op::PUSHS:case Op::ASYNCMAP:case Op::ASYNCBEGIN:d.text=&one();break;
         case Op::LOAD:case Op::STORE:case Op::LIST:case Op::LISTFLAT:case Op::JMP:case Op::JF:case Op::JT:case Op::TRY:
             d.operand.index=parse_size(one());break;
         case Op::CALL:need(ins.args.size()==2,"missing or invalid operand");d.text=&ins.args[0];d.operand.index=parse_size(ins.args[1]);break;
@@ -672,47 +673,66 @@ class Machine {
         }
         throw Error("unknown native");
     }
-    Value async_map(const std::string& name,const Value& input) {
+    struct AsyncWork {
+        std::shared_ptr<std::vector<Value>> output;
+        vd::AsyncPool::Batch batch;
+        std::size_t& stack_limit;
+        std::size_t reserved=0;
+        explicit AsyncWork(std::size_t& limit):stack_limit(limit){}
+        ~AsyncWork(){batch.cancel();stack_limit+=reserved;}
+    };
+    std::unique_ptr<AsyncWork> start_async(const std::string& name,const Value& input,bool overlap) {
         need(conforms(input,"List[Int]"),"async input must be List[Int]");
-        const auto& items=input.list();
-        const auto n=items.size();
+        const auto n=input.list().size();
         need(n<=32,"async batch exceeds 32 jobs");
-        if(!n)return list_value({});
         checkpoint();
+        charge(sizeof(AsyncWork)+sizeof(std::vector<Value>)+2*sizeof(void*));
+        auto handle=std::make_unique<AsyncWork>(lim.stack_items);
         charge_array<Value>(n);
-        std::vector<Value> out(n);
-        // Deterministic resource partitions. Reserve at most half of the
-        // remaining step/heap budget for the batch, without refunds; all
-        // child allocations and live operand slots remain inside the total.
+        handle->output=std::make_shared<std::vector<Value>>(n);
+        if(!n)return handle;
+        // Reserve cumulative budget; leave half the remaining fuel and memory
+        // for the continuation. While overlapping, also reserve no more than
+        // half the currently free live stack slots for the concurrent children.
         auto share=lim;
         share.steps=steps/(2*n);
         share.allocation_bytes=budget/(2*n);
-        share.stack_items=(lim.stack_items-live_stack)/n;
+        share.stack_items=(lim.stack_items-live_stack)/((overlap?2:1)*n);
         share.frame_depth=std::min(lim.frame_depth,std::size_t(256))-frames;
         need(share.steps&&share.allocation_bytes&&share.stack_items&&share.frame_depth,
              "insufficient async execution budget");
         steps-=share.steps*n;budget-=share.allocation_bytes*n;
-        std::atomic<bool> failed{false};
-        auto worker=[&](std::size_t i){
-            if(failed.load(std::memory_order_acquire))return;
-            try {
-                std::ostringstream discard;
-                Machine child(program,prepared,0,discard,share);
-                // Exact absolute parent deadline, and both host and sibling
-                // cancellation; the pool joins before the flag expires.
-                child.deadline=deadline;child.scope_cancel=&failed;child.controlled=true;
-                child.checkpoint();
-                Value arg=items[i];
-                out[i]=child.call(name,&arg,1);
-                child.checkpoint();
-            } catch(...) {
-                failed.store(true,std::memory_order_release);
-            }
-        };
-        if(n==1)worker(0);else vd::defaultWorkPool().run(n,worker);
-        checkpoint();
-        need(!failed.load(std::memory_order_acquire),"async task failed");
-        return list_value(std::move(out));
+        handle->reserved=share.stack_items*n;
+        lim.stack_items-=handle->reserved;
+        auto out=handle->output;
+        auto absolute_deadline=deadline;
+        try {
+            // The snapshot's immutable owner and output are captured by
+            // value; the frame joins all callbacks before it is destroyed.
+            handle->batch=vd::guestAsyncPool().submit(n,
+                [this,share,input,out,name,absolute_deadline](std::size_t i,const std::atomic<bool>& cancelled){
+                    std::ostringstream discard;
+                    Machine child(program,prepared,0,discard,share);
+                    child.deadline=absolute_deadline;
+                    child.scope_cancel=&cancelled;child.controlled=true;
+                    child.checkpoint();
+                    Value arg=input.list()[i];
+                    (*out)[i]=child.call(name,&arg,1);
+                    child.checkpoint();
+                });
+        }catch(const std::exception&){throw Error("async scheduler admission failed");}
+        return handle;
+    }
+    Value finish_async(std::unique_ptr<AsyncWork> handle) {
+        need(handle!=nullptr,"no live async scope");
+        const auto ok=handle->batch.join([&]{checkpoint();});
+        need(ok,"async task failed");
+        auto values=std::move(*handle->output);
+        handle.reset(); // restore parent's stack lease before pushing result
+        return list_value(std::move(values));
+    }
+    Value async_map(const std::string& name,const Value& input) {
+        return finish_async(start_async(name,input,false));
     }
 
     Value call(const std::string& name,Value* args,std::size_t argc) {
@@ -745,6 +765,9 @@ class Machine {
             ~FrameScope(){live-=values.size();--frames;}
         } frame_scope{frames,live_stack,stack};
         std::vector<std::size_t> handlers;
+        // Frame-local linear scope. Destruction on any fatal/guest trap
+        // cancels queued callbacks and joins active children.
+        std::unique_ptr<AsyncWork> pending_async;
         auto push=[&](Value v) {
             need(live_stack<lim.stack_items,"operand stack limit exceeded");
             if(stack.size()==stack.capacity()) {
@@ -863,7 +886,14 @@ class Machine {
             } else if(op==Op::JMP)pc=target();
             else if(op==Op::JF || op==Op::JT) {auto cond=boolean(pop());if(cond==(op==Op::JT))pc=target();}
             else if(op==Op::ASYNCMAP) {
+                need(!pending_async,"nested async scope");
                 auto values=pop();push(async_map(*ins.text,values));
+            }else if(op==Op::ASYNCBEGIN) {
+                need(!pending_async && handlers.empty() && stack.size()==1,"invalid async scope entry");
+                auto values=pop();pending_async=start_async(*ins.text,values,true);
+            }else if(op==Op::ASYNCEND) {
+                need(pending_async && stack.empty(),"invalid async scope join");
+                push(finish_async(std::move(pending_async)));
             }
             else if(op==Op::CALL) {
                 auto count=ins.operand.index;need(count<=stack.size(),"call argument stack underflow");
@@ -897,6 +927,7 @@ class Machine {
             } else if(op==Op::THROW) {
                 throw GuestThrow{integer(pop())};
             } else if(op==Op::RET) {
+                need(!pending_async,"cannot return before async scope joins");
                 need(stack.size()==1,"invalid return stack shape");
                 auto value=pop();need(conforms(value,fn.result),"function result type mismatch");
                 return value;

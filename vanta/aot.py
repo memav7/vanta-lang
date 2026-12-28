@@ -208,6 +208,13 @@ class Lower:
             e=self.expression(s.expr,t);v=self.bind(name,t,k=="var")
             decl=param_type(t) if borrow else ('const ' if k=='let' else '')+ct(t)
             self.emit(f"{decl} {v} = {e};")
+        elif k=="async_scope":
+            tmp=self.fresh("batch")
+            e=self.expression(s.expr.children[0],"List[Int]")
+            self.emit(f"auto {tmp}=va::startAsyncMap({e},vf_{s.expr.value});")
+            self.block(s.body)
+            v=self.bind(s.value,"List[Int]",False)
+            self.emit(f"const va::L {v}={tmp}.join();")
         elif k=="assign":
             self.emit(f"{self.name(s.value)} = {self.expression(s.expr,self.checker.lookup(s.value,s.token).type)};")
         elif k=="expr":self.emit(f"(void)({self.expression(s.expr)});")
