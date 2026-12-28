@@ -1,5 +1,7 @@
 # P0 continuation — 2026-12-28
 
+> Historical checkpoint: see [native parity P0 status](P0-NEXT-CHECKPOINT.md) for subsequent capabilities and qualification.
+
 Resumed the tested source checkpoint `c456fa3` on `dev/p0-integration`.
 This development checkpoint does not establish complete P0 closure or GA.
 
