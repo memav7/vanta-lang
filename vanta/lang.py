@@ -306,26 +306,29 @@ class Parser:
         elif self.accept("true") or self.accept("false"):
             expr = Expr("literal", token, token.kind == "true")
         elif self.accept("id"):
-            # Explicit scalar type instantiation f[Int,String](x), distinct
-            # from indexing because an invocation immediately follows ']'.
+            # Generic instantiation may contain nested type applications;
+            # indexing is distinguished by an invocation after the outer ']'.
             type_args = None
             if self.cur.kind == "[":
-                j = self.i + 1
-                while j < len(self.tokens) and self.tokens[j].kind == "id":
-                    j += 1
-                    if self.tokens[j].kind != ",":
-                        break
-                    j += 1
-                if (j + 1 < len(self.tokens) and self.tokens[j].kind == "]"
-                        and self.tokens[j + 1].kind == "("):
+                j=self.i
+                depth=0
+                while j < len(self.tokens) and j-self.i<512:
+                    kind=self.tokens[j].kind
+                    if kind=="[":depth+=1
+                    elif kind=="]":
+                        depth-=1
+                        if depth==0:break
+                    j+=1
+                if (j+1<len(self.tokens) and depth==0 and self.tokens[j].kind=="]"
+                        and self.tokens[j+1].kind=="("):
                     self.need("[")
-                    args = [self.need("id").value]
+                    args=[self.type_name()]
                     while self.accept(","):
-                        if len(args) >= 2:
+                        if len(args)>=2:
                             raise ParseError(f"{token.location()}: at most two generic type arguments")
-                        args.append(self.need("id").value)
+                        args.append(self.type_name())
                     self.need("]")
-                    type_args = tuple(args)
+                    type_args=tuple(args)
             if self.accept("("):
                 args: list[Expr] = []
                 if self.cur.kind != ")":

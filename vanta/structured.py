@@ -109,6 +109,8 @@ class Parser(l.Parser):
         self.type_params = ()
         self.closure_names=set()
         self.constraints={}
+        self.domains=dict(CONSTRAINTS)
+        self.record_templates={}
         self.fn_types=set()
         self.structured_map_types={}
         self.structured_option_types={}
@@ -135,6 +137,12 @@ class Parser(l.Parser):
                 result = fn_type(tuple(args[:-1]),args[-1])
                 self.fn_types.add(result)
                 if len(self.fn_types)>MAX_FUNCTION_TYPES:raise l.ParseError("function type limit exceeded")
+            elif name in self.record_templates:
+                args=[self.type_name()]
+                while self.accept(","):
+                    if len(args)>=2:raise l.ParseError("at most two generic record arguments")
+                    args.append(self.type_name())
+                result=f"{name}[{','.join(args)}]"
             elif name in PARAMETRIC:
                 args = [self.type_name()]
                 while self.accept(","):
@@ -172,12 +180,50 @@ class Parser(l.Parser):
             raise l.ParseError(f"{t.location()}: {name} requires explicit type parameters")
         return name
 
+    def generic_parameters(self):
+        names=[]; bounds=[]
+        while True:
+            names.append(self.need("id").value)
+            bound=self.need("id").value if self.accept(":") else "Scalar"
+            if bound not in self.domains:raise l.ParseError(f"unknown scalar constraint {bound}")
+            bounds.append(self.domains[bound])
+            if not self.accept(","):break
+            if len(names)>=2:raise l.ParseError("generic function takes T or T,U")
+        self.need("]")
+        if tuple(names) not in (("T",),("T","U")):
+            raise l.ParseError("generic function takes T or T,U")
+        return tuple(names),tuple(bounds)
+
+    def constraint_declaration(self):
+        self.i+=1
+        name=self.need("id")
+        if name.value in self.domains or name.value in self.records or name.value in self.enums or len(self.domains)>=MAX_DECLS:
+            raise l.ParseError("duplicate or excessive constraint declarations")
+        self.need("=");self.need("[")
+        members=[self.type_name()]
+        while self.accept(","):
+            if len(members)>=8:raise l.ParseError("constraint member limit exceeded")
+            members.append(self.type_name())
+        self.need("]");self.need(";")
+        if len(set(members))!=len(members):raise l.ParseError("duplicate constraint member")
+        for t in members:
+            leaf=t
+            while l._inner(leaf) is not None:leaf=l._inner(leaf)
+            if leaf not in SCALARS and leaf not in self.records and leaf not in self.enums:
+                raise l.TypeError(f"constraint member {t} must be a scalar or previously declared nominal type, or a list thereof")
+        self.domains[name.value]=tuple(members)
+
     def declaration(self):
         kind = self.cur.kind
         self.i += 1
         name = self.need("id")
-        if name.value in self.records or name.value in self.enums or len(self.records)+len(self.enums)>=MAX_DECLS:
+        if name.value in self.records or name.value in self.enums or name.value in self.record_templates or name.value in self.domains or len(self.records)+len(self.enums)+len(self.record_templates)>=MAX_DECLS:
             raise l.ParseError(f"{name.location()}: duplicate or excessive type declarations")
+        generic=()
+        if self.accept("["):
+            if kind=="enum":raise l.ParseError("generic enums are not supported")
+            generic,bounds=self.generic_parameters()
+            self.type_params=generic
         self.need("{")
         entries = []
         seen = set()
@@ -203,11 +249,16 @@ class Parser(l.Parser):
         self.accept(";")
         if not entries:
             raise l.ParseError(f"{name.location()}: type must have members")
-        (self.records if kind != "enum" else self.enums)[name.value] = tuple(entries)
+        if generic:self.record_templates[name.value]=(generic,bounds,tuple(entries))
+        else:(self.records if kind != "enum" else self.enums)[name.value] = tuple(entries)
+        self.type_params=()
 
     def parse(self):
         funcs = {}
         while self.cur.kind != "EOF":
+            if self.cur.kind=="id" and self.cur.value=="constraint":
+                self.constraint_declaration()
+                continue
             if self.cur.kind in ("record","struct","enum"):
                 self.declaration()
                 continue
@@ -215,19 +266,7 @@ class Parser(l.Parser):
             name = self.need("id")
             generic = ()
             if self.accept("["):
-                names = []
-                bounds = []
-                while True:
-                    names.append(self.need("id").value)
-                    bound = self.need("id").value if self.accept(":") else "Scalar"
-                    if bound not in CONSTRAINTS:raise l.ParseError(f"unknown scalar constraint {bound}")
-                    bounds.append(CONSTRAINTS[bound])
-                    if not self.accept(","):break
-                    if len(names)>=2:raise l.ParseError("generic function takes T or T,U")
-                self.need("]")
-                if tuple(names) not in (("T",), ("T","U")):
-                    raise l.ParseError("generic function takes T or T,U")
-                generic = tuple(names)
+                generic,bounds=self.generic_parameters()
                 if len(self.templates)>=MAX_DECLS:
                     raise l.ParseError("generic declaration limit exceeded")
             self.type_params=generic
@@ -251,7 +290,7 @@ class Parser(l.Parser):
             else:
                 funcs[name.value]=fn
             self.type_params=()
-        if set(self.templates)&(set(self.records)|set(self.enums)|set(SIGNATURES)|l._BUILTINS|{"main"}):
+        if set(self.templates)&set(self.record_templates) or (set(self.templates)|set(self.record_templates))&(set(funcs)|set(self.records)|set(self.enums)|set(SIGNATURES)|l._BUILTINS|{"main"}):
             raise l.TypeError("reserved generic function name")
         specialized=self.specialize(funcs)
         return self.lift_closures(specialized) if self.closure_names else specialized
@@ -259,14 +298,23 @@ class Parser(l.Parser):
     def specialize(self,funcs):
         """Bounded eager monomorphization across one or two scalar parameters.
 
-        All Cartesian-product specializations are checked, even unused ones.
-        This is deliberately explicit; no inference, specialization-dependent
-        constraints, or runtime type erasure. T,U are lexical type parameters.
+        All finite Cartesian-product specializations are checked, even unused
+        ones. Inference selects only a unique candidate from known argument
+        types; the ordinary checker still validates the complete call.
         """
         projected=len(funcs)+sum(len(list(product(*self.constraints[n]))) for n in self.templates)
         if self.templates and projected>MAX_SPECIALIZED_FUNCTIONS:
             raise l.TypeError("generic specialization function limit exceeded")
+        record_count=sum(len(list(product(*bounds))) for _,bounds,_ in self.record_templates.values())
+        if record_count+len(self.records)+len(self.enums)>MAX_STRUCTURED_TYPES:
+            raise l.TypeError("generic record specialization limit exceeded")
         nodes=0
+        def encoded(args):
+            # Preserve existing scalar specialization names. Hex encodes all
+            # non-scalars without punctuation or ambiguous underscore joins.
+            return "_".join(t if t in SCALARS else "X"+t.encode("utf-8").hex() for t in args)
+        def record_name(f,args):
+            return PREFIX+"record_"+f+"_"+encoded(args)
         def charge(chosen):
             nonlocal nodes
             if chosen:
@@ -291,52 +339,116 @@ class Parser(l.Parser):
             if inner is not None:
                 resolved=typ(inner,chosen)
                 return f"List[{resolved}]"
+            for base,(params,bounds,_) in self.record_templates.items():
+                args=type_arguments(t,base)
+                if args is not None:
+                    args=tuple(typ(a,chosen) for a in args)
+                    if len(args)!=len(params) or any(a not in b for a,b in zip(args,bounds)):
+                        raise l.TypeError(f"invalid constrained type arguments for {base}")
+                    return record_name(base,args)
             for base,(_,concrete) in SCALAR_APPLICATIONS.items():
                 prefix=base+"["
                 if t.startswith(prefix) and t.endswith("]"):
                     args=tuple(typ(a,chosen) for a in type_arguments(t,base))
                     resolved=concrete.get(args)
                     if resolved is None:
-                        if t in self.structured_map_types or t in self.structured_option_types:
-                            return t
+                        if base in ("Option","SortedMap") and (base=="Option" or args[0] in SCALARS) and l._inner(args[-1]) is None:
+                            name=f"{base}[{','.join(args)}]"
+                            if base=="Option":self.structured_option_types[name]=args[-1]
+                            else:self.structured_map_types[name]=args
+                            if len(self.structured_map_types)+len(self.structured_option_types)>MAX_STRUCTURED_TYPES:
+                                raise l.TypeError("structured collection type limit exceeded")
+                            return name
                         raise l.TypeError(f"invalid dependent scalar parameters for {base}")
                     return resolved
             return t
         def specialize_name(f,args):
-            return PREFIX+"generic_"+f+"_"+"_".join(args)
-        def ex(e,chosen):
-            if e is None:
-                return None
+            return PREFIX+"generic_"+f+"_"+encoded(args)
+        inference_checks=0
+        def guess(e,env):
+            if e is None:return None
+            if e.kind=="literal":return {int:"Int",bool:"Bool",float:"Float",str:"String"}.get(type(e.value))
+            if e.kind=="name":return env.get(e.value)
+            if e.kind=="list" and e.children:
+                kinds={guess(c,env) for c in e.children}
+                if len(kinds)==1 and None not in kinds:return f"List[{next(iter(kinds))}]"
+            if e.kind=="call":
+                if e.value in env:return None
+                if e.value in self.records:return e.value
+                if e.value in funcs:return typ(funcs[e.value].result,{})
+            return None
+        def ex(e,chosen,env):
+            nonlocal inference_checks
+            if e is None:return None
             charge(chosen)
             k,val=e.kind,e.value
+            children=tuple(ex(c,chosen,env) for c in e.children)
+            if k=="call" and val in self.templates and val not in env:
+                params,fn=self.templates[val]
+                known=tuple(guess(c,env) for c in children)
+                candidates=[]
+                for args in product(*self.constraints[val]):
+                    inference_checks+=1
+                    if inference_checks>MAX_SPECIALIZED_NODES:raise l.TypeError("generic inference limit exceeded")
+                    chosen_args=dict(zip(params,args))
+                    if len(known)==len(fn.params) and all(a is None or a==typ(t,chosen_args) for a,(_,t) in zip(known,fn.params)):
+                        candidates.append(args)
+                if len(candidates)!=1:
+                    raise l.TypeError(f"{e.token.location()}: generic inference requires a unique constrained type; provide explicit arguments")
+                k,val="generic_call",(val,candidates[0])
             if k=="generic_call":
                 f,args=val
                 args=tuple(typ(t,chosen) for t in args)
-                if (f not in self.templates or len(args)!=len(self.templates[f][0])
+                if f in self.record_templates:
+                    params,bounds,_=self.record_templates[f]
+                    if len(args)!=len(params) or any(t not in b for t,b in zip(args,bounds)):
+                        raise l.TypeError(f"invalid constrained type arguments for {f}")
+                    k,val="call",record_name(f,args)
+                elif (f not in self.templates or len(args)!=len(self.templates[f][0])
                         or any(t not in allowed for t,allowed in zip(args,self.constraints.get(f,())))):
                     raise l.TypeError(f"{e.token.location()}: expected declared generic function instantiated with matching constrained scalar type arguments")
-                k,val="call",specialize_name(f,args)
-            elif k=="call" and val in self.templates:
-                raise l.TypeError(f"{e.token.location()}: generic function requires explicit scalar type argument")
-            return replace(e,kind=k,value=val,children=tuple(ex(c,chosen) for c in e.children))
-        def block(ss,chosen):
+                else:k,val="call",specialize_name(f,args)
+            return replace(e,kind=k,value=val,children=children)
+        def block(ss,chosen,outer):
+            env=dict(outer)
             out=[]
             for s in ss:
                 charge(chosen)
                 val=s.value
+                body_env=dict(env);alt_env=dict(env)
+                expr=ex(s.expr,chosen,env)
                 if s.kind in ("let","var"):
                     val=(val[0],typ(val[1],chosen))
+                    env[val[0]]=val[1] or guess(expr,env)
                 elif s.kind=="closure":
                     name,params,result,captures,first_class=val
                     val=(name,tuple((n,typ(t,chosen)) for n,t in params),
                          typ(result,chosen),tuple((n,typ(t,chosen)) for n,t in captures),first_class)
+                    body_env=dict((*val[1],*val[3]))
+                    env[name]=None
                 elif s.kind=="match":
-                    val=tuple((enum,tag,b,block(body,chosen),tok) for enum,tag,b,body,tok in val)
-                out.append(replace(s,value=val,expr=ex(s.expr,chosen),body=block(s.body,chosen),alternate=block(s.alternate,chosen)))
+                    val=tuple((enum,tag,b,block(body,chosen,{**env,**({b:None} if b else {})}),tok) for enum,tag,b,body,tok in val)
+                elif s.kind=="for":
+                    collection=guess(expr,env)
+                    body_env[val]=l._inner(collection) if collection else None
+                elif s.kind=="try":
+                    alt_env[val]="Int"
+                out.append(replace(s,value=val,expr=expr,body=block(s.body,chosen,body_env),alternate=block(s.alternate,chosen,alt_env)))
             return tuple(out)
         def one(fn,chosen):
             n=specialize_name(fn.name,tuple(chosen.values())) if chosen else fn.name
-            return replace(fn,name=n,params=tuple((k,typ(t,chosen)) for k,t in fn.params),result=typ(fn.result,chosen),body=block(fn.body,chosen))
+            params=tuple((k,typ(t,chosen)) for k,t in fn.params)
+            return replace(fn,name=n,params=params,result=typ(fn.result,chosen),body=block(fn.body,chosen,dict(params)))
+        # Instantiate every permitted record layout, even if never used.
+        # Layout validation subsequently rejects cycles and unsupported fields.
+        for name,(params,bounds,fields) in self.record_templates.items():
+            for args in product(*bounds):
+                concrete=record_name(name,args)
+                if concrete in self.records:raise l.TypeError("generic record specialization name collision")
+                chosen=dict(zip(params,args))
+                self.records[concrete]=tuple((n,typ(t,chosen)) for n,t in fields)
+        for name,fields in list(self.records.items()):
+            self.records[name]=tuple((n,typ(t,{})) for n,t in fields)
         out={n:one(fn,{}) for n,fn in funcs.items()}
         for name,(params,fn) in self.templates.items():
             for args in product(*self.constraints[name]):
