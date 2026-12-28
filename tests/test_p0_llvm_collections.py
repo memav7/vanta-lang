@@ -116,6 +116,31 @@ class LLVMCollectionTests(unittest.TestCase):
         self.assertEqual(k.invoke(5),7)
         self.assertEqual(k.invoke(-1),1)
 
+    def test_listflat_and_exact_fuel(self):
+        from vanta.bytecode import compile_source
+        from vanta.embed import Program, Limits, EmbedError
+        # Over the chunk threshold; uneven last chunk and nested element
+        # conformance both exercise the cached cost of the merged list.
+        body=','.join('[n,'+str(i)+']' for i in range(131))
+        source='fn rows(n:Int)->List[List[Int]]{return ['+body+'];}' \
+               'fn hot(n:Int)->Int{let a=rows(n);return len(a)+a[130][1]+a[128][0];}'
+        self.assertIn('LISTFLAT',compile_source(source+' fn main(){}'))
+        k=self.kernel(source)
+        with Program(compile_source(source+' fn main(){}').encode()) as vm:
+            for n in (-7,0,17):
+                self.assertEqual(k.invoke(n),vm.invoke('hot',n).value)
+            lo,hi=1,3000
+            while lo < hi:
+                mid=(lo+hi)//2
+                try:vm.invoke('hot',-7,limits=Limits(steps=mid))
+                except EmbedError:lo=mid+1
+                else:hi=mid
+            for steps in range(lo-3,lo+4):
+                try:expected=vm.invoke('hot',-7,limits=Limits(steps=steps)).value
+                except EmbedError:
+                    with self.assertRaisesRegex(RuntimeError,'step budget'):k.invoke(-7,steps=steps)
+                else:self.assertEqual(k.invoke(-7,steps=steps),expected)
+
     def test_unsupported_boundary_and_operations(self):
         for source in (
             'fn hot(xs:List[Int])->Int{return len(xs);}',

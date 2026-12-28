@@ -23,6 +23,7 @@ MAX_LIVE_STACK=4096
 MAX_REACHABLE=64
 MAX_TOTAL=16384
 MAX_FLOW_VISITS=1_000_000
+MAX_LIST_ITEMS=100_000
 MAX_ARENA_CELLS=1_048_576  # 8 MiB cumulative native list storage per invocation
 
 @dataclass
@@ -110,6 +111,13 @@ def _flow(fn,functions):
             n=int(args[0]);need(0<=n<=128 and n<=len(vals),"list literal length")
             elem="?"
             for _ in range(n):elem=_merge_collection_types(elem,pop())
+            vals.append("List["+elem+"]")
+        elif op=="LISTFLAT":
+            n=int(args[0]);need(1<=n<=256 and n<=len(vals),"flat-list chunk count")
+            elem="?"
+            for _ in range(n):
+                inner=_inner_list(pop());need(inner is not None,"flat-list requires chunks")
+                elem=_merge_collection_types(elem,inner)
             vals.append("List["+elem+"]")
         elif op=="LEN":
             need(_inner_list(pop()) is not None,"len requires a native list")
@@ -369,6 +377,52 @@ def _emit_function(fn,states,peak,ids,inline,uses_arena):
                        f'  store i64 {value}, ptr {p}elt{i}']
             ir.append(f'  {p}handle = ptrtoint ptr {p}list to i64')
             store(h-n,p+'handle')
+        elif op=="LISTFLAT":
+            n=int(args[0])
+            size="0";cost="1";chunks=[]
+            for i in range(n):
+                raw=load(h-n+i,f'item{i}')
+                q=p+f'chunk{i}_'
+                ir += [f'  {q}ptr = inttoptr i64 {raw} to ptr',
+                       f'  {q}len = load i64, ptr {q}ptr',
+                       f'  {q}costptr = getelementptr i64, ptr {q}ptr, i64 1',
+                       f'  {q}cost = load i64, ptr {q}costptr',
+                       f'  {q}elemcost = sub i64 {q}cost, 1',
+                       f'  {q}total = add i64 {size}, {q}len',
+                       f'  {q}sumcost = add i64 {cost}, {q}elemcost']
+                chunks.append((q,size))
+                size=q+'total';cost=q+'sumcost'
+            ir += [f'  {p}sizeok = icmp ule i64 {size}, {MAX_LIST_ITEMS}',
+                   f'  br i1 {p}sizeok, label %{tag}_sizeok, label %list_limit',
+                   f'{tag}_sizeok:',
+                   f'  {p}extra = add i64 {size}, {n}',
+                   f'  {p}morefuel = load i64, ptr %remaining',
+                   f'  {p}fuelok = icmp uge i64 {p}morefuel, {p}extra',
+                   f'  br i1 {p}fuelok, label %{tag}_fuelok, label %exhausted',
+                   f'{tag}_fuelok:',
+                   f'  {p}moreleft = sub i64 {p}morefuel, {p}extra',
+                   f'  store i64 {p}moreleft, ptr %remaining',
+                   f'  {p}cells = add i64 {size}, 2',
+                   f'  {p}offset = load i64, ptr %used',
+                   f'  {p}next = add i64 {p}offset, {p}cells',
+                   f'  {p}ok = icmp ule i64 {p}next, {MAX_ARENA_CELLS}',
+                   f'  br i1 {p}ok, label %{tag}_alloc, label %memory_limit',
+                   f'{tag}_alloc:',
+                   f'  store i64 {p}next, ptr %used',
+                   f'  {p}list = getelementptr i64, ptr %arena, i64 {p}offset',
+                   f'  store i64 {size}, ptr {p}list',
+                   f'  {p}costptr = getelementptr i64, ptr {p}list, i64 1',
+                   f'  {p}cap = icmp ugt i64 {cost}, 100000001',
+                   f'  {p}capped = select i1 {p}cap, i64 100000001, i64 {cost}',
+                   f'  store i64 {p}capped, ptr {p}costptr',
+                   f'  {p}data = getelementptr i64, ptr {p}list, i64 2']
+            for q,start in chunks:
+                ir += [f'  {q}dest = getelementptr i64, ptr {p}data, i64 {start}',
+                       f'  {q}src = getelementptr i64, ptr {q}ptr, i64 2',
+                       f'  {q}bytes = mul i64 {q}len, 8',
+                       f'  call void @llvm.memcpy.p0.p0.i64(ptr {q}dest, ptr {q}src, i64 {q}bytes, i1 false)']
+            ir.append(f'  {p}handle = ptrtoint ptr {p}list to i64')
+            store(h-n,p+'handle')
         elif op=="LEN":
             a=load(h-1,'a')
             ir += [f'  {p}list = inttoptr i64 {a} to ptr',
@@ -495,7 +549,7 @@ def _emit_function(fn,states,peak,ids,inline,uses_arena):
                        f'  store i64 {p}retleft, ptr %remaining']
             ir += [f'  store i64 {a}, ptr %out','  ret i32 0'];continue
         ir.append(f'  br label %p{pc+1}')
-    return ir+['overflow:','  ret i32 1','exhausted:','  ret i32 2','zero:','  ret i32 4','nonfinite:','  ret i32 5','depth_limit:','  ret i32 6','stack_limit:','  ret i32 7','memory_limit:','  ret i32 9','index_error:','  ret i32 10','}']
+    return ir+['overflow:','  ret i32 1','exhausted:','  ret i32 2','zero:','  ret i32 4','nonfinite:','  ret i32 5','depth_limit:','  ret i32 6','stack_limit:','  ret i32 7','memory_limit:','  ret i32 9','index_error:','  ret i32 10','list_limit:','  ret i32 11','}']
 
 def emit_ir(source,function):
     functions=_functions(source,function);q=deque([function]);analysis={};total=0
@@ -511,12 +565,12 @@ def emit_ir(source,function):
     entry=functions[function];argc=len(entry.params)
     if any(t not in TYPES for t in (*entry.params,entry.result)):
         raise CompileError("LLVM host ABI requires scalar entry signature")
-    uses_arena=any(functions[n].code[pc][0]=='LIST' for n,(states,_,_) in analysis.items() for pc in states)
+    uses_arena=any(functions[n].code[pc][0] in ('LIST','LISTFLAT') for n,(states,_,_) in analysis.items() for pc in states)
     ir=['; Checked scalar LLVM native lowering',
         *(f'declare {{ i64, i1 }} @llvm.{op}.with.overflow.i64(i64, i64)' for op in ARITH.values()),
         'declare i64 @llvm.ctlz.i64(i64, i1 immarg)',
         'declare i64 @llvm.fptosi.sat.i64.f64(double)',_RATIO_IR,_MIXCMP_IR]
-    if uses_arena:ir += ['declare ptr @malloc(i64)', 'declare void @free(ptr)']
+    if uses_arena:ir += ['declare ptr @malloc(i64)', 'declare void @free(ptr)', 'declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)']
     for name,(states,peak,calls) in analysis.items():
         ir.extend(_emit_function(functions[name],states,peak,ids,len(analysis)==1 and not calls,uses_arena))
     # Preserve the existing machine ABI: i64 cells. Float cells are raw
@@ -673,7 +727,7 @@ class Kernel:
         if status:
             raise RuntimeError({1:"integer overflow",2:"execution step budget exceeded",
                                 3:"invalid kernel input",4:"division by zero",5:"non-finite floating-point result",
-                                6:"call depth limit exceeded",7:"operand stack limit exceeded",8:"uncaught guest exception",9:"native list allocation budget exceeded",10:"list index out of bounds"}.get(status,"kernel execution failed"))
+                                6:"call depth limit exceeded",7:"operand stack limit exceeded",8:"uncaught guest exception",9:"native list allocation budget exceeded",10:"list index out of bounds",11:"collection length limit exceeded"}.get(status,"kernel execution failed"))
         if self.result_type=="Float":return _float(out.value)
         if self.result_type=="Bool":return bool(out.value)
         if self.result_type=="Unit":return None
