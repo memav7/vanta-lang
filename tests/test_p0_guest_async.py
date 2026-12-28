@@ -66,11 +66,23 @@ class GuestAsyncTests(unittest.TestCase):
                 "LOAD 0\nLOAD 0\nMUL\nRET",
                 "LOAD 0\nPRINT\nPOP\nLOAD 0\nRET", 1))
             self.assertNotEqual(subprocess.run([str(VM), "verify", str(p)],capture_output=True,timeout=10).returncode,0)
+            # Native capability hidden in dead worker code is still rejected.
+            p.write_text(compile_source(SRC).replace("MUL\nRET\nPUSHU",
+                "MUL\nRET\nPUSHI 0\nLIST 1\nCALL parallelSquares 1\nPOP\nPUSHU",1))
+            self.assertNotEqual(subprocess.run([str(VM), "verify", str(p)],capture_output=True,timeout=10).returncode,0)
+            # Well-typed hostile nested dispatch is forbidden transitively.
+            p.write_text(compile_source(SRC).replace("LOAD 0\nLOAD 0\nMUL\nRET",
+                "LOAD 0\nLIST 1\nASYNCMAP sq\nPUSHI 0\nINDEX\nRET",1))
+            self.assertNotEqual(subprocess.run([str(VM), "verify", str(p)],capture_output=True,timeout=10).returncode,0)
             infinite = 'fn work(x:Int)->Int{while true {} return x;} fn main(){print(await async work([1,2]));}'
             p.write_text(compile_source(infinite))
             fail=subprocess.run([str(VM),"run",str(p),"--max-steps","1000"],capture_output=True,timeout=10)
             self.assertNotEqual(fail.returncode,0)
             self.assertEqual(fail.stdout,b"")
+            deadline=subprocess.run([str(VM),"run",str(p),"--max-steps","100000000",
+                                     "--timeout-ms","10"],capture_output=True,timeout=5)
+            self.assertNotEqual(deadline.returncode,0)
+            self.assertEqual(deadline.stdout,b"")
 
     @unittest.skipUnless(shutil.which("g++") or shutil.which("clang++"), "C++ compiler required")
     def test_aot(self):

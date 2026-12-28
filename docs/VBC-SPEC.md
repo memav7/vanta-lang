@@ -107,3 +107,16 @@ The RC3 loader continues reading both legacy VBC2 (including RC1/RC2's
 extensions) and VBC3 with identical verification and budget checks. Unknown
 versions reject. Older VMs reject the new header; recompile or upgrade the
 runtime deliberately. A version header is not artifact provenance.
+
+## Guest structured async extension (post-1.0 development)
+
+`ASYNCMAP function_name` consumes one `List[Int]` and produces one
+`List[Int]` (net stack effect 0). The compiler emits VBC3; older runtimes
+without this opcode reject the artifact. Use the matching compiler and VM.
+The named target must be a declared guest function with one Int parameter and
+Int result. Its transitive call graph, including unreachable instructions,
+cannot contain PRINT, UNTRUST, ASYNCMAP or native CALL targets. The verifier
+checks these constraints independently of source. Runtime enforces 32 jobs,
+partitioned fuel and memory, cooperative host cancellation, joined worker
+lifetimes and no partial results on failure. A child fault is a non-catchable
+batch trap, not a guest THROW propagated to the parent. See P0-GUEST-ASYNC.md.
