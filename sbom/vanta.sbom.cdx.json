@@ -39,7 +39,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "8e115aa8758cb8eca5b1ef2fe85f0b6346e15ea3932f21880a96dac28a218627"
+          "content": "1205dcd64de0d243af453254ad00a0f0e4908bdb47ee357fa8da204f00e8c7e6"
         }
       ],
       "name": "README.md",
@@ -343,6 +343,17 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:benchmarks/p0-list-memory-results.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "dd53e7ba92d491ffa9a66cc9d0e37db2c64f8c07fdbff6fb082f650668afcbb0"
+        }
+      ],
+      "name": "benchmarks/p0-list-memory-results.json",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:benchmarks/p0-llvm-numeric-results.json",
       "hashes": [
         {
@@ -417,6 +428,17 @@
         }
       ],
       "name": "benchmarks/p0_dense_sum.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/p0_list_memory.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ea63ca1803158f002b516f368ea64ba39ca5cac832a916e7d242d1064b6cca19"
+        }
+      ],
+      "name": "benchmarks/p0_list_memory.py",
       "type": "file"
     },
     {
@@ -1139,7 +1161,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "2b00765a0b79c076645cb67bcd25180e69977350e8dfca60d7783d4aa265a969"
+          "content": "2f8aada1a600906f832da7be42fba519c45f3ba0ae6640878ac66fc14ad942c7"
         }
       ],
       "name": "docs/P0-GENERICS-CLOSURES.md",
@@ -1161,7 +1183,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "70859a86ac58bdaa670028d7a5dee057d9064266e5abd2d7e5147a0c35225be2"
+          "content": "46f57d8b620627290949861334cea23299da9e0efb42c4d003f93374acda375c"
         }
       ],
       "name": "docs/P0-INTEGRATION.md",
@@ -2833,7 +2855,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "c39feacdf8994c591d80f162650a53af8a2f2b8d4892cc56fcb03343357cca07"
+          "content": "b6d97013f33818f91f42d2be208ac3c12425c1bf28e9a3bef32e849559b18183"
         }
       ],
       "name": "tests/test_native_core_generics.py",
@@ -3613,6 +3635,7 @@
         "file:benchmarks/native_reference.rs",
         "file:benchmarks/p0-cross-language-results.json",
         "file:benchmarks/p0-dense-sum-results.json",
+        "file:benchmarks/p0-list-memory-results.json",
         "file:benchmarks/p0-llvm-numeric-results.json",
         "file:benchmarks/p0-llvm-scalar-expanded-results.json",
         "file:benchmarks/p0-llvm-scalar-results.json",
@@ -3620,6 +3643,7 @@
         "file:benchmarks/p0-vm-superinstructions-results.json",
         "file:benchmarks/p0_dense_reference.rs",
         "file:benchmarks/p0_dense_sum.py",
+        "file:benchmarks/p0_list_memory.py",
         "file:benchmarks/p0_llvm_numeric.py",
         "file:benchmarks/p0_llvm_numeric_reference.cpp",
         "file:benchmarks/p0_llvm_scalar.py",
