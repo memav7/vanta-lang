@@ -1,7 +1,11 @@
-# Vanta 1.0.0 — stable-version promotion build
+# Vanta 1.0.0-rc7 — 1.0 Developer Preview
 
-The 1.0.0 version has been prepared from RC6, commit
-`7895363449afb5bcba4eb3d0c4e08d10a933c06c`. Security policies are unchanged.
+1.0.0-rc7 is the developer preview release candidate for Vanta 1.0. It's
+built on RC6, commit `7895363449afb5bcba4eb3d0c4e08d10a933c06c`. An earlier
+commit (`d7cec49`) had already set the version to 1.0.0. That was reverted
+to 1.0.0-rc7 so the preview can't be confused with the final release.
+Version strings go back to 1.0.0 only at GA promotion (GA-PROMOTION.md, step
+3). Security policies are unchanged.
 The only runtime change is the additive core conversion natives described
 below, which are needed for GA usability. RC6 passed all eight public CI jobs in
 GitHub Actions run 51519713525. Each Linux x86-64, Linux ARM64, macOS ARM64
@@ -82,8 +86,12 @@ On the first attempt, both macOS jobs were cancelled before a runner was
 assigned. Only those jobs were re-run, without changes. No new runtime
 performance or independent security certification is asserted.
 
-This is a version promotion build, not a declaration of independent security
-certification. The exact 1.0.0 commit must pass public CI and artifact provenance
-again before the final tag. Independent security review and operational
+The CI evidence above was collected on `52b1dde`, which reported version
+1.0.0. The rc7 commit changes only version strings, bundle names and
+documentation, and it must pass public CI on its own exact commit.
+
+This is a release candidate, not a declaration of independent security
+certification. The final 1.0.0 commit must pass public CI and artifact
+provenance again before it is tagged. Independent security review and operational
 deployment sign-off are still outstanding; see GA-RELEASE-CHECKLIST.md and
 GA-PROMOTION.md. No final tag is created or moved automatically.

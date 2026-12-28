@@ -1,6 +1,6 @@
-# Vanta 1.0.0 — security-first embedded compute language
+# Vanta 1.0.0-rc7 — security-first embedded compute language
 
-**1.0.0 promotion build (publication pending):** [release notes](docs/RELEASE-1.0.0.md), [RC6 hardening](docs/RC6-RELEASE.md), [strict Linux isolation](docs/GA-ISOLATION.md), [release trust](docs/RELEASE-TRUST.md), [compatibility policy](docs/COMPATIBILITY.md), [remaining GA gates](docs/GA-RELEASE-CHECKLIST.md). Earlier milestones: [RC3 language/runtime](docs/RC3-LANGUAGE-RUNTIME.md), [RC4 host security](docs/RC4-HOST-SECURITY.md), [RC5 performance](docs/RC5-PERFORMANCE.md). Vanta is an embedded compute DSL, not a certified production sandbox or general-purpose Java replacement.
+**Vanta 1.0 Developer Preview (1.0.0-rc7), GA pending:** [release notes](docs/RC7-RELEASE.md), [developer preview](docs/DEVELOPER-PREVIEW.md), [RC6 hardening](docs/RC6-RELEASE.md), [strict Linux isolation](docs/GA-ISOLATION.md), [release trust](docs/RELEASE-TRUST.md), [compatibility policy](docs/COMPATIBILITY.md), [remaining GA gates](docs/GA-RELEASE-CHECKLIST.md). Earlier milestones: [RC3 language/runtime](docs/RC3-LANGUAGE-RUNTIME.md), [RC4 host security](docs/RC4-HOST-SECURITY.md), [RC5 performance](docs/RC5-PERFORMANCE.md). Vanta is an embedded compute DSL, not a certified production sandbox or general-purpose Java replacement.
 
 Vanta is an original security-first embedded compute language. It includes
 a Python source interpreter, a checked portable bytecode compiler and a

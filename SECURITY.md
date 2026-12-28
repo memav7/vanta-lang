@@ -1,6 +1,6 @@
 # Security policy
 
-Vanta 1.0.0 is a stable-version promotion build for bounded, trusted embedded compute; final public GA promotion is pending. Strict Linux subprocess isolation provides defense in depth, not certification (see docs/GA-ISOLATION.md). Trusted AST/AOT/embedding paths and the non-Linux resource-only fallback are not untrusted-workload sandboxes.
+Vanta 1.0.0-rc7 (the 1.0 Developer Preview) is a release candidate for bounded, trusted embedded compute; 1.0.0 GA is pending. Strict Linux subprocess isolation provides defense in depth, not certification (see docs/GA-ISOLATION.md). Trusted AST/AOT/embedding paths and the non-Linux resource-only fallback are not untrusted-workload sandboxes.
 
 ## Reporting vulnerabilities
 

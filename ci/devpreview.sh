@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build a self-contained Vanta developer preview bundle for this platform:
-#   dist/vanta-<version>-devpreview-<os>-<arch>.tar.gz (+ .sha256)
+#   dist/vanta-<version>-<os>-<arch>.tar.gz (+ .sha256), e.g. vanta-1.0.0-rc7-linux-x86_64
 # The bundle holds the Python toolchain, the native VVM, the C embedding
 # library and header, AOT runtime headers, examples, docs and a self-test.
 # It is then extracted to a scratch directory and self-tested from there.
@@ -13,10 +13,11 @@ if [[ "$(uname -s)" == Darwin ]] && command -v brew >/dev/null; then
 fi
 make runtime embed
 
-version=$(python3 -c 'from vanta import __version__; print(__version__)')
+# Same display form as release manifests: 1.0.0rc7 -> 1.0.0-rc7.
+version=$(python3 -c 'import re; from vanta import __version__; print(re.sub(r"rc([0-9]+)$", r"-rc\1", __version__))')
 os=$(uname -s | tr '[:upper:]' '[:lower:]'); arch=$(uname -m)
 case "$arch" in aarch64) arch=arm64;; amd64) arch=x86_64;; esac
-name="vanta-$version-devpreview-$os-$arch"
+name="vanta-$version-$os-$arch"
 commit=$(git rev-parse HEAD 2>/dev/null || echo unknown)
 dirty=$(git status --porcelain 2>/dev/null | grep -q . && echo true || echo false)
 out=dist/$name

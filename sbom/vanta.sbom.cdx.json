@@ -39,7 +39,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "83f5dab3c02a9a3831cc982637d96cee531bf45325b93c772e0b01cf0f65d778"
+          "content": "cba29127eac5dda0b2b3cfb07a3b442a90d5b715fddd592edb6b13f12025199e"
         }
       ],
       "name": "README.md",
@@ -50,7 +50,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "a09a8b5671e7be3e6ebb838d169c4f473b3305b3895f855acdd552d1253579a5"
+          "content": "39d588e5e32bed84f2101095516a11deaaa8a32da63e613683ee4b12d3b1e34f"
         }
       ],
       "name": "SECURITY.md",
@@ -600,7 +600,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "66dad4ed5f6496e2c283082b91587a9e3f3d4e3df84ab91f7e53c2b8e4f13965"
+          "content": "fd62dea31e8f894c68e15fd33b988c234c9448f23d91212229d2b17093b9fc5c"
         }
       ],
       "name": "ci/devpreview.sh",
@@ -688,7 +688,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "40b81817107c9f869f547c9091a91c66e787549852c2f005678c9048a932b035"
+          "content": "26605c439b8461b285921b7b742c6981d19cd2bb8440dd559c2e97811f4eb894"
         }
       ],
       "name": "docs/COMPATIBILITY.md",
@@ -699,7 +699,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "1289abc385fc5ad09c3279899a0b9647797253d3601c3bc36d40866fdce0d70e"
+          "content": "6b40fdc5622a1bfa2b020cec6a11c9f145da1a4883523a1d79d0e6051158ae20"
         }
       ],
       "name": "docs/DEVELOPER-PREVIEW.md",
@@ -743,7 +743,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "13513b19f401df3a78ff79c860f99353424eb778b9426caf29eea6c374f140dc"
+          "content": "be6e8c658736cb3329919a71372bc3f9c81fc82678b530bfd95e6e20b1c210e0"
         }
       ],
       "name": "docs/GA-RELEASE-CHECKLIST.md",
@@ -827,14 +827,14 @@
       "type": "file"
     },
     {
-      "bom-ref": "file:docs/RELEASE-1.0.0.md",
+      "bom-ref": "file:docs/RC7-RELEASE.md",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "10966bdb94c35b12eb41ce4ad05df3ab05fe43e8e79b56c6a81cfb855d22e58a"
+          "content": "8d9b116b627bf2dfcc7478f86fb7c5a3f7bc7ae75e52315bc641eeb5aae988d5"
         }
       ],
-      "name": "docs/RELEASE-1.0.0.md",
+      "name": "docs/RC7-RELEASE.md",
       "type": "file"
     },
     {
@@ -1480,7 +1480,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "382e0d5e7b09ebc89f8ca31c355c8a8a4d3bdc87effa8a8e920fd9ee544e1f2d"
+          "content": "5d6bc3c9aa9c90e7293e9c81a3c3fbe46f6aa06bbabd12fab8e4307bc911b089"
         }
       ],
       "name": "pyproject.toml",
@@ -1612,7 +1612,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "8cd79275120ec227317923860dffc92a7013a7e618f248914d31022d6cf5897a"
+          "content": "96c21c5adcbab76a5a76e04278b2c6da21d9d7a9f3f74f1bd6d244303c88f111"
         }
       ],
       "name": "runtime/main.cpp",
@@ -2371,7 +2371,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "7d9415e6897e69ac7e304fe8fd02081b222a74e9b1f95c86c1d78169955ed4cc"
+          "content": "414f6360bbaf472a828bc63965124f4137b2dc431450d1b47fc6f1242701a8d3"
         }
       ],
       "name": "vanta/__init__.py",
@@ -2744,7 +2744,7 @@
         "file:docs/RC5-VERIFICATION.txt",
         "file:docs/RC6-RELEASE.md",
         "file:docs/RC6-VERIFICATION.txt",
-        "file:docs/RELEASE-1.0.0.md",
+        "file:docs/RC7-RELEASE.md",
         "file:docs/RELEASE-TRUST.md",
         "file:docs/RUNTIME-BENCHMARK.md",
         "file:docs/TEST-RESULTS.txt",
@@ -2911,7 +2911,7 @@
         "pkg:pypi/cryptography@50.0.0",
         "pkg:pypi/zstandard@0.25.0"
       ],
-      "ref": "vanta:1.0.0"
+      "ref": "vanta:1.0.0rc7"
     },
     {
       "dependsOn": [
@@ -2936,10 +2936,10 @@
   ],
   "metadata": {
     "component": {
-      "bom-ref": "vanta:1.0.0",
+      "bom-ref": "vanta:1.0.0rc7",
       "name": "vanta",
       "type": "application",
-      "version": "1.0.0"
+      "version": "1.0.0rc7"
     },
     "properties": [
       {

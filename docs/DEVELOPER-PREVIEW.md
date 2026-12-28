@@ -1,12 +1,13 @@
-# Vanta 1.0.0 developer preview
+# Vanta 1.0 Developer Preview (1.0.0-rc7)
 
 The developer preview is a prebuilt, self-contained Vanta toolchain for one
 platform. You can try the language, the native VM, the AOT compiler and the
 embedding SDK without cloning the repository or running `make`.
 
-It is a **preview, not the GA release**. It is built from the untagged 1.0.0
-promotion commit; `BUILD-INFO.json` in the bundle records the exact commit and
-build time. GA still needs the evidence listed in
+It is a **preview, not the GA release**: release candidate 1.0.0-rc7.
+`vanta --version` reports `Vanta 1.0.0rc7` and the VM reports
+`VVM 1.0.0-rc7`. `BUILD-INFO.json` in the bundle records the exact commit
+and build time. GA still needs the evidence listed in
 [GA-RELEASE-CHECKLIST.md](GA-RELEASE-CHECKLIST.md). Most importantly, it needs
 an independent security review. Do not use the preview as a security boundary
 for untrusted code in production.
@@ -15,7 +16,7 @@ for untrusted code in production.
 
 Every CI run triggered by a push (not by a pull request) builds, self-tests
 and uploads one bundle per platform as a workflow artifact named
-`vanta-1.0.0-devpreview-<os>-<arch>`. The platforms are Linux x86-64, Linux
+`vanta-1.0.0-rc7-<os>-<arch>`. The platforms are Linux x86-64, Linux
 ARM64, macOS ARM64 and macOS x86-64. Download one from the run's Summary page
 or with `gh run download <run-id>`. To build one locally from a checkout:
 
@@ -23,12 +24,14 @@ or with `gh run download <run-id>`. To build one locally from a checkout:
 bash ci/devpreview.sh        # or: make dev-preview
 ```
 
-This writes `dist/vanta-1.0.0-devpreview-<os>-<arch>.tar.gz` and a `.sha256`
+This writes `dist/vanta-1.0.0-rc7-<os>-<arch>.tar.gz` and a `.sha256`
 file. It then extracts the archive to a scratch directory and runs the
 self-test against the extracted copy.
 
-The first CI-built preview comes from commit `52b1dde` in
-[run 52331129718](https://github.com/memav7/vanta-lang/actions/runs/52331129718), which passed every job on all four platforms.
+The same code, labelled `1.0.0-devpreview` before the rc7 rename, built and
+self-tested on all four platforms in commit `52b1dde`
+([run 52331129718](https://github.com/memav7/vanta-lang/actions/runs/52331129718)).
+The rc7 bundles come from the CI run on the rc7 commit.
 
 ## Requirements
 
@@ -45,9 +48,9 @@ streaming APIs and for Zstd on the source interpreter.
 ## Install and verify
 
 ```sh
-shasum -a 256 -c vanta-1.0.0-devpreview-linux-x86_64.tar.gz.sha256
-tar -xzf vanta-1.0.0-devpreview-linux-x86_64.tar.gz
-cd vanta-1.0.0-devpreview-linux-x86_64
+shasum -a 256 -c vanta-1.0.0-rc7-linux-x86_64.tar.gz.sha256
+tar -xzf vanta-1.0.0-rc7-linux-x86_64.tar.gz
+cd vanta-1.0.0-rc7-linux-x86_64
 ./bin/vanta-selftest                 # 26 checks; VANTA_SELFTEST_SKIP_AOT=1 skips AOT
 export PATH="$PWD/bin:$PATH"
 ```
