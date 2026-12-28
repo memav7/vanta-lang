@@ -90,3 +90,27 @@ bash ci/fuzz.sh   # requires clang/libFuzzer
 The acceptance gates are not all closed; do not publish a GA or release tag on
 this branch. Previous public repository publication was not established from
 this workspace.
+
+## Integrated validation evidence
+
+Linux x86-64, GCC 14.2, LLVM 19, Java 21. `make -j2 test portability-regression`
+ran all 19 native targets (including mutation), C11 embedding and portable
+float/verifier checks successfully. Python discovery ran 318 tests in 297.938
+seconds: two optional driver skips (DuckDB, pymongo) and three failed subtest
+assertions across two test methods, all requiring newly valid implicit generic
+calls to fail under the historical explicit-only syntax. Those assertions
+were replaced with ambiguous-call rejection, and positive inferred scalar
+and nominal cases were added. The affected legacy suites (4 + 8 tests) and
+new nominal generic suite (3 tests) then passed in full. Implementation code
+was unchanged during that test correction. Thus 316 tests are covered by
+successful results across the integrated and targeted reruns, plus two
+optional skips; a clean single full-suite run of the exact final tree is
+still required for release qualification.
+
+Focused evidence: register native differential 3,020 checks; register CLI/ABI
+6 tests; existing embedding 9; LLVM 25 tests (278 collection/exception
+fuel-boundary comparisons); async 5 tests, including hostile bytecode and
+timeout checks; 4,104 mutation inputs under both normal runtime and local
+ASan/UBSan with LeakSanitizer disabled. Sustained libFuzzer, TSan and independent
+macOS/ARM64 runs were not performed. SBOM is source inventory, not verified
+CVE clearance or a signed attestation.

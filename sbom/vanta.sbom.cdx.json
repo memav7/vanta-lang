@@ -1183,7 +1183,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "46f57d8b620627290949861334cea23299da9e0efb42c4d003f93374acda375c"
+          "content": "555fd6f0f316f32642ed5546c6baf9018f14f9028fa2357a6a6cd48a9b568f6d"
         }
       ],
       "name": "docs/P0-INTEGRATION.md",
@@ -2976,7 +2976,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "d8051a304f945a4e5bcc95b00aa4297ed86abfb8c4a6d709ac7ce1de78c3dce9"
+          "content": "ccc6918081db10dd0d24e94080ab64bab64e920dc0930e26385e5691ba6b8783"
         }
       ],
       "name": "tests/test_p0_nominal_generics.py",
@@ -3097,7 +3097,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "5bf9c01f8e935bf0e2c785969060bbeaeaf57a3b774482624b39fa3f09df9cc0"
+          "content": "2d46dcd98247b1ba27bb23bffb87b1182f0463b667bf650988b67091d2401b01"
         }
       ],
       "name": "tests/test_structured_v8.py",
