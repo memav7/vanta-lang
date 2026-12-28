@@ -13,6 +13,14 @@ VM=Path(__file__).resolve().parents[1]/"runtime/build/vvm"
 SRC="""
 record Person { age:Int }
 constraint Data=[Int,Person];
+record Box[T]{v:T}
+constraint Boxes=[Box[Int],Box[Bool]];
+enum Wrapped[T:Boxes]{Value(T), Empty}
+constraint WrappedTypes=[Wrapped[Box[Int]],Wrapped[Box[Bool]]];
+fn wrapId[T:WrappedTypes](x:T)->T{return x;}
+record DeliberatelyLongNominalNameForSpecializationIdentifierLimits { value:Int }
+constraint Deep=[List[List[List[DeliberatelyLongNominalNameForSpecializationIdentifierLimits]]]];
+fn deepId[T:Deep](x:T)->T{return x;}
 enum Choice[T:Data,U] { Value(T), Error(U), Empty }
 fn choose[T:Data,U](x:T,y:U)->Choice[T,U] {
     return Choice[T,U].Value(x);
@@ -38,16 +46,23 @@ fn main(){
       Choice[Int,Bool].Error(e){print(e);}
       Choice[Int,Bool].Empty{print(id(id([8][0])));}
     }
+    match wrapId(Wrapped[Box[Int]].Value(Box[Int](5))){
+      Wrapped[Box[Int]].Value(v){print(v.v);}
+      Wrapped[Box[Int]].Empty{print(0);}
+    }
+    print(deepId([[[DeliberatelyLongNominalNameForSpecializationIdentifierLimits(9)]]])[0][0][0].value);
 }
 """
-EXPECTED="42\nempty\n8\n"
+EXPECTED="42\nempty\n8\n5\n9\n"
 
 class GenericEnums(unittest.TestCase):
     def test_ast_and_compile_determinism(self):
         out=io.StringIO()
         run(SRC,output=out)
         self.assertEqual(out.getvalue(),EXPECTED)
-        self.assertEqual(compile_source(SRC),compile_source(SRC))
+        compiled=compile_source(SRC)
+        self.assertEqual(compiled,compile_source(SRC))
+        self.assertTrue(all(len(line.split()[1])<=128 for line in compiled.splitlines() if line.startswith("FUNC ")))
 
     @unittest.skipUnless(VM.exists() and shutil.which("g++"),"native tools required")
     def test_vm_and_aot(self):
@@ -70,6 +85,8 @@ class GenericEnums(unittest.TestCase):
           'enum E[T]{A(List[T])} fn main(){}',
           'enum E[T,U,V]{A(T)} fn main(){}',
           'enum E[T]{A(T),B} fn f[T]()->E[T]{return E[T].B;} fn main(){let x=f();}',
+          'record Box[T:Numeric]{v:T} constraint Bad=[Box[Bool]]; fn main(){}',
+          'record Box[T]{v:T} constraint Bad=[Box[Int],Box[Int]]; fn main(){}',
         ]
         for source in bad:
             with self.subTest(source=source),self.assertRaises(VantaError):check(source)
