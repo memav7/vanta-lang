@@ -23,6 +23,7 @@ MAX_LIVE_STACK=4096
 MAX_REACHABLE=64
 MAX_TOTAL=16384
 MAX_FLOW_VISITS=1_000_000
+MAX_ARENA_CELLS=1_048_576  # 8 MiB cumulative native list storage per invocation
 
 @dataclass
 class _Function:
@@ -48,6 +49,19 @@ def _functions(source,entry):
         i=stop+1
     if entry not in result:raise CompileError("LLVM entry not found")
     return result
+
+def _inner_list(t):
+    return t[5:-1] if isinstance(t,str) and t.startswith("List[") and t.endswith("]") else None
+
+def _merge_collection_types(a,b):
+    # An empty literal has no element values and is compatible with any
+    # collection element type. All nonempty lists have a uniform static shape.
+    if a==b:return a
+    if a=="?":return b
+    if b=="?":return a
+    x,y=_inner_list(a),_inner_list(b)
+    if x is None or y is None:raise CompileError("LLVM incompatible collection element types")
+    return "List["+_merge_collection_types(x,y)+"]"
 
 def _flow(fn,functions):
     """Type and definite-assignment fixed point on the lowered scalar CFG.
@@ -81,6 +95,19 @@ def _flow(fn,functions):
                 need(slots[j] is not None,"uninitialized or inconsistent local")
                 vals.append(slots[j])
             else:slots[j]=pop()
+        elif op=="LIST":
+            n=int(args[0]);need(0<=n<=128 and n<=len(vals),"list literal length")
+            elem="?"
+            for _ in range(n):elem=_merge_collection_types(elem,pop())
+            vals.append("List["+elem+"]")
+        elif op=="LEN":
+            need(_inner_list(pop()) is not None,"len requires a native list")
+            vals.append("Int")
+        elif op=="INDEX":
+            need(pop()=="Int","index requires Int")
+            inner=_inner_list(pop())
+            need(inner is not None and inner!="?","index requires a typed native list")
+            vals.append(inner)
         elif op=="DUP":
             t=pop();vals.extend((t,t))
         elif op=="POP":pop()
@@ -94,7 +121,7 @@ def _flow(fn,functions):
             vals.append("Float" if op=="DIV" or "Float" in (a,b) else "Int")
         elif op in CMP:
             b,a=pop(),pop()
-            need((a in NUMERIC and b in NUMERIC) or op in ("EQ","NE") and a==b,"comparison types")
+            need((a in NUMERIC and b in NUMERIC) or op in ("EQ","NE") and a==b and a in TYPES,"comparison types")
             vals.append("Bool")
         elif op in ("JF","JT"):need(pop()=="Bool","Boolean branch")
         elif op=="JMP":pass
@@ -232,9 +259,10 @@ def _bits(value):
 def _float(bits):
     return struct.unpack("<d",struct.pack("<q",bits))[0]
 
-def _emit_function(fn,states,peak,ids,inline):
+def _emit_function(fn,states,peak,ids,inline,uses_arena):
     argc=len(fn.params)
-    ir=[f'define internal i32 @vanta_guest{ids[fn.name]}(ptr %remaining, i32 %depth, i32 %stackbase, ptr %out'+''.join(f', i64 %arg{i}' for i in range(argc))+')'+(' alwaysinline' if inline else '')+' {',
+    arena_params=', ptr %arena, ptr %used' if uses_arena else ''
+    ir=[f'define internal i32 @vanta_guest{ids[fn.name]}(ptr %remaining, i32 %depth, i32 %stackbase, ptr %out'+arena_params+''.join(f', i64 %arg{i}' for i in range(argc))+')'+(' alwaysinline' if inline else '')+' {',
         'entry:',*(f'  %l{i} = alloca i64' for i in range(fn.locals)),
         *(f'  %s{i} = alloca i64' for i in range(peak)),
         '  %callout = alloca i64',
@@ -256,7 +284,7 @@ def _emit_function(fn,states,peak,ids,inline):
             ir.extend((f'  {p}stackok = icmp ult i32 %stackbase, {MAX_LIVE_STACK-h}',
                        f'  br i1 {p}stackok, label %{tag}_push, label %stack_limit',
                        f'{tag}_push:'))
-        if op in ("PUSHI","PUSHB","PUSHF","PUSHU","LOAD","DUP"):check_push()
+        if op in ("PUSHI","PUSHB","PUSHF","PUSHU","LOAD","DUP") or (op=="LIST" and int(args[0])==0):check_push()
         def load(slot,key):
             v=p+key;ir.append(f'  {v} = load i64, ptr %s{slot}');return v
         def store(slot,v):ir.append(f'  store i64 {v}, ptr %s{slot}')
@@ -279,6 +307,39 @@ def _emit_function(fn,states,peak,ids,inline):
             ir.append(f'  {p}x = load i64, ptr %l{int(args[0])}');store(h,p+'x')
         elif op=="STORE":
             v=load(h-1,'x');ir.append(f'  store i64 {v}, ptr %l{int(args[0])}')
+        elif op=="LIST":
+            n=int(args[0])
+            values=[load(h-n+i,f'item{i}') for i in range(n)]
+            ir += [f'  {p}offset = load i64, ptr %used',
+                   f'  {p}ok = icmp ule i64 {p}offset, {MAX_ARENA_CELLS-n-1}',
+                   f'  br i1 {p}ok, label %{tag}_alloc, label %memory_limit',
+                   f'{tag}_alloc:',
+                   f'  {p}next = add i64 {p}offset, {n+1}',
+                   f'  store i64 {p}next, ptr %used',
+                   f'  {p}list = getelementptr i64, ptr %arena, i64 {p}offset',
+                   f'  store i64 {n}, ptr {p}list']
+            for i,value in enumerate(values):
+                ir += [f'  {p}elt{i} = getelementptr i64, ptr {p}list, i64 {i+1}',
+                       f'  store i64 {value}, ptr {p}elt{i}']
+            ir.append(f'  {p}handle = ptrtoint ptr {p}list to i64')
+            store(h-n,p+'handle')
+        elif op=="LEN":
+            a=load(h-1,'a')
+            ir += [f'  {p}list = inttoptr i64 {a} to ptr',
+                   f'  {p}length = load i64, ptr {p}list']
+            store(h-1,p+'length')
+        elif op=="INDEX":
+            a,b=load(h-2,'a'),load(h-1,'b')
+            # Unsigned comparison rejects negative indices as well.
+            ir += [f'  {p}list = inttoptr i64 {a} to ptr',
+                   f'  {p}length = load i64, ptr {p}list',
+                   f'  {p}ok = icmp ult i64 {b}, {p}length',
+                   f'  br i1 {p}ok, label %{tag}_index, label %index_error',
+                   f'{tag}_index:',
+                   f'  {p}offset = add i64 {b}, 1',
+                   f'  {p}elt = getelementptr i64, ptr {p}list, i64 {p}offset',
+                   f'  {p}value = load i64, ptr {p}elt']
+            store(h-2,p+'value')
         elif op=="DUP":store(h,load(h-1,'x'))
         elif op=="NEG" and stack[-1]=="Float":
             b=load(h-1,'b')
@@ -352,7 +413,7 @@ def _emit_function(fn,states,peak,ids,inline):
             n=int(args[1]);values=[load(h-n+i,f'a{i}') for i in range(n)]
             ir += [f'  {p}depth = add i32 %depth, 1',
                    f'  {p}base = add i32 %stackbase, {h-n}',
-                   f'  {p}status = call i32 @vanta_guest{ids[args[0]]}(ptr %remaining, i32 {p}depth, i32 {p}base, ptr %callout'+''.join(f', i64 {a}' for a in values)+')',
+                   f'  {p}status = call i32 @vanta_guest{ids[args[0]]}(ptr %remaining, i32 {p}depth, i32 {p}base, ptr %callout'+arena_params+''.join(f', i64 {a}' for a in values)+')',
                    f'  {p}success = icmp eq i32 {p}status, 0',f'  br i1 {p}success, label %{tag}_call_ok, label %{tag}_call_error',
                    f'{tag}_call_error:',f'  {p}thrown = icmp eq i32 {p}status, 8',
                    f'  br i1 {p}thrown, label %{tag}_call_throw, label %{tag}_fatal',
@@ -376,7 +437,7 @@ def _emit_function(fn,states,peak,ids,inline):
         elif op=="RET":
             a=load(h-1,'a');ir += [f'  store i64 {a}, ptr %out','  ret i32 0'];continue
         ir.append(f'  br label %p{pc+1}')
-    return ir+['overflow:','  ret i32 1','exhausted:','  ret i32 2','zero:','  ret i32 4','nonfinite:','  ret i32 5','depth_limit:','  ret i32 6','stack_limit:','  ret i32 7','}']
+    return ir+['overflow:','  ret i32 1','exhausted:','  ret i32 2','zero:','  ret i32 4','nonfinite:','  ret i32 5','depth_limit:','  ret i32 6','stack_limit:','  ret i32 7','memory_limit:','  ret i32 9','index_error:','  ret i32 10','}']
 
 def emit_ir(source,function):
     functions=_functions(source,function);q=deque([function]);analysis={};total=0
@@ -390,12 +451,14 @@ def emit_ir(source,function):
         q.extend(c for c in analysis[name][2] if c not in analysis)
     ids={name:i for i,name in enumerate(analysis)}
     entry=functions[function];argc=len(entry.params)
+    uses_arena=any(functions[n].code[pc][0]=='LIST' for n,(states,_,_) in analysis.items() for pc in states)
     ir=['; Checked scalar LLVM native lowering',
         *(f'declare {{ i64, i1 }} @llvm.{op}.with.overflow.i64(i64, i64)' for op in ARITH.values()),
         'declare i64 @llvm.ctlz.i64(i64, i1 immarg)',
         'declare i64 @llvm.fptosi.sat.i64.f64(double)',_RATIO_IR,_MIXCMP_IR]
+    if uses_arena:ir += ['declare ptr @malloc(i64)', 'declare void @free(ptr)']
     for name,(states,peak,calls) in analysis.items():
-        ir.extend(_emit_function(functions[name],states,peak,ids,len(analysis)==1 and not calls))
+        ir.extend(_emit_function(functions[name],states,peak,ids,len(analysis)==1 and not calls,uses_arena))
     # Preserve the existing machine ABI: i64 cells. Float cells are raw
     # binary64 bits; Bool cells are 0/1; Unit is 0. Metadata is exported for
     # the host wrapper. Validate raw foreign input before invoking the guest.
@@ -413,9 +476,18 @@ def emit_ir(source,function):
         else:ir.append(f'  %argok{i} = icmp eq i64 %arg{i}, 0')
         ir.append(f'  %argvalid{i} = and i1 {valid}, %argok{i}');valid=f'%argvalid{i}'
     ir += [f'  br i1 {valid}, label %start, label %invalid','start:',
-           '  store i64 %fuel, ptr %remaining',
-           '  %status = call i32 @vanta_guest0(ptr %remaining, i32 0, i32 0, ptr %out'+''.join(f', i64 %arg{i}' for i in range(argc))+')',
-           '  ret i32 %status','invalid:','  ret i32 3','}',
+           '  store i64 %fuel, ptr %remaining']
+    if uses_arena:
+        ir += ['  %used = alloca i64',
+               f'  %arena = call ptr @malloc(i64 {MAX_ARENA_CELLS*8})',
+               '  %arenaok = icmp ne ptr %arena, null',
+               '  br i1 %arenaok, label %arena_ok, label %arena_error',
+               'arena_error:', '  ret i32 9','arena_ok:',
+               '  store i64 0, ptr %used']
+    ir += ['  %status = call i32 @vanta_guest0(ptr %remaining, i32 0, i32 0, ptr %out'+
+           (', ptr %arena, ptr %used' if uses_arena else '')+''.join(f', i64 %arg{i}' for i in range(argc))+')']
+    if uses_arena:ir.append('  call void @free(ptr %arena)')
+    ir += ['  ret i32 %status','invalid:','  ret i32 3','}',
            f'define i32 @vanta_scalar_arity() {{ ret i32 {argc} }}',
            f'define i32 @vanta_scalar_result_type() {{ ret i32 {TYPES[entry.result]} }}',
            'define i32 @vanta_scalar_param_type(i32 %index) {','entry:',
@@ -541,7 +613,7 @@ class Kernel:
         if status:
             raise RuntimeError({1:"integer overflow",2:"execution step budget exceeded",
                                 3:"invalid kernel input",4:"division by zero",5:"non-finite floating-point result",
-                                6:"call depth limit exceeded",7:"operand stack limit exceeded",8:"uncaught guest exception"}.get(status,"kernel execution failed"))
+                                6:"call depth limit exceeded",7:"operand stack limit exceeded",8:"uncaught guest exception",9:"native list allocation budget exceeded",10:"list index out of bounds"}.get(status,"kernel execution failed"))
         if self.result_type=="Float":return _float(out.value)
         if self.result_type=="Bool":return bool(out.value)
         if self.result_type=="Unit":return None
