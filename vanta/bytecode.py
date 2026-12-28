@@ -186,6 +186,14 @@ class _LowerFunction:
             slot = self.slot()
             self.scopes[-1][name] = slot
             self.emit("STORE", slot)
+        elif kind == "async_spawn":
+            self.expression(stmt.expr.children[0])
+            self.emit("ASYNCBEGIN",stmt.expr.value)
+        elif kind == "async_join":
+            self.emit("ASYNCEND")
+            slot = self.slot()
+            self.scopes[-1][stmt.value] = slot
+            self.emit("STORE",slot)
         elif kind == "async_scope":
             self.expression(stmt.expr.children[0])
             self.emit("ASYNCBEGIN", stmt.expr.value)

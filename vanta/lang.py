@@ -105,7 +105,7 @@ _TOKEN = re.compile(
 )
 
 _KEYWORDS = {"fn", "let", "var", "return", "if", "else", "while", "for", "in",
-             "true", "false", "and", "or", "not", "async", "await", "record", "struct", "enum", "match", "try", "catch", "finally", "throw"}
+             "true", "false", "and", "or", "not", "async", "await", "spawn", "record", "struct", "enum", "match", "try", "catch", "finally", "throw"}
 
 
 def lex(source: str) -> list[Token]:
@@ -193,11 +193,45 @@ class Parser:
     def block(self) -> tuple[Stmt, ...]:
         self.need("{")
         statements: list[Stmt] = []
+        pending: Token | None = None
         while self.cur.kind != "}":
-            if self.cur.kind == "EOF":
-                raise ParseError(f"{self.cur.location()}: missing closing brace")
+            token = self.cur
+            if token.kind == "EOF":
+                raise ParseError(f"{token.location()}: missing closing brace")
+            # Named task handles are lexical barriers, not ordinary values.
+            # Enforce a single matching launch/join at direct sibling points
+            # of this source block, before any structural lowering.
+            if self.accept("spawn"):
+                if pending is not None:
+                    raise ParseError(f"{token.location()}: a task is already live in this block")
+                handle = self.need("id")
+                self.need("=")
+                callee = self.need("id")
+                self.need("(")
+                inputs = self.expression()
+                self.need(")")
+                self.need(";")
+                pending = handle
+                statements.append(Stmt("async_spawn",token,handle.value,
+                    Expr("async_map",token,callee.value,(inputs,))))
+                continue
+            if (token.kind == "let" and self.i+4 < len(self.tokens)
+                    and tuple(t.kind for t in self.tokens[self.i+1:self.i+5]) == ("id","=","await","id")):
+                self.i += 1
+                result = self.need("id")
+                self.need("=")
+                self.need("await")
+                handle = self.need("id")
+                self.need(";")
+                if pending is None or pending.value != handle.value:
+                    raise ParseError(f"{handle.location()}: await requires the live task in this block")
+                pending = None
+                statements.append(Stmt("async_join",token,result.value))
+                continue
             statements.append(self.statement())
             self.accept(";")
+        if pending is not None:
+            raise ParseError(f"{pending.location()}: task must be awaited in its launch block")
         self.need("}")
         return tuple(statements)
 
@@ -336,8 +370,8 @@ class Parser:
                     self.need("[")
                     args=[self.type_name()]
                     while self.accept(","):
-                        if len(args)>=2:
-                            raise ParseError(f"{token.location()}: at most two generic type arguments")
+                        if len(args)>=4:
+                            raise ParseError(f"{token.location()}: at most four generic type arguments")
                         args.append(self.type_name())
                     self.need("]")
                     type_args=tuple(args)
@@ -465,6 +499,7 @@ class Checker:
         self.scopes: list[dict[str, Binding]] = []
         self.result = "Unit"
         self.async_active = False
+        self.async_handle: str | None = None
         for name, native in natives.items():
             if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) or name in _KEYWORDS | _BUILTINS:
                 raise TypeError(f"invalid or reserved native name {name!r}")
@@ -488,12 +523,16 @@ class Checker:
             self.err(token, f"unknown type {t}")
 
     def lookup(self, name: str, token: Token) -> Binding:
+        if name == self.async_handle:
+            self.err(token,"task handle is not a first-class value")
         for scope in reversed(self.scopes):
             if name in scope:
                 return scope[name]
         self.err(token, f"unknown variable {name}")
 
     def bind(self, name: str, typ: str, mutable: bool, token: Token):
+        if name == self.async_handle:
+            self.err(token,"cannot shadow a live task handle")
         if name in self.scopes[-1]:
             self.err(token, f"duplicate declaration {name}")
         self.scopes[-1][name] = Binding(typ, mutable)
@@ -520,6 +559,7 @@ class Checker:
         for fn in self.funcs.values():
             self.result = fn.result
             self.async_active = False
+            self.async_handle = None
             self.scopes = [{n: Binding(t, False) for n, t in fn.params}]
             returns = self.block(fn.body, scoped=False)
             if fn.result != "Unit" and not returns:
@@ -596,6 +636,20 @@ class Checker:
             elif actual == "List[?]":
                 self.err(t, "empty list requires a type annotation")
             self.bind(name, annotation or actual, stmt.kind == "var", t)
+        elif stmt.kind == "async_spawn":
+            if self.async_active or getattr(self,"exception_depth",0):
+                self.err(t,"nested async scopes or async inside protected blocks are prohibited")
+            if any(stmt.value in scope for scope in self.scopes) or stmt.value in self.funcs or stmt.value in self.natives or stmt.value in _BUILTINS:
+                self.err(t,"task label collides with a visible name")
+            self.require(self.expression(stmt.expr),"List[Int]",t)
+            self.async_active = True
+            self.async_handle = stmt.value
+        elif stmt.kind == "async_join":
+            if not self.async_active or self.async_handle is None:
+                self.err(t,"await requires a live task")
+            self.async_active = False
+            self.async_handle = None
+            self.bind(stmt.value,"List[Int]",False,t)
         elif stmt.kind == "async_scope":
             # The bounded lexical continuation is always joined before its
             # immutable result becomes visible. No handle escapes the frame.
@@ -885,10 +939,28 @@ class Interpreter:
     def block(self, statements, scoped=True):
         if scoped:
             self.scopes.append({})
+        batch = None
         try:
             for stmt in statements:
-                self.statement(stmt)
+                if stmt.kind == "async_spawn":
+                    self.tick(stmt.token)
+                    self.tick(stmt.expr.token)
+                    if batch is not None:
+                        raise RuntimeError("task already live")
+                    batch = self.start_async(stmt.expr)
+                elif stmt.kind == "async_join":
+                    self.tick(stmt.token)
+                    if batch is None:
+                        raise RuntimeError("await without live task")
+                    self.scopes[-1][stmt.value] = self.join_async(batch)
+                    batch = None
+                else:
+                    self.statement(stmt)
         finally:
+            # Cancellation on all exits (including traps and child failures)
+            # is synchronous; an admitted task cannot outlive this block.
+            if batch is not None:
+                batch.cancel()
             if scoped:
                 self.scopes.pop()
 

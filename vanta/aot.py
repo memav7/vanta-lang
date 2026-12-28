@@ -87,6 +87,7 @@ class Lower:
         self.lines=[]
         self.level=0
         self.cleanup_depth=0
+        self.linear_batch=None
     def fresh(self,p="v"):
         self.counter+=1;return f"{p}_{self.counter}"
     def emit(self,s):self.lines.append("    "*self.level+s)
@@ -208,6 +209,16 @@ class Lower:
             e=self.expression(s.expr,t);v=self.bind(name,t,k=="var")
             decl=param_type(t) if borrow else ('const ' if k=='let' else '')+ct(t)
             self.emit(f"{decl} {v} = {e};")
+        elif k=="async_spawn":
+            tmp=self.fresh("batch")
+            e=self.expression(s.expr.children[0],"List[Int]")
+            self.emit(f"auto {tmp}=va::startAsyncMap({e},vf_{s.expr.value});")
+            self.linear_batch=tmp
+        elif k=="async_join":
+            if self.linear_batch is None:raise AOTError("await without a live task")
+            v=self.bind(s.value,"List[Int]",False)
+            self.emit(f"const va::L {v}={self.linear_batch}.join();")
+            self.linear_batch=None
         elif k=="async_scope":
             tmp=self.fresh("batch")
             e=self.expression(s.expr.children[0],"List[Int]")
