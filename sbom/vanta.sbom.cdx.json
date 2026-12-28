@@ -28,7 +28,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "8e6dd75c24efc4b324807d549cd6d1a88b41c11dae054fc2d34e5b7e0a46d3cc"
+          "content": "d0728aacdc5ed92a4e20d4c95d3d82d9509ff616c6a218fc32ee2f52cf8ea66d"
         }
       ],
       "name": "Makefile",
@@ -39,7 +39,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "830ff09f9b4040cc627fc396efb8f1d36997f113c4479f2a86b5ecc1c6446c85"
+          "content": "8781eea57a78d2f0d4472c5b9f7bdd527786ccb71d3841196276b824e1e07a48"
         }
       ],
       "name": "README.md",
@@ -398,6 +398,17 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:benchmarks/p0-register-data-results.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2f84acf69189fc730f76719a2978030cec415e847dcd9e0b70a3f76d0ec87864"
+        }
+      ],
+      "name": "benchmarks/p0-register-data-results.json",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:benchmarks/p0-register-scalar-results.json",
       "hashes": [
         {
@@ -505,6 +516,17 @@
         }
       ],
       "name": "benchmarks/p0_numeric_cross_language.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:benchmarks/p0_register_data.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9367cc137da7ab05050fdf07b41fe5e3fd284268474bdbcdc67f74bdf468ab78"
+        }
+      ],
+      "name": "benchmarks/p0_register_data.py",
       "type": "file"
     },
     {
@@ -970,6 +992,17 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:ci/test_shards.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c09ff53003e942d62b432b23f6376c35e32614d2385705c9ae994f20e24dd664"
+        }
+      ],
+      "name": "ci/test_shards.py",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:ci/tsan.sh",
       "hashes": [
         {
@@ -1205,7 +1238,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "5df203ba53c52845d19f50e342a8e628fe12e4388973e5b70fd99d318aa34036"
+          "content": "9daaf41b093a0853c1d71d8ea2945f9e7f6965da0fc7582a4c382bd4f503802d"
         }
       ],
       "name": "docs/P0-GUEST-ASYNC.md",
@@ -1227,10 +1260,21 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "439d7669eb62f3cbaf64b32253fe0d0bef9d08f45cb5e7122cf4f6a93d06b9c3"
+          "content": "8aa6a435377fdf0b131b34a3981d9e79a8952242bcb5d15a6571f1e0105aee1a"
         }
       ],
       "name": "docs/P0-LLVM-COLLECTION-ABI.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/P0-LLVM-RECORDS.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c3052da2c8b5ed0e53edea9a1f3e1c3e5d2ccaa1eafccf9637cb25624427eabe"
+        }
+      ],
+      "name": "docs/P0-LLVM-RECORDS.md",
       "type": "file"
     },
     {
@@ -1256,6 +1300,17 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:docs/P0-NEXT-CHECKPOINT.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1ea8deb51ef8d6a087e08169c70f5a4b847048553e8614d95e5d5b1b87975ff5"
+        }
+      ],
+      "name": "docs/P0-NEXT-CHECKPOINT.md",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:docs/P0-NEXT-RELEASE.md",
       "hashes": [
         {
@@ -1271,7 +1326,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "3ba6b8eba59b8e1c5838dbc60fe45087bcfb3787c51be13756e4f74f719ea72a"
+          "content": "8c87b5ebdce165efd7221e8b90b132226ee129c9f490a1cb62d930e7f649dc6e"
         }
       ],
       "name": "docs/P0-REGISTER-INTEGRATION.md",
@@ -1293,7 +1348,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "13ddbfcd7c49e670c5f90b6c4d6a21382bf8611a85f9cb71e0feebfbaf8912b5"
+          "content": "951db12a9b2178ef82514045eaf0cdd373d95633c8bca89c5ab0884bc4054954"
         }
       ],
       "name": "docs/P0-RESUME.md",
@@ -1693,6 +1748,17 @@
         }
       ],
       "name": "docs/VBC-SPEC.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/p0-next-validation.json",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b60146b13a230de469110d143efb69ff782498dfb59d49cd1383fad97d8ca05f"
+        }
+      ],
+      "name": "docs/p0-next-validation.json",
       "type": "file"
     },
     {
@@ -2338,7 +2404,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "ac8423599d4992335e4528a491ed149b7a2326a67d7452f9ac0a348e11d18a8b"
+          "content": "82b9c8e3f752853ee59f9c7131b7b3b85143892eab0e59ea9a34e5204e2765c7"
         }
       ],
       "name": "runtime/register_vm.hpp",
@@ -2525,7 +2591,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "6085b8d3d4410b3d7cc093ff27584df96b23410e3dca021052040d4e66e7357b"
+          "content": "5a06b86ec77af72eb5ea04a6a8cf22046fdaaa5309eb48807936b1d114de8271"
         }
       ],
       "name": "runtime/test_register_vm.cpp",
@@ -2752,6 +2818,17 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:tests/fuzz_corpus/named-task.vbc",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1849e1225032e2418ef760e7c53b6eb3aaaf7e02be43271c0d4211d20077a5be"
+        }
+      ],
+      "name": "tests/fuzz_corpus/named-task.vbc",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:tests/fuzz_corpus/nested-collections.vbc",
       "hashes": [
         {
@@ -2771,6 +2848,17 @@
         }
       ],
       "name": "tests/fuzz_corpus/scoped-async.vbc",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/fuzz_corpus/structural-domain.vbc",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c71b3d47c66522f236ab3d89090670246f54ac90cee8766048c5788953f5bf76"
+        }
+      ],
+      "name": "tests/fuzz_corpus/structural-domain.vbc",
       "type": "file"
     },
     {
@@ -3020,7 +3108,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "4d1ce59bdaf9d1984d345e60f57f250c8bfdec46eb857a0c4b21572f5fcd8c93"
+          "content": "9aba43a2be4e0c65fdea2aa5bb4315a6222c748613c3e87577fa349eadcb5679"
         }
       ],
       "name": "tests/test_p0_generic_enums.py",
@@ -3031,7 +3119,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "9931aaff7441263a5e672bd8ae9753c023e2b16ed9c9cff9d3065de5decb9607"
+          "content": "7afa43bf40a91f30b82a17e326e63dba2790d3a36a3a551a197ed051309323e8"
         }
       ],
       "name": "tests/test_p0_generics_closures.py",
@@ -3053,7 +3141,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "47161069bca01ec5da91bff3ae4a774379474910d03c57643bb9b41bcdce76b6"
+          "content": "c5a5797da2bf94c4ad9decf9f07bafb7cf61f6d1dcf8a38fca6b31828d0a6324"
         }
       ],
       "name": "tests/test_p0_llvm_collections.py",
@@ -3071,14 +3159,47 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:tests/test_p0_llvm_records.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "34e8d548942bf46451c851de3a1a6c9ae71871edb128d0a07bb237b92f8c408a"
+        }
+      ],
+      "name": "tests/test_p0_llvm_records.py",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:tests/test_p0_llvm_scalar.py",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "58feda4b97ab5d0876e75682a8086484c314a49b567942bb237ad96f58372ccc"
+          "content": "404737eb879cb6735328b3cd3cbbcbcd117ab972d47e10bf854b4e318bf9d3b8"
         }
       ],
       "name": "tests/test_p0_llvm_scalar.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/test_p0_llvm_strings.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "81dd4e91596d56ae2754c3d7f5af3fcf7cc549d5b3057d37272787dc0f0ca660"
+        }
+      ],
+      "name": "tests/test_p0_llvm_strings.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/test_p0_named_tasks.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0e5e7404e0e6fc4a33517c4d12ba229daeb420ee4806cfef22a9dd16cbc05ae0"
+        }
+      ],
+      "name": "tests/test_p0_named_tasks.py",
       "type": "file"
     },
     {
@@ -3101,6 +3222,17 @@
         }
       ],
       "name": "tests/test_p0_nominal_generics.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/test_p0_structural_constraints.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3a879f56d931c5ce7e1edea075d50fbc96f50126b8b00e01a071a6ae19f9a6fc"
+        }
+      ],
+      "name": "tests/test_p0_structural_constraints.py",
       "type": "file"
     },
     {
@@ -3152,7 +3284,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "ca006f4d2d74d7e38b2384b5c5de60b9c7eefccfe8110c1a4838bf4901c502f0"
+          "content": "02a0abc3c81f45365a2aad8caaebf10b4e3a2bc7c4b1c2a8cd9778661b86232e"
         }
       ],
       "name": "tests/test_register_integration.py",
@@ -3394,7 +3526,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "6714c8c8aa98d44815d2057c42bd32989dc9200921c0e27cb8160cbe96c2ab49"
+          "content": "c05d4837b7d3dde3ea70e018707f990c5ae322f4d9153d6b551c0eb0fd9fbb48"
         }
       ],
       "name": "vanta/aot.py",
@@ -3438,7 +3570,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "b4c3f140702862329755001269b620d632310ae0d59ff71411946f3bf420574a"
+          "content": "1f6f3d817ac6d1eafdcff93435447cfb50882d48d67ff880057f951ea8cf431f"
         }
       ],
       "name": "vanta/bytecode.py",
@@ -3548,7 +3680,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "9b541d9c80086f52e5b191dd152130ea672a55bf43bf74fabec9d7a58eef482c"
+          "content": "af852573f069525dcb5f23a7571ceb7d2d291c41033962e6361852f73e2c864c"
         }
       ],
       "name": "vanta/lang.py",
@@ -3559,7 +3691,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "60dda2ee444ae936d473cea3398e91cfb0b055a4433e3cf61bf5c48e76113815"
+          "content": "c4202f561c74a5e817d70b03330ce9a56e965a0988613a53e2bcd145347a81da"
         }
       ],
       "name": "vanta/llvm_scalar.py",
@@ -3658,7 +3790,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "4eabecf200c2e13f0d87e061a9c751dd18482fcb9fb88b2b4177257bcab5e622"
+          "content": "ca4b43786d42f96190e0b2e6e697173fc14b963621b670833c4a972193572c1c"
         }
       ],
       "name": "vanta/structured.py",
@@ -3772,6 +3904,7 @@
         "file:benchmarks/p0-llvm-numeric-results.json",
         "file:benchmarks/p0-llvm-scalar-expanded-results.json",
         "file:benchmarks/p0-llvm-scalar-results.json",
+        "file:benchmarks/p0-register-data-results.json",
         "file:benchmarks/p0-register-scalar-results.json",
         "file:benchmarks/p0-vm-superinstructions-results.json",
         "file:benchmarks/p0_async_scope.py",
@@ -3782,6 +3915,7 @@
         "file:benchmarks/p0_llvm_numeric_reference.cpp",
         "file:benchmarks/p0_llvm_scalar.py",
         "file:benchmarks/p0_numeric_cross_language.py",
+        "file:benchmarks/p0_register_data.py",
         "file:benchmarks/p0_register_scalar.cpp",
         "file:benchmarks/p0_register_scalar.py",
         "file:benchmarks/p0_vm_superinstructions.cpp",
@@ -3824,6 +3958,7 @@
         "file:benchmarks/v12_packed_memory.py",
         "file:ci/fuzz.sh",
         "file:ci/sanitize.sh",
+        "file:ci/test_shards.py",
         "file:ci/tsan.sh",
         "file:ci/verify.sh",
         "file:docs/AGENTS.md",
@@ -3848,8 +3983,10 @@
         "file:docs/P0-GUEST-ASYNC.md",
         "file:docs/P0-INTEGRATION.md",
         "file:docs/P0-LLVM-COLLECTION-ABI.md",
+        "file:docs/P0-LLVM-RECORDS.md",
         "file:docs/P0-LLVM-TYPED-SCALARS.md",
         "file:docs/P0-NESTED-COLLECTIONS.md",
+        "file:docs/P0-NEXT-CHECKPOINT.md",
         "file:docs/P0-NEXT-RELEASE.md",
         "file:docs/P0-REGISTER-INTEGRATION.md",
         "file:docs/P0-REGISTER-VM.md",
@@ -3890,6 +4027,7 @@
         "file:docs/V14-REPLAY-LEDGER.md",
         "file:docs/V15-EVENT-QUEUE.md",
         "file:docs/VBC-SPEC.md",
+        "file:docs/p0-next-validation.json",
         "file:examples/benchmark_runtime.py",
         "file:examples/compact_compute.vanta",
         "file:examples/compact_data.vanta",
@@ -3986,8 +4124,10 @@
         "file:tests/fuzz_corpus/generic-enum.vbc",
         "file:tests/fuzz_corpus/guest-async.vbc",
         "file:tests/fuzz_corpus/guest-exceptions.vbc",
+        "file:tests/fuzz_corpus/named-task.vbc",
         "file:tests/fuzz_corpus/nested-collections.vbc",
         "file:tests/fuzz_corpus/scoped-async.vbc",
+        "file:tests/fuzz_corpus/structural-domain.vbc",
         "file:tests/test_aot.py",
         "file:tests/test_async_runtime.py",
         "file:tests/test_async_vm.py",
@@ -4015,9 +4155,13 @@
         "file:tests/test_p0_guest_async.py",
         "file:tests/test_p0_llvm_collections.py",
         "file:tests/test_p0_llvm_exceptions.py",
+        "file:tests/test_p0_llvm_records.py",
         "file:tests/test_p0_llvm_scalar.py",
+        "file:tests/test_p0_llvm_strings.py",
+        "file:tests/test_p0_named_tasks.py",
         "file:tests/test_p0_nested_collections.py",
         "file:tests/test_p0_nominal_generics.py",
+        "file:tests/test_p0_structural_constraints.py",
         "file:tests/test_project_lock.py",
         "file:tests/test_rc3_collections.py",
         "file:tests/test_rc4_secure_host.py",

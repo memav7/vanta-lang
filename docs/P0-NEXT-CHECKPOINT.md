@@ -95,3 +95,19 @@ structural-constraint parity tests plus 28 previous generic/closure/structured
 tests. Native targets, C11 embedding, Linux portability checks and all 6,156
 bounded mutation inputs passed. Independent external audit and actual
 macOS/ARM64 CI were not performed.
+
+## Final integrated evidence
+
+The bounded sharded runner completed all 57 discovered modules (361 tests,
+359 passed and two optional driver skips: DuckDB and pymongo) in 138.14s,
+with zero failed modules. See [machine-readable validated summary](p0-next-validation.json).
+The native build/test command above exited zero, including 8,202 register
+checks, independent 20 verifier groups, 6,156 mutation inputs, async pool
+stress, C11 embedding and Linux portability test binaries. Both the register
+checks and mutation inputs passed targeted local ASan/UBSan (LeakSanitizer
+disabled). No complete sequential `make test` was rerun after this sharded
+run; modules were isolated into separate processes on the same checkout.
+Prior TSan pool/task tests passed in the previous checkpoint; this build
+does not change native scheduler code. A release still requires independent
+cross-platform test results, sustained security testing and audit, complete
+capability/limit parity, and controlled equivalent-policy benchmarks.

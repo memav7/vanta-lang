@@ -1,0 +1,522 @@
+{
+  "modules": 57,
+  "tests": 361,
+  "skipped": 2,
+  "failed_modules": [],
+  "wall_seconds": 138.14,
+  "results": [
+    {
+      "module": "test_aot.py",
+      "tests": 7,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 53.55,
+      "log": "runtime/build/test-shards/test_aot.log"
+    },
+    {
+      "module": "test_async_runtime.py",
+      "tests": 7,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.43,
+      "log": "runtime/build/test-shards/test_async_runtime.log"
+    },
+    {
+      "module": "test_async_vm.py",
+      "tests": 4,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.68,
+      "log": "runtime/build/test-shards/test_async_vm.log"
+    },
+    {
+      "module": "test_bytecode.py",
+      "tests": 9,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.52,
+      "log": "runtime/build/test-shards/test_bytecode.log"
+    },
+    {
+      "module": "test_compute.py",
+      "tests": 12,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.74,
+      "log": "runtime/build/test-shards/test_compute.log"
+    },
+    {
+      "module": "test_data.py",
+      "tests": 10,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 39.4,
+      "log": "runtime/build/test-shards/test_data.log"
+    },
+    {
+      "module": "test_database_v7.py",
+      "tests": 13,
+      "skipped": 1,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.54,
+      "log": "runtime/build/test-shards/test_database_v7.log"
+    },
+    {
+      "module": "test_db_bridge_v7.py",
+      "tests": 1,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.68,
+      "log": "runtime/build/test-shards/test_db_bridge_v7.log"
+    },
+    {
+      "module": "test_db_pool_v11.py",
+      "tests": 11,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.51,
+      "log": "runtime/build/test-shards/test_db_pool_v11.log"
+    },
+    {
+      "module": "test_embed_v8.py",
+      "tests": 9,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.32,
+      "log": "runtime/build/test-shards/test_embed_v8.log"
+    },
+    {
+      "module": "test_event_queue.py",
+      "tests": 4,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.27,
+      "log": "runtime/build/test-shards/test_event_queue.log"
+    },
+    {
+      "module": "test_ga_compat.py",
+      "tests": 2,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.28,
+      "log": "runtime/build/test-shards/test_ga_compat.log"
+    },
+    {
+      "module": "test_http_app.py",
+      "tests": 10,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 1.17,
+      "log": "runtime/build/test-shards/test_http_app.log"
+    },
+    {
+      "module": "test_integration.py",
+      "tests": 2,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.63,
+      "log": "runtime/build/test-shards/test_integration.log"
+    },
+    {
+      "module": "test_lang.py",
+      "tests": 9,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.27,
+      "log": "runtime/build/test-shards/test_lang.log"
+    },
+    {
+      "module": "test_native_core_aot_sum.py",
+      "tests": 2,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 8.14,
+      "log": "runtime/build/test-shards/test_native_core_aot_sum.log"
+    },
+    {
+      "module": "test_native_core_generics.py",
+      "tests": 4,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 18.7,
+      "log": "runtime/build/test-shards/test_native_core_generics.log"
+    },
+    {
+      "module": "test_native_core_slots.py",
+      "tests": 3,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.47,
+      "log": "runtime/build/test-shards/test_native_core_slots.log"
+    },
+    {
+      "module": "test_nosql_v7.py",
+      "tests": 4,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.33,
+      "log": "runtime/build/test-shards/test_nosql_v7.log"
+    },
+    {
+      "module": "test_p0_async_scope.py",
+      "tests": 8,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 20.86,
+      "log": "runtime/build/test-shards/test_p0_async_scope.log"
+    },
+    {
+      "module": "test_p0_exceptions.py",
+      "tests": 6,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 14.35,
+      "log": "runtime/build/test-shards/test_p0_exceptions.log"
+    },
+    {
+      "module": "test_p0_function_values.py",
+      "tests": 5,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 19.74,
+      "log": "runtime/build/test-shards/test_p0_function_values.log"
+    },
+    {
+      "module": "test_p0_generic_enums.py",
+      "tests": 3,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 5.94,
+      "log": "runtime/build/test-shards/test_p0_generic_enums.log"
+    },
+    {
+      "module": "test_p0_generics_closures.py",
+      "tests": 5,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 13.87,
+      "log": "runtime/build/test-shards/test_p0_generics_closures.log"
+    },
+    {
+      "module": "test_p0_guest_async.py",
+      "tests": 5,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 6.32,
+      "log": "runtime/build/test-shards/test_p0_guest_async.log"
+    },
+    {
+      "module": "test_p0_llvm_collections.py",
+      "tests": 13,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 14.84,
+      "log": "runtime/build/test-shards/test_p0_llvm_collections.log"
+    },
+    {
+      "module": "test_p0_llvm_exceptions.py",
+      "tests": 6,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 5.54,
+      "log": "runtime/build/test-shards/test_p0_llvm_exceptions.log"
+    },
+    {
+      "module": "test_p0_llvm_records.py",
+      "tests": 7,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 7.52,
+      "log": "runtime/build/test-shards/test_p0_llvm_records.log"
+    },
+    {
+      "module": "test_p0_llvm_scalar.py",
+      "tests": 12,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 18.77,
+      "log": "runtime/build/test-shards/test_p0_llvm_scalar.log"
+    },
+    {
+      "module": "test_p0_llvm_strings.py",
+      "tests": 6,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 7.92,
+      "log": "runtime/build/test-shards/test_p0_llvm_strings.log"
+    },
+    {
+      "module": "test_p0_named_tasks.py",
+      "tests": 7,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 17.32,
+      "log": "runtime/build/test-shards/test_p0_named_tasks.log"
+    },
+    {
+      "module": "test_p0_nested_collections.py",
+      "tests": 7,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 33.51,
+      "log": "runtime/build/test-shards/test_p0_nested_collections.log"
+    },
+    {
+      "module": "test_p0_nominal_generics.py",
+      "tests": 3,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 6.99,
+      "log": "runtime/build/test-shards/test_p0_nominal_generics.log"
+    },
+    {
+      "module": "test_p0_structural_constraints.py",
+      "tests": 3,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 6.22,
+      "log": "runtime/build/test-shards/test_p0_structural_constraints.log"
+    },
+    {
+      "module": "test_project_lock.py",
+      "tests": 4,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.37,
+      "log": "runtime/build/test-shards/test_project_lock.log"
+    },
+    {
+      "module": "test_rc3_collections.py",
+      "tests": 5,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 18.49,
+      "log": "runtime/build/test-shards/test_rc3_collections.log"
+    },
+    {
+      "module": "test_rc4_secure_host.py",
+      "tests": 14,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.47,
+      "log": "runtime/build/test-shards/test_rc4_secure_host.log"
+    },
+    {
+      "module": "test_rc5_benchmark.py",
+      "tests": 5,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 4.67,
+      "log": "runtime/build/test-shards/test_rc5_benchmark.log"
+    },
+    {
+      "module": "test_register_integration.py",
+      "tests": 9,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 1.04,
+      "log": "runtime/build/test-shards/test_register_integration.log"
+    },
+    {
+      "module": "test_regressions.py",
+      "tests": 8,
+      "skipped": 1,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.78,
+      "log": "runtime/build/test-shards/test_regressions.log"
+    },
+    {
+      "module": "test_release.py",
+      "tests": 6,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.53,
+      "log": "runtime/build/test-shards/test_release.log"
+    },
+    {
+      "module": "test_replay.py",
+      "tests": 3,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.27,
+      "log": "runtime/build/test-shards/test_replay.log"
+    },
+    {
+      "module": "test_security.py",
+      "tests": 14,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.37,
+      "log": "runtime/build/test-shards/test_security.log"
+    },
+    {
+      "module": "test_structured_v10.py",
+      "tests": 5,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 7.5,
+      "log": "runtime/build/test-shards/test_structured_v10.log"
+    },
+    {
+      "module": "test_structured_v8.py",
+      "tests": 8,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 6.94,
+      "log": "runtime/build/test-shards/test_structured_v8.log"
+    },
+    {
+      "module": "test_supply.py",
+      "tests": 8,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.22,
+      "log": "runtime/build/test-shards/test_supply.log"
+    },
+    {
+      "module": "test_v05.py",
+      "tests": 5,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 32.03,
+      "log": "runtime/build/test-shards/test_v05.log"
+    },
+    {
+      "module": "test_v06.py",
+      "tests": 7,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 47.72,
+      "log": "runtime/build/test-shards/test_v06.log"
+    },
+    {
+      "module": "test_v07.py",
+      "tests": 2,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 7.08,
+      "log": "runtime/build/test-shards/test_v07.log"
+    },
+    {
+      "module": "test_v08_integrations.py",
+      "tests": 4,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.32,
+      "log": "runtime/build/test-shards/test_v08_integrations.log"
+    },
+    {
+      "module": "test_v08_numeric.py",
+      "tests": 5,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 21.89,
+      "log": "runtime/build/test-shards/test_v08_numeric.log"
+    },
+    {
+      "module": "test_v10_isolation.py",
+      "tests": 5,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.98,
+      "log": "runtime/build/test-shards/test_v10_isolation.log"
+    },
+    {
+      "module": "test_v10_paged_concurrency.py",
+      "tests": 3,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.28,
+      "log": "runtime/build/test-shards/test_v10_paged_concurrency.log"
+    },
+    {
+      "module": "test_v10_verifier_fuzz.py",
+      "tests": 1,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.98,
+      "log": "runtime/build/test-shards/test_v10_verifier_fuzz.log"
+    },
+    {
+      "module": "test_v12_packed_memory.py",
+      "tests": 3,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.23,
+      "log": "runtime/build/test-shards/test_v12_packed_memory.log"
+    },
+    {
+      "module": "test_vm_data_v6.py",
+      "tests": 9,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.58,
+      "log": "runtime/build/test-shards/test_vm_data_v6.log"
+    },
+    {
+      "module": "test_vm_integration.py",
+      "tests": 9,
+      "skipped": 0,
+      "passed": true,
+      "exit": 0,
+      "seconds": 0.72,
+      "log": "runtime/build/test-shards/test_vm_integration.log"
+    }
+  ]
+}
