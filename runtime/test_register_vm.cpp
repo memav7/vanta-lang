@@ -20,12 +20,14 @@ Program base(){
 HostValue integer(std::int64_t n){HostValue v;v.kind=HostValue::Kind::Int;v.integer=n;return v;}
 HostValue floating(double n){HostValue v;v.kind=HostValue::Kind::Float;v.number=n;return v;}
 HostValue boolean(bool b){HostValue v;v.kind=HostValue::Kind::Bool;v.boolean=b;return v;}
+HostValue string(std::string text){HostValue v;v.kind=HostValue::Kind::String;v.text=std::move(text);return v;}
 std::string describe(const HostValue& v){
     switch(v.kind){
         case HostValue::Kind::Int:return "Int:"+std::to_string(v.integer);
         case HostValue::Kind::Float:return "Float:"+float_text(v.number);
         case HostValue::Kind::Bool:return v.boolean?"Bool:true":"Bool:false";
         case HostValue::Kind::Unit:return "Unit";
+        case HostValue::Kind::String:return "String:"+v.text;
         default:return "unexpected";
     }
 }
@@ -200,14 +202,74 @@ int main(){
         differential(p,"float_eq",{integer(0),floating(-0.0)},20,"negative zero equality");
         p.functions["subnormal"]=fn("subnormal",{ins("PUSHF",{"5e-324"}),ins("RET")},"Float");
         differential(p,"subnormal",{},10,"finite representable subnormal");
-        p.functions["out"]=fn("out",{ins("PUSHI",{"1"}),ins("PRINT"),ins("RET")},"Unit");
-        rejects([&]{(void)reg::prepare(p,"out");},"unsupported opcode: PRINT","no output capability");
-        p.functions["native"]=fn("native",{ins("LIST",{"0"}),ins("CALL",{"sortInts","1"}),ins("POP"),ins("PUSHU"),ins("RET")},"Unit");
-        rejects([&]{(void)reg::prepare(p,"native");},"rejects native calls","no native calls in list path");
+        // Text literals/arguments remain immutable, UTF-8 scalar-validated,
+        // and byte limits apply before allocation. Taint cannot reach a host return.
+        p.functions["jointext"]=fn("jointext",{ins("LOAD",{"0"}),ins("PUSHS",{"e29883"}),ins("ADD"),ins("RET")},"String",{"String"},1);
+        p.functions["textlen"]=fn("textlen",{ins("CALL",{"jointext","1"}),ins("LEN"),ins("RET")},"Int",{"String"},1);
+        // Load the argument before the internal call.
+        p.functions["textlen"].code.insert(p.functions["textlen"].code.begin(),ins("LOAD",{"0"}));
+        p.functions["textcmp"]=fn("textcmp",{ins("LOAD",{"0"}),ins("LOAD",{"1"}),ins("LT"),ins("RET")},"Bool",{"String","String"},2);
+        p.functions["texteq"]=fn("texteq",{ins("LOAD",{"0"}),ins("LOAD",{"1"}),ins("EQ"),ins("RET")},"Bool",{"String","String"},2);
+        const auto utf=string(std::string("A\0",2)+"\xc3\xa9");
+        differential(p,"jointext",{utf},25,"immutable Unicode text");
+        differential(p,"textlen",{utf},30,"code point count across internal return");
+        differential(p,"textcmp",{string(std::string(130,'a')),string(std::string(130,'b'))},25,"ordered string comparison");
+        differential(p,"texteq",{string(std::string(130,'a')),string(std::string(130,'a'))},30,"string equality fuel");
+        differential(p,"jointext",{string("\xed\xa0\x80")},25,"invalid UTF8 host argument");
+        auto jointext=reg::prepare(p,"jointext");Limits textlim;textlim.string_bytes=3;
+        rejects([&]{jointext.invoke({string("x")},textlim);},"string byte limit","concat bound");
+        textlim=Limits{};textlim.output_bytes=3;
+        rejects([&]{jointext.invoke({string("x")},textlim);},"output budget","text return bound");
+        p.functions["taint"]=fn("taint",{ins("LOAD",{"0"}),ins("UNTRUST"),ins("RET")},"UntrustedString",{"String"},1);
+        p.functions["discard_taint"]=fn("discard_taint",{ins("LOAD",{"0"}),ins("CALL",{"taint","1"}),ins("POP"),ins("PUSHB",{"1"}),ins("RET")},"Bool",{"String"},1);
+        differential(p,"discard_taint",{string("secret")},30,"opaque taint carried without exposing bytes");
+        rejects([&]{reg::prepare(p,"taint");},"scalar result","opaque taint cannot cross host boundary");
+        auto malicious=p;
+        malicious.functions["badtaint"]=fn("badtaint",{ins("PUSHS",{"78"}),ins("UNTRUST"),ins("LIST",{"1"}),ins("PRINT"),ins("RET")},"Unit");
+        rejects([&]{reg::prepare(malicious,"badtaint");},"cannot print opaque","raw bytecode cannot render nested taint");
+
+        p.functions["out"]=fn("out",{ins("PUSHS",{"78"}),ins("PUSHB",{"1"}),ins("PUSHF",{"1.25"}),
+            ins("LIST",{"1"}),ins("PRINT"),ins("POP"),ins("PRINT"),ins("POP"),ins("PRINT"),ins("RET")},"Unit");
+        auto outreg=reg::prepare(p,"out");auto outstack=prepare(p);
+        for(std::uint64_t fuel=1;fuel<=40;++fuel){
+            Limits limit;limit.steps=fuel;
+            std::ostringstream a,b;
+            auto av=outcome([&]{return invoke(outstack,"out",{},a,limit);});
+            auto bv=outcome([&]{return outreg.invoke({},b,limit);});
+            check(av==bv&&a.str()==b.str(),"bounded PRINT differential fuel");
+        }
+        std::ostringstream printed;outreg.invoke({},printed);
+        check(printed.str()=="[1.25]\ntrue\nx\n","explicit output sink preserves print formatting");
+        rejects([&]{outreg.invoke({});},"requires output sink","no implicit output sink");
+        Limits outputlim;outputlim.output_bytes=7;
+        std::ostringstream partial;
+        rejects([&]{outreg.invoke({},partial,outputlim);},"output budget","cumulative print budget");
+        check(partial.str()=="[1.25]\n","no truncated print on output exhaustion");
+
+        // Record storage is independently type/bounds checked; public ABI
+        // never accepts opaque record or sorted-index handles.
+        p.functions["mkrecord"]=fn("mkrecord",{ins("CALL",{"__v8_recEmpty","0"}),ins("PUSHS",{"6162"}),
+            ins("CALL",{"__v8_recPushString","2"}),ins("CALL",{"__v8_recEmpty","0"}),ins("PUSHI",{"3"}),
+            ins("CALL",{"__v8_recPushInt","2"}),ins("CALL",{"__v8_recPushRecord","2"}),ins("RET")},"RecordValue");
+        p.functions["readrecord"]=fn("readrecord",{ins("CALL",{"mkrecord","0"}),ins("PUSHI",{"1"}),
+            ins("CALL",{"__v8_recGetRecord","2"}),ins("PUSHI",{"0"}),ins("CALL",{"__v8_recGetInt","2"}),ins("RET")},"Int");
+        differential(p,"readrecord",{},80,"record storage and native signature");
+        p.functions["recordwrongfield"]=fn("recordwrongfield",{ins("CALL",{"mkrecord","0"}),ins("LOAD",{"0"}),
+            ins("CALL",{"__v8_recGetBool","2"}),ins("RET")},"Bool",{"Int"},1);
+        differential(p,"recordwrongfield",{integer(0)},100,"record field type mismatch");
+        differential(p,"recordwrongfield",{integer(-1)},100,"record field bounds");
+        rejects([&]{reg::prepare(p,"mkrecord");},"scalar result","opaque record cannot cross host boundary");
+        p.functions["native"]=fn("native",{ins("PUSHI",{"8"}),ins("PUSHI",{"2"}),ins("PUSHI",{"4"}),ins("LIST",{"3"}),
+            ins("CALL",{"sortInts","1"}),ins("CALL",{"sortedInts","1"}),ins("PUSHI",{"4"}),
+            ins("CALL",{"sortedSearch","2"}),ins("RET")},"Int");
+        differential(p,"native",{},100,"native checked sort and sorted search");
+        p.functions["top"]=fn("top",{ins("PUSHI",{"8"}),ins("PUSHI",{"2"}),ins("PUSHI",{"4"}),ins("LIST",{"3"}),
+            ins("LOAD",{"0"}),ins("CALL",{"topInts","2"}),ins("PUSHI",{"0"}),ins("INDEX"),ins("RET")},"Int",{"Int"},1);
+        for(auto n:{0,1,3,-1})differential(p,"top",{integer(n)},80,"bounded top-k native");
         p.functions["opaque"]=fn("opaque",{ins("CALL",{"simdBackend","0"}),ins("POP"),ins("PUSHU"),ins("RET")},"Unit");
-        rejects([&]{(void)reg::prepare(p,"opaque");},"rejects native calls","no native capabilities");
-        p.functions["unreachable"]=fn("unreachable",{ins("PUSHU"),ins("RET"),ins("PUSHS",{"78"}),ins("POP")},"Unit");
-        rejects([&]{(void)reg::prepare(p,"unreachable");},"unsupported opcode","unsupported unreachable operation rejected within graph");
+        rejects([&]{(void)reg::prepare(p,"opaque");},"rejects native calls","no implicit native capabilities");
+        p.functions["unreachable"]=fn("unreachable",{ins("PUSHU"),ins("RET"),ins("CALL",{"simdBackend","0"}),ins("POP")},"Unit");
+        rejects([&]{(void)reg::prepare(p,"unreachable");},"rejects native calls","unsupported unreachable operation rejected within graph");
         auto good=reg::prepare(p,"sum");
         check(good.invoke({integer(5)}).integer==30,"unsupported unrelated graph accepted but not executed");
         rejects([&]{good.invoke({boolean(true)});},"argument type mismatch","host type check");

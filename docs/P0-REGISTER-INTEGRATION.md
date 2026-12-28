@@ -23,12 +23,12 @@ runtime/build/vvm run module.vbc --engine register --entry total
 # 14
 ```
 
-The register CLI prints a non-Unit scalar return value, not guest stdout.
-The default entry is main. The existing default stack CLI retains its original
-behavior. The register backend rejects PRINT, strings, native calls and other
-unsupported instructions at preparation (even unreachable instructions within
-the selected function graph). Unsupported unrelated user functions do not
-prevent use, but their artifact bytecode is still verified.
+The register CLI prints guest stdout and, when applicable, a non-Unit scalar
+return value in the remaining output budget. The default entry is main. The
+existing default stack CLI retains its original behavior. The register backend
+rejects unsupported instructions/native calls at preparation (even unreachable
+instructions within the selected function graph). Unsupported unrelated user
+functions do not prevent use, but their artifact bytecode is still verified.
 
 ## Reusable embedding
 
@@ -52,20 +52,30 @@ happens once; subsequent invocations do not reverify or re-lower.
 - Scalar Int64, finite Float64, Bool, Unit functions, checked arithmetic, precise
   mixed numeric comparison, correctly rounded Int/Int division, recursion and
   bounded control flow.
-- Internal immutable lists of primitive scalars and nested lists, list indexing,
-  length, deep equality, chunked flat-list literals. No list, string or opaque
-  value crosses the register ABI.
+- UTF-8 String literals, scalar host arguments/results, concatenation,
+  code-point length, comparison and bounded print output, including nested
+  lists. UntrustedString is an internal opaque tag (including list nesting):
+  it cannot be compared, printed, converted back to trusted text or returned
+  across the host boundary.
+- Internal immutable nested lists, indexing, length, deep equality and flat
+  chunk merge; bounded heterogeneous nominal record primitives with typed
+  field checks, depth/size caps and immutable append. Compiler-lowered
+  closures, generic records and nested structured collections run through
+  these primitives. No list, record or opaque handle crosses the ABI.
+- Explicit native allowlist: compiler record/collection primitives, sortInts,
+  binarySearch, sortedInts, sortedSearch and topInts, with runtime input
+  conformance checks, checked bounds and work/allocation budgets.
 - Guest Int exceptions via TRY/ENDTRY/THROW, including cross-call unwinding and
   cleanup of live register/handler state. Runtime traps, fuel exhaustion and
   cancellation are not catchable; uncaught guest values are not exposed.
-- Fixed register slots plus an append-only per-invocation list arena; all arena
-  payloads and growth are cumulatively charged. No guest pointers or cycles.
+- Fixed register slots plus append-only per-invocation list, string and record
+  arenas; their payloads and growth are cumulatively charged. No guest pointers or cycles.
   Allocation accounting differs from the stack interpreter and is not a claim
-  of exact RSS. List storage lasts until invocation ends.
+  of exact RSS. Arena storage lasts until invocation ends.
 - Cooperative deadlines and fuel/frame/live operand/list/heap budgets. Process
   isolation remains necessary for hard untrusted guest limits.
 
-Full parity is not claimed: native calls, strings/taint/bytes, printing,
-structured record/native runtime capabilities and async opcodes remain
-unsupported until implemented and validated. Stack interpreter is still the
-default. No general throughput/RSS superiority is claimed.
+Full parity is not claimed: Bytes, packed/paged/compression/SIMD native
+operations, parallelSquares and async opcodes are not supported by this
+register checkpoint. Stack interpreter is still the default. No general
+throughput/RSS superiority is claimed.

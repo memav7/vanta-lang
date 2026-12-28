@@ -89,9 +89,9 @@ VANTA_API vanta_status vanta_limits_default(vanta_limits *limits);
 VANTA_API vanta_status vanta_program_load(const uint8_t *data, size_t data_len,
                                           vanta_program **out);
 /* Additive ABI-v1 register backend. Verify the entire artifact, then prepare
- * and pin exactly the selected pure scalar (Int/Float/Bool/Unit) function.
+ * and pin exactly the selected scalar (Int/Float/Bool/Unit/String) function.
  * Unsupported transitive instructions reject at load with no stack fallback.
- * Only the pinned entry may subsequently be invoked; stdout is empty.
+ * Only the pinned entry may subsequently be invoked; stdout is bounded.
  * Logical allocation accounting is backend-specific; use process isolation. */
 VANTA_API vanta_status vanta_program_load_register(const uint8_t *data, size_t data_len,
     const char *name, size_t name_len, vanta_program **out);

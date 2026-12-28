@@ -19,7 +19,12 @@ fn sum(n: Int) -> Int {
 }
 fn half(x: Float) -> Float { return x / 2.0; }
 fn mixed(x: Int, y: Float) -> Bool { return x > y; }
-fn main() { print("not register compatible"); }
+fn main() { print("register compatible"); }
+fn unsupported() -> String { return simdBackend(); }
+fn decorate(x:String)->String { print([x,"☃"]); return x+"!"; }
+fn opaque(x:String)->UntrustedString{return untrusted(x);}
+fn tainted(x:String)->Int { let ignored=opaque(x); return 7; }
+fn search()->Int { return binarySearch(sortInts([3,1,2]), 2); }
 fn result() -> Int { return sum(100); }
 fn endless() { while true { } }
 fn boom(n:Int)->Int { throw n; }
@@ -96,7 +101,7 @@ class RegisterIntegration(unittest.TestCase):
 
     def test_fail_closed(self):
         with self.assertRaises(EmbedError) as error:
-            self.register("main")  # unsupported PRINT, no fallback
+            self.register("unsupported")  # unsupported native, no fallback
         self.assertEqual(error.exception.code, 2)
         with self.assertRaises(EmbedError) as error:
             self.register("missing")
@@ -107,16 +112,40 @@ class RegisterIntegration(unittest.TestCase):
         with self.assertRaises(ValueError):
             Program(self.bytecode, library=LIB, engine="register")
 
+    def test_text_output_and_native_parity(self):
+        with Program(self.bytecode, library=LIB) as stack, self.register("decorate") as reg:
+            value="é☃\x00"
+            self.assertEqual(reg.invoke("decorate", value), stack.invoke("decorate", value))
+            for limits in (Limits(string_bytes=6), Limits(output_bytes=2), Limits(allocation_bytes=100)):
+                with self.assertRaises(EmbedError):
+                    reg.invoke("decorate", value, limits=limits)
+        with self.register("tainted") as reg:
+            self.assertEqual(reg.invoke("tainted","hidden").value, 7)
+        with self.assertRaises(EmbedError) as error:
+            self.register("opaque")
+        self.assertEqual(error.exception.code, 4)
+        with self.register("search") as reg:
+            self.assertEqual(reg.invoke("search").value, 1)
+
+    def test_source_structured_examples(self):
+        for name in ("p0_function_values.vanta","p0_generics_closures.vanta","p0_nested_collections.vanta"):
+            with self.subTest(name=name):
+                bc=compile_source((ROOT/"examples"/name).read_text(encoding="utf-8")).encode("utf-8")
+                with Program(bc, library=LIB) as stack, Program(bc, library=LIB, engine="register", entrypoint="main") as reg:
+                    self.assertEqual(reg.invoke("main"), stack.invoke("main"))
+
     def test_cli(self):
         with tempfile.TemporaryDirectory() as tmp:
             artifact = Path(tmp) / "module.vbc"
             artifact.write_bytes(self.bytecode)
             def call(*args):
                 return subprocess.run([str(VM), "run", str(artifact), *args], capture_output=True, text=True, timeout=10)
-            self.assertEqual(call().stdout, "not register compatible\n")
+            self.assertEqual(call().stdout, "register compatible\n")
             got = call("--engine", "register", "--entry", "result")
             self.assertEqual((got.returncode, got.stdout), (0, "4950\n"), got.stderr)
-            rejected = call("--engine", "register")
+            printed = call("--engine", "register")
+            self.assertEqual((printed.returncode, printed.stdout), (0, "register compatible\n"), printed.stderr)
+            rejected = call("--engine", "register", "--entry", "unsupported")
             self.assertNotEqual(rejected.returncode, 0)
             self.assertEqual(rejected.stdout, "")
             self.assertNotEqual(call("--entry", "result").returncode, 0)

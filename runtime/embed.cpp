@@ -152,7 +152,7 @@ vanta_status vanta_program_load_register(const uint8_t *data,size_t data_len,
         auto p=vvm::load(stream);
         const auto it=p.functions.find(fn);
         if(it==p.functions.end())return VANTA_BAD_ARGUMENT;
-        auto scalar=[](std::string_view t){return t=="Int"||t=="Float"||t=="Bool"||t=="Unit";};
+        auto scalar=[](std::string_view t){return t=="Int"||t=="Float"||t=="Bool"||t=="Unit"||t=="String";};
         if(!scalar(it->second.result))return VANTA_UNSUPPORTED_TYPE;
         for(const auto& t:it->second.params)if(!scalar(t))return VANTA_UNSUPPORTED_TYPE;
         // Lower and cache the selected transitive call graph. No fallback to
@@ -195,7 +195,7 @@ static vanta_status invoke_impl(const vanta_program *program,const char *name,si
         CappedOutput buffer(lim.output_bytes);
         std::ostream output(&buffer);
         auto result=std::make_unique<vanta_result>();
-        result->value=program->registers?program->registers->invoke(values,lim):
+        result->value=program->registers?program->registers->invoke(values,output,lim):
             vvm::invoke(*program->program,fn,values,output,lim);
         if(!output)return VANTA_RUNTIME_ERROR;
         result->output=std::move(buffer.data);

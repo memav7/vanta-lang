@@ -17,7 +17,7 @@ std::uint64_t number(std::string_view s, std::uint64_t lo, std::uint64_t hi) {
 void usage(std::ostream& out) {
     out << "VVM 1.0.0 - Vanta bytecode VM\n"
            "Usage: vvm verify FILE.vbc | vvm run FILE.vbc [--max-steps N] [--allocation-mib N] [--timeout-ms N] [--sandbox strict] [--engine stack|register] [--entry FUNCTION]\n"
-           "Register engine requires a pure scalar zero-argument function; --entry defaults to main.\n"
+           "Register engine requires a supported scalar zero-argument function; --entry defaults to main.\n"
            "Limits are VM semantics; strict Linux syscall policy is optional on this trusted-host CLI.\n";
 }
 }
@@ -58,7 +58,8 @@ int main(int argc,char** argv) {
         }
         if(register_engine) {
             auto program=vvm::register_vm::Prepared::prepare(vvm::load(input),entry);
-            auto result=program.invoke({},limits);
+            std::size_t output_remaining=0;
+            auto result=program.invoke({},std::cout,limits,&output_remaining);
             using K=vvm::HostValue::Kind;
             std::string rendered;
             switch(result.kind){
@@ -66,9 +67,10 @@ int main(int argc,char** argv) {
                 case K::Int:rendered=std::to_string(result.integer)+"\n";break;
                 case K::Float:rendered=vvm::float_text(result.number)+"\n";break;
                 case K::Bool:rendered=result.boolean?"true\n":"false\n";break;
+                case K::String:rendered=std::move(result.text);rendered+="\n";break;
                 default:throw vvm::Error("register engine invalid scalar result");
             }
-            if(rendered.size()>limits.output_bytes)throw vvm::Error("output budget exceeded");
+            if(rendered.size()>output_remaining)throw vvm::Error("output budget exceeded");
             std::cout<<rendered;
         } else {
             auto program=vvm::load_prepared(input);
