@@ -17,6 +17,9 @@ is the 1.0.0 version promotion build for a bounded embedded compute DSL, not a p
 | DB/network/streaming | Host APIs, leases, encrypted streams, quarantine, sealed registry, SQLite tests; live vendor integration incomplete | Validate vendor/version combinations, TLS, KMS, replay and backpressure |
 | Supply chain | RC6 detached manifest/signature verification, advisory freshness, source inventory and source provenance job passed | Attest exact 1.0.0 package; production trust roots, complete deployed inventory, locked dependencies and rollback runbook |
 | Public release | Apache-2.0 selection approved | Public repository, coverage of usage patterns, release notes and security reporting |
+| Developer documentation | Language guide (LANGUAGE.md) with documented 1.0 limitations; nine-step tour with golden outputs checked on interpreter, VM, AOT and Python embedding (tests/test_tour_examples.py) | Review by a developer outside the project; confirm the limitations list is acceptable for 1.0 |
+| Developer preview | `ci/devpreview.sh` builds a self-contained bundle per platform, extracts it and runs a 26-check self-test; CI `dev-preview` job uploads one per runner | Collect preview feedback; signed binary artifacts before GA (bundle checksums are currently unsigned) |
+| Language usability | Found while writing the tour: no Int-to-String conversion, no integer division or Float-to-Int conversion, `sortedMap`/`sortedSet` require pre-sorted keys | Maintainer decision on each: fix before GA, or ship as a documented 1.0 limitation |
 | GA sign-off | Pending | Evidence and maintainer approval, no unresolved release blockers |
 
 Avoid claiming general superiority over C++, Rust or Java, automated

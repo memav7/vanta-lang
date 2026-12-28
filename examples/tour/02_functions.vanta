@@ -1,0 +1,36 @@
+// Tour 02: typed functions, recursion and generic specialization.
+fn gcd(a: Int, b: Int) -> Int {
+    if b == 0 { return a; }
+    return gcd(b, a % b);
+}
+
+fn fib(n: Int) -> Int {
+    var a = 0;
+    var b = 1;
+    var i = 0;
+    while i < n {
+        let next = a + b;
+        a = b;
+        b = next;
+        i = i + 1;
+    }
+    return a;
+}
+
+fn clamp(value: Int, low: Int, high: Int) -> Int {
+    if value < low { return low; }
+    if value > high { return high; }
+    return value;
+}
+
+// A generic function is specialized for each scalar type it is used with.
+fn firstOf[T](a: T, b: T) -> T { return a; }
+
+fn main() {
+    print(gcd(84, 36));
+    print(fib(30));
+    print(clamp(250, 0, 100));
+    print(clamp(-7, 0, 100));
+    print(firstOf[Int](1, 2));
+    print(firstOf[String]("left", "right"));
+}

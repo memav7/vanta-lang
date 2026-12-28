@@ -1,0 +1,32 @@
+// Tour 03: immutable records, enums with payloads and exhaustive match.
+record Point { x: Int, y: Int }
+record Shape { name: String, origin: Point, width: Int, height: Int }
+enum Size { Small, Medium, Large(Int) }
+
+fn area(s: Shape) -> Int { return s.width * s.height; }
+
+fn classify(s: Shape) -> Size {
+    let a = area(s);
+    if a < 10 { return Size.Small; }
+    if a < 100 { return Size.Medium; }
+    return Size.Large(a);
+}
+
+fn describe(s: Shape) {
+    // Every variant must be handled, or the checker rejects the program.
+    match classify(s) {
+        Size.Small { print(s.name + ": small"); }
+        Size.Medium { print(s.name + ": medium"); }
+        Size.Large(a) { print(s.name + ": large"); print(a); }
+    }
+}
+
+fn main() {
+    let tile = Shape("tile", Point(0, 0), 2, 3);
+    let door = Shape("door", Point(5, 0), 4, 20);
+    let wall = Shape("wall", Point(0, 0), 30, 12);
+    print(door.origin.x);
+    describe(tile);
+    describe(door);
+    describe(wall);
+}

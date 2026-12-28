@@ -1,0 +1,27 @@
+// Tour 04: explicit errors with Result and Option, and `?` propagation.
+// There are no exceptions: a failure is either a typed value or a fatal,
+// uncatchable runtime fault (for example Int overflow or a budget limit).
+fn parsePercent(value: Int) -> Result[Int, String] {
+    if value < 0 { return Err("negative percentage"); }
+    if value > 100 { return Err("percentage above 100"); }
+    return Ok(value);
+}
+
+fn discounted(price: Int, percent: Int) -> Result[Float, String] {
+    let p = parsePercent(percent)?;   // returns the Err early on failure
+    return Ok(price - price * p / 100);   // `/` yields Float
+}
+
+fn lookup(codes: SortedMap[Int, String], code: Int) -> Option[String] {
+    let label = sortedMapFind(codes, code)?;   // returns None early
+    return Some("status " + label);
+}
+
+fn main() {
+    match discounted(200, 25) { Ok(v) { print(v); } Err(e) { print(e); } }
+    match discounted(200, 140) { Ok(v) { print(v); } Err(e) { print(e); } }
+
+    let codes: SortedMap[Int, String] = sortedMap([200, 404, 500], ["ok", "not found", "error"]);
+    match lookup(codes, 404) { Some(v) { print(v); } None { print("unknown"); } }
+    match lookup(codes, 418) { Some(v) { print(v); } None { print("unknown"); } }
+}

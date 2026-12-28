@@ -1,0 +1,13 @@
+// Tour 08: unit tests. `vanta test` runs every zero-argument function whose
+// name starts with test_ and returns Bool, on the native VM.
+fn isLeapYear(year: Int) -> Bool {
+    if year % 400 == 0 { return true; }
+    if year % 100 == 0 { return false; }
+    return year % 4 == 0;
+}
+
+fn test_leap_2024() -> Bool { return isLeapYear(2024); }
+fn test_not_leap_1900() -> Bool { return !isLeapYear(1900); }
+fn test_leap_2000() -> Bool { return isLeapYear(2000); }
+
+fn main() { print(isLeapYear(2026)); }

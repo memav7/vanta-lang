@@ -1,0 +1,36 @@
+// Tour 01: values, bindings and control flow.
+// `let` bindings are immutable; `var` bindings may be reassigned.
+fn main() {
+    let name: String = "Vanta";
+    let answer: Int = 42;
+    let ratio: Float = 0.75;
+    let ready: Bool = true;
+    print("Hello, " + name);
+    print(answer * 2 + 1);
+    print(ratio * 4.0);
+    print(ready && answer > 40);
+
+    // `/` always produces a Float; `%` is the Int remainder.
+    print(17 / 5);
+    print(17 % 5);
+
+    if answer > 100 {
+        print("large");
+    } else if answer > 10 {
+        print("medium");
+    } else {
+        print("small");
+    }
+
+    var countdown = 3;
+    while countdown > 0 {
+        print(countdown);
+        countdown = countdown - 1;
+    }
+
+    var total = 0;
+    for n in [1, 2, 3, 4, 5] {
+        total = total + n;
+    }
+    print(total);
+}

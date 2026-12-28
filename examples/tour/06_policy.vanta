@@ -1,0 +1,30 @@
+// Tour 06: a small access-control policy, the kind of logic Vanta is for.
+// The host supplies the request; the policy returns a typed decision.
+record Request { userId: Int, role: String, action: String, mfa: Bool, failedLogins: Int }
+enum Decision { Allow, Deny(String), StepUp }
+
+fn decide(r: Request) -> Decision {
+    if r.failedLogins >= 5 { return Decision.Deny("account locked"); }
+    let staff = sortedSet(["admin", "operator"]);
+    if r.action == "delete" {
+        if !sortedSetContains(staff, r.role) { return Decision.Deny("role cannot delete"); }
+        if !r.mfa { return Decision.StepUp; }
+    }
+    return Decision.Allow;
+}
+
+fn report(r: Request) {
+    match decide(r) {
+        Decision.Allow { print("allow"); }
+        Decision.Deny(reason) { print("deny: " + reason); }
+        Decision.StepUp { print("step-up: MFA required"); }
+    }
+}
+
+fn main() {
+    report(Request(1, "viewer", "read", false, 0));
+    report(Request(2, "viewer", "delete", true, 0));
+    report(Request(3, "admin", "delete", false, 0));
+    report(Request(4, "admin", "delete", true, 1));
+    report(Request(5, "admin", "read", true, 7));
+}

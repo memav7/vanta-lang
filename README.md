@@ -14,9 +14,22 @@ remain in the Python host library. The native VVM deliberately exposes only
 a small set of approved computational operations; it does not run arbitrary
 Python host capabilities or perform remote network/database/file I/O.
 
+## Start here
+
+- **[Developer preview](docs/DEVELOPER-PREVIEW.md)**: a prebuilt, self-tested bundle for Linux and macOS. `make dev-preview` builds one locally.
+- **[Language guide](docs/LANGUAGE.md)**: types, control flow, records, enums, errors, built-ins, limits and known 1.0 limitations.
+- **[Tour examples](examples/tour)**: nine runnable programs whose outputs are checked on the interpreter, VM and AOT (`make tour`).
+
+```sh
+make runtime embed
+python3 -m vanta run examples/tour/06_policy.vanta --engine vm
+python3 examples/tour/09_embed_policy.py
+```
+
 ## Usage and contribution
 
 - [Usage patterns and executable examples](docs/USAGE.md)
+- [Language guide](docs/LANGUAGE.md) and [developer preview](docs/DEVELOPER-PREVIEW.md)
 - [GA acceptance checklist](docs/GA-RELEASE-CHECKLIST.md)
 - [Security policy](SECURITY.md) and [Contributing](CONTRIBUTING.md)
 - [Apache-2.0 license](LICENSE)

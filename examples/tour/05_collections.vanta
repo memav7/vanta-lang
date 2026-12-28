@@ -1,0 +1,26 @@
+// Tour 05: immutable lists and bounded sorted collections.
+fn sum(values: List[Int]) -> Int {
+    var total = 0;
+    for v in values { total = total + v; }
+    return total;
+}
+
+fn main() {
+    let readings: List[Int] = [42, 7, 19, 88, 3, 56];
+    print(len(readings));
+    print(readings[0]);
+    print(sum(readings));
+
+    let ordered = sortInts(readings);
+    print(ordered);
+    print(binarySearch(ordered, 19));
+    print(topInts(readings, 3));
+
+    let roles = sortedSet(["admin", "editor", "viewer"]);
+    print(sortedSetContains(roles, "editor"));
+    print(sortedSetContains(roles, "owner"));
+
+    let limits: SortedMap[String, Int] = sortedMap(["free", "pro", "team"], [10, 100, 1000]);
+    print(sortedMapContains(limits, "pro"));
+    match sortedMapFind(limits, "team") { Some(n) { print(n); } None { print("none"); } }
+}

@@ -86,3 +86,12 @@ portability-regression: $(RUNTIME)/test_float_portable
 	$(RUNTIME)/test_float_portable
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -DMAX_INPUT=1024 -DVANTA_PORTABLE_FLOAT runtime/test_verify.cpp runtime/verify.cpp $(LDFLAGS) -o $(RUNTIME)/test_verify_portable
 	$(RUNTIME)/test_verify_portable
+
+# Developer tour: golden-output checks on interpreter, VM, AOT and embedding.
+.PHONY: tour dev-preview
+tour: runtime embed
+	python3 -m unittest tests.test_tour_examples -v
+
+# Self-contained platform bundle in dist/, self-tested after extraction.
+dev-preview:
+	bash ci/devpreview.sh

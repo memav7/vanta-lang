@@ -1,0 +1,20 @@
+// Tour 07: bytes, packed integer vectors and bounded compression.
+fn main() {
+    let raw: Bytes = utf8Encode("vanta");
+    print(byteLength(raw));
+    print(bytesToHex(raw));
+    print(utf8Decode(bytesFromHex("68690a")) == "hi\n");
+
+    // PackedInts stores values at the narrowest width that fits them.
+    let a: PackedInts = packInts([1, 2, 3, 4]);
+    let b: PackedInts = packInts([10, 20, 30, 40]);
+    print(packedWidth(a));
+    print(packedSum(b));
+    print(packedDot(a, b));
+    print(packedToList(packedVectorAdd(a, b)));
+
+    // Decompression always takes an explicit output cap.
+    let wire = packedSerialize(b);
+    let restored = packedDeserialize(gzipDecompress(gzipCompress(wire, 6), 4096));
+    print(packedAt(restored, 3));
+}

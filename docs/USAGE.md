@@ -20,6 +20,14 @@ make test portability-regression
 
 On macOS use `bash ci/verify.sh` for Homebrew include/link configuration.
 
+## Learn the language
+
+Work through [`examples/tour`](../examples/tour) in order, using
+[LANGUAGE.md](LANGUAGE.md) as the reference. Each tour program has a
+`.expected` output, and `make tour` checks it on every engine. For a
+prebuilt toolchain without a checkout, see
+[DEVELOPER-PREVIEW.md](DEVELOPER-PREVIEW.md).
+
 ## Choose the right engine
 
 | Need | Engine | Example |

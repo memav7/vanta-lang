@@ -1,0 +1,6 @@
+rateLimit('free', 3) -> True
+rateLimit('free', 10) -> False
+rateLimit('pro', 99) -> True
+rateLimit('enterprise', 1) -> False
+riskScore -> 65
+spin stopped: execution rejected by native VM

@@ -42,6 +42,39 @@ jobs:
       - run: bash ci/fuzz.sh
         env:
           VANTA_FUZZ_RUNS: 100000
+  dev-preview:
+    if: github.event_name != 'pull_request'
+    needs: [verify]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y zlib1g-dev libzstd-dev
+      - name: macOS dependencies
+        if: runner.os == 'macOS'
+        run: brew install zstd openssl@3
+      - name: Build and self-test developer preview bundle
+        run: bash ci/devpreview.sh
+      - name: Name artifact
+        id: meta
+        run: echo "name=$(basename dist/*.tar.gz .tar.gz)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.name }}
+          path: |
+            dist/*.tar.gz
+            dist/*.tar.gz.sha256
+          if-no-files-found: error
   attested-source:
     if: github.event_name != 'pull_request'
     needs: [verify, sanitizer, verifier-fuzz]
