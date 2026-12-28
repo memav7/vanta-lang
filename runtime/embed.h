@@ -88,6 +88,13 @@ VANTA_API vanta_status vanta_limits_default(vanta_limits *limits);
 /* Read + independently verify complete VBC artifact, <= 4 MiB. */
 VANTA_API vanta_status vanta_program_load(const uint8_t *data, size_t data_len,
                                           vanta_program **out);
+/* Additive ABI-v1 register backend. Verify the entire artifact, then prepare
+ * and pin exactly the selected pure scalar (Int/Float/Bool/Unit) function.
+ * Unsupported transitive instructions reject at load with no stack fallback.
+ * Only the pinned entry may subsequently be invoked; stdout is empty.
+ * Logical allocation accounting is backend-specific; use process isolation. */
+VANTA_API vanta_status vanta_program_load_register(const uint8_t *data, size_t data_len,
+    const char *name, size_t name_len, vanta_program **out);
 VANTA_API void vanta_program_destroy(vanta_program *program);
 /* Invoke any named guest-defined scalar function (including main).
  * Function name is ASCII identifier length 1..128. Native calls cannot be

@@ -3,6 +3,9 @@
 // every reachable instruction to fixed local and operand register slots.
 // No guest-supplied register IR, I/O, exceptions, collections or native calls.
 #include "vvm.hpp"
+#include "numeric.hpp"
+#include "float_text.hpp"
+#include <cstring>
 #include <algorithm>
 #include <charconv>
 #include <chrono>
@@ -17,9 +20,10 @@ inline void need(bool ok,const char* reason){if(!ok)throw Error(reason);}
 constexpr std::size_t max_stack=4096,max_locals=4096,max_code=100000;
 constexpr std::size_t unseen=std::numeric_limits<std::size_t>::max();
 
-enum class Kind : std::uint8_t {Unset,Int,Bool,Unit};
+enum class Kind : std::uint8_t {Unset,Int,Bool,Unit,Float};
 inline Kind kind(std::string_view name){
     if(name=="Int") return Kind::Int;
+    if(name=="Float") return Kind::Float;
     if(name=="Bool") return Kind::Bool;
     if(name=="Unit") return Kind::Unit;
     throw Error("register VM unsupported signature type");
@@ -30,12 +34,24 @@ struct Cell {
     static Cell integer(std::int64_t v){return {v,Kind::Int};}
     static Cell boolean(bool v){return {v?1:0,Kind::Bool};}
     static Cell unit(){return {0,Kind::Unit};}
-    std::int64_t as_int()const {need(type==Kind::Int,"expected Int");return data;}
-    bool as_bool()const {need(type==Kind::Bool,"expected Bool");return data!=0;}
+    static Cell floating(double v){
+        need(std::isfinite(v),"non-finite floating-point result");
+        Cell out{0,Kind::Float};static_assert(sizeof(v)==sizeof(out.data));
+        std::memcpy(&out.data,&v,sizeof(v));return out;
+    }
+    bool numeric()const{return type==Kind::Int||type==Kind::Float;}
+    double number()const {
+        need(numeric(),"expected numeric value");
+        if(type==Kind::Int)return static_cast<double>(data);
+        double v;std::memcpy(&v,&data,sizeof(v));return v;
+    }
+    std::int64_t as_int()const {need(type==Kind::Int,"expected Int value");return data;}
+    bool as_bool()const {need(type==Kind::Bool,"expected Bool value");return data!=0;}
 };
 inline Cell from_host(const HostValue& v){
     switch(v.kind){
         case HostValue::Kind::Int:return Cell::integer(v.integer);
+        case HostValue::Kind::Float:return Cell::floating(v.number);
         case HostValue::Kind::Bool:return Cell::boolean(v.boolean);
         case HostValue::Kind::Unit:return Cell::unit();
         default:throw Error("register VM unsupported host value");
@@ -45,6 +61,7 @@ inline HostValue to_host(Cell v){
     HostValue out;
     switch(v.type){
         case Kind::Int:out.kind=HostValue::Kind::Int;out.integer=v.data;break;
+        case Kind::Float:out.kind=HostValue::Kind::Float;out.number=v.number();break;
         case Kind::Bool:out.kind=HostValue::Kind::Bool;out.boolean=v.data!=0;break;
         case Kind::Unit:out.kind=HostValue::Kind::Unit;break;
         default:throw Error("invalid register VM result");
@@ -58,11 +75,12 @@ template<class T> T parse(std::string_view s){
     return value;
 }
 enum class Op : std::uint8_t {
-    Invalid,PushInt,PushBool,PushUnit,Load,Store,Neg,Not,
-    Add,Sub,Mul,Mod,Eq,Ne,Lt,Le,Gt,Ge,Jmp,Jf,Jt,Call,Ret,Pop,Dup
+    Invalid,PushInt,PushFloat,PushBool,PushUnit,Load,Store,Neg,Not,
+    Add,Sub,Mul,Div,Mod,Eq,Ne,Lt,Le,Gt,Ge,Jmp,Jf,Jt,Call,Ret,Pop,Dup
 };
 inline Op decode(std::string_view op){
     if(op=="PUSHI")return Op::PushInt;
+    if(op=="PUSHF")return Op::PushFloat;
     if(op=="PUSHB")return Op::PushBool;
     if(op=="PUSHU")return Op::PushUnit;
     if(op=="LOAD")return Op::Load;
@@ -72,6 +90,7 @@ inline Op decode(std::string_view op){
     if(op=="ADD")return Op::Add;
     if(op=="SUB")return Op::Sub;
     if(op=="MUL")return Op::Mul;
+    if(op=="DIV")return Op::Div;
     if(op=="MOD")return Op::Mod;
     if(op=="EQ")return Op::Eq;
     if(op=="NE")return Op::Ne;
@@ -122,6 +141,28 @@ inline std::int64_t arithmetic(Op op,std::int64_t a,std::int64_t b){
     }
     need(!overflow,"integer overflow");
     return out;
+}
+inline int compare_numeric(Cell a,Cell b){
+    if(a.type==Kind::Int&&b.type==Kind::Int)return a.data<b.data?-1:a.data>b.data?1:0;
+    if(a.type==Kind::Int)return vn::cmp(a.data,b.number());
+    if(b.type==Kind::Int)return vn::cmp(a.number(),b.data);
+    auto x=a.number(),y=b.number();return x<y?-1:x>y?1:0;
+}
+inline Cell arithmetic(Op op,Cell a,Cell b){
+    need(a.numeric()&&b.numeric(),"expected numeric operands");
+    if(op==Op::Mod) return Cell::integer(arithmetic(op,a.as_int(),b.as_int()));
+    if(op==Op::Div){
+        if(a.type==Kind::Int&&b.type==Kind::Int){
+            need(b.data!=0,"division by zero");return Cell::floating(vn::int_div(a.data,b.data));
+        }
+        need(b.number()!=0,"division by zero");return Cell::floating(a.number()/b.number());
+    }
+    if(a.type==Kind::Int&&b.type==Kind::Int)return Cell::integer(arithmetic(op,a.data,b.data));
+    auto x=a.number(),y=b.number();
+    if(op==Op::Add)return Cell::floating(x+y);
+    if(op==Op::Sub)return Cell::floating(x-y);
+    if(op==Op::Mul)return Cell::floating(x*y);
+    throw Error("invalid register VM arithmetic");
 }
 }
 
@@ -187,6 +228,10 @@ class Prepared {
                 std::size_t pop=0,push=0;
                 switch(ir.op){
                     case Op::PushInt:ir.immediate=detail::parse<std::int64_t>(src.args[0]);push=1;break;
+                    case Op::PushFloat:{
+                        double value=0;detail::need(vvm::float_parse(src.args[0],value),"invalid register VM float");
+                        ir.immediate=Cell::floating(value).data;push=1;break;
+                    }
                     case Op::PushBool:ir.immediate=src.args[0]=="1";push=1;break;
                     case Op::PushUnit:push=1;break;
                     case Op::Load:push=1;break;
@@ -262,9 +307,10 @@ class Prepared {
             while(pc<fn.code.size()){
                 const auto& ir=fn.code[pc++];tick();
                 switch(ir.op){
-                    case Op::PushInt:case Op::PushBool:case Op::PushUnit:case Op::Load:case Op::Dup:
+                    case Op::PushInt:case Op::PushFloat:case Op::PushBool:case Op::PushUnit:case Op::Load:case Op::Dup:
                         change_live(ir.before,ir.after);
                         regs[ir.dst]=ir.op==Op::PushInt?Cell::integer(ir.immediate):
+                            ir.op==Op::PushFloat?Cell{ir.immediate,Kind::Float}:
                             ir.op==Op::PushBool?Cell::boolean(ir.immediate!=0):
                             ir.op==Op::PushUnit?Cell::unit():regs[ir.lhs];
                         if(ir.op==Op::Load)detail::need(regs[ir.dst].type!=Kind::Unset,"uninitialized or invalid local");
@@ -272,11 +318,17 @@ class Prepared {
                     case Op::Store:regs[ir.dst]=regs[ir.lhs];change_live(ir.before,ir.after);break;
                     case Op::Pop:change_live(ir.before,ir.after);break;
                     case Op::Neg:
-                        regs[ir.dst]=Cell::integer(detail::arithmetic(Op::Sub,0,regs[ir.lhs].as_int()));break;
+                        if(regs[ir.lhs].type==Kind::Int)
+                            regs[ir.dst]=Cell::integer(detail::arithmetic(Op::Sub,0,regs[ir.lhs].data));
+                        else {
+                            detail::need(regs[ir.lhs].type==Kind::Float,"negation requires numeric value");
+                            regs[ir.dst]=Cell::floating(-regs[ir.lhs].number());
+                        }
+                        break;
                     case Op::Not:regs[ir.dst]=Cell::boolean(!regs[ir.lhs].as_bool());break;
-                    case Op::Add:case Op::Sub:case Op::Mul:case Op::Mod:
+                    case Op::Add:case Op::Sub:case Op::Mul:case Op::Div:case Op::Mod:
                         change_live(ir.before,ir.after);
-                        regs[ir.dst]=Cell::integer(detail::arithmetic(ir.op,regs[ir.lhs].as_int(),regs[ir.rhs].as_int()));
+                        regs[ir.dst]=detail::arithmetic(ir.op,regs[ir.lhs],regs[ir.rhs]);
                         break;
                     case Op::Eq:case Op::Ne:{
                         change_live(ir.before,ir.after);
@@ -284,14 +336,20 @@ class Prepared {
                         // scalar equality separately from the EQ/NE opcode.
                         tick();tick();tick();
                         const auto& a=regs[ir.lhs];const auto& b=regs[ir.rhs];
-                        detail::need(a.type!=Kind::Unset&&a.type==b.type,"equality type mismatch");
-                        const bool equal=a.data==b.data;
+                        bool equal;
+                        if(a.numeric()&&b.numeric())equal=detail::compare_numeric(a,b)==0;
+                        else {
+                            detail::need(a.type!=Kind::Unset&&a.type==b.type,"equality type mismatch");
+                            equal=a.data==b.data;
+                        }
                         regs[ir.dst]=Cell::boolean(ir.op==Op::Eq?equal:!equal);break;
                     }
                     case Op::Lt:case Op::Le:case Op::Gt:case Op::Ge:{
                         change_live(ir.before,ir.after);
-                        auto a=regs[ir.lhs].as_int(),b=regs[ir.rhs].as_int();
-                        regs[ir.dst]=Cell::boolean(ir.op==Op::Lt?a<b:ir.op==Op::Le?a<=b:ir.op==Op::Gt?a>b:a>=b);break;
+                        auto a=regs[ir.lhs],b=regs[ir.rhs];
+                        detail::need(a.numeric()&&b.numeric(),"expected comparable values");
+                        auto c=detail::compare_numeric(a,b);
+                        regs[ir.dst]=Cell::boolean(ir.op==Op::Lt?c<0:ir.op==Op::Le?c<=0:ir.op==Op::Gt?c>0:c>=0);break;
                     }
                     case Op::Jmp:pc=ir.target;break;
                     case Op::Jf:case Op::Jt:{

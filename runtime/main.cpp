@@ -1,4 +1,5 @@
 #include "vvm.hpp"
+#include "register_vm.hpp"
 #include "sandbox.hpp"
 #include <charconv>
 #include <fstream>
@@ -15,7 +16,8 @@ std::uint64_t number(std::string_view s, std::uint64_t lo, std::uint64_t hi) {
 }
 void usage(std::ostream& out) {
     out << "VVM 1.0.0 - Vanta bytecode VM\n"
-           "Usage: vvm verify FILE.vbc | vvm run FILE.vbc [--max-steps N] [--allocation-mib N] [--timeout-ms N] [--sandbox strict]\n"
+           "Usage: vvm verify FILE.vbc | vvm run FILE.vbc [--max-steps N] [--allocation-mib N] [--timeout-ms N] [--sandbox strict] [--engine stack|register] [--entry FUNCTION]\n"
+           "Register engine requires a pure scalar zero-argument function; --entry defaults to main.\n"
            "Limits are VM semantics; strict Linux syscall policy is optional on this trusted-host CLI.\n";
 }
 }
@@ -28,16 +30,21 @@ int main(int argc,char** argv) {
         const std::string mode(argv[1]);
         if(mode!="run" && mode!="verify"){usage(std::cerr);return 1;}
         vvm::Limits limits;
-        bool strict=false;
+        bool strict=false,register_engine=false,entry_set=false;
+        std::string entry="main";
         for(int i=3;i<argc;i+=2) {
             if(mode!="run" || i+1>=argc) throw vvm::Error("invalid command options");
             const std::string flag(argv[i]);
             if(flag=="--max-steps") limits.steps=number(argv[i+1],1,100'000'000);
             else if(flag=="--timeout-ms") limits.timeout_ms=number(argv[i+1],1,30000);
             else if(flag=="--allocation-mib") limits.allocation_bytes=static_cast<std::size_t>(number(argv[i+1],1,256))*1024*1024;
+            else if(flag=="--engine" && std::string_view(argv[i+1])=="register") register_engine=true;
+            else if(flag=="--engine" && std::string_view(argv[i+1])=="stack") register_engine=false;
+            else if(flag=="--entry"){entry=argv[i+1];entry_set=true;}
             else if(flag=="--sandbox" && std::string_view(argv[i+1])=="strict") strict=true;
             else throw vvm::Error("unknown runtime option");
         }
+        if(entry_set&&!register_engine)throw vvm::Error("--entry requires register engine");
         std::ifstream input(argv[2],std::ios::binary);
         if(!input) throw vvm::Error("cannot open bytecode file");
         // Trusted loader and input descriptor exist before restricting syscalls.
@@ -49,8 +56,24 @@ int main(int argc,char** argv) {
             (void)vvm::load(input);
             std::cout<<"OK: structural bytecode verification passed\n";return 0;
         }
-        auto program=vvm::load_prepared(input);
-        vvm::execute(program,std::cout,limits);
+        if(register_engine) {
+            auto program=vvm::register_vm::Prepared::prepare(vvm::load(input),entry);
+            auto result=program.invoke({},limits);
+            using K=vvm::HostValue::Kind;
+            std::string rendered;
+            switch(result.kind){
+                case K::Unit:break;
+                case K::Int:rendered=std::to_string(result.integer)+"\n";break;
+                case K::Float:rendered=vvm::float_text(result.number)+"\n";break;
+                case K::Bool:rendered=result.boolean?"true\n":"false\n";break;
+                default:throw vvm::Error("register engine invalid scalar result");
+            }
+            if(rendered.size()>limits.output_bytes)throw vvm::Error("output budget exceeded");
+            std::cout<<rendered;
+        } else {
+            auto program=vvm::load_prepared(input);
+            vvm::execute(program,std::cout,limits);
+        }
         // A buffered write may fail only at flush (for example RLIMIT_FSIZE).
         // Never report a successful partial result in that case.
         std::cout.flush();

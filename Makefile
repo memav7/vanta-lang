@@ -7,7 +7,7 @@ all: runtime
 runtime: $(RUNTIME)/vvm
 $(RUNTIME):
 	mkdir -p $(RUNTIME)
-$(RUNTIME)/vvm: runtime/main.cpp runtime/sandbox.hpp $(SOURCES) runtime/vvm.hpp runtime/record_value.hpp runtime/parallel.hpp runtime/data.hpp runtime/packed_kernels.hpp runtime/paged_data.hpp runtime/simd.hpp runtime/columnar.hpp runtime/fast_codec.hpp runtime/float_text.hpp runtime/numeric.hpp runtime/work_pool.hpp | $(RUNTIME)
+$(RUNTIME)/vvm: runtime/main.cpp runtime/register_vm.hpp runtime/sandbox.hpp $(SOURCES) runtime/vvm.hpp runtime/record_value.hpp runtime/parallel.hpp runtime/data.hpp runtime/packed_kernels.hpp runtime/paged_data.hpp runtime/simd.hpp runtime/columnar.hpp runtime/fast_codec.hpp runtime/float_text.hpp runtime/numeric.hpp runtime/work_pool.hpp | $(RUNTIME)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/main.cpp $(SOURCES) -lz -lzstd $(LDFLAGS) -o $@
 $(RUNTIME)/test_verify: runtime/test_verify.cpp runtime/verify.cpp runtime/vvm.hpp runtime/float_text.hpp | $(RUNTIME)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_verify.cpp runtime/verify.cpp $(LDFLAGS) -o $@
@@ -78,7 +78,7 @@ EMBED_FLAG := -shared
 endif
 .PHONY: embed
 embed: $(EMBED_LIB)
-$(EMBED_LIB): runtime/embed.cpp runtime/embed.h $(SOURCES) runtime/vvm.hpp runtime/record_value.hpp runtime/float_text.hpp runtime/numeric.hpp runtime/data.hpp runtime/fast_codec.hpp runtime/paged_data.hpp runtime/parallel.hpp runtime/work_pool.hpp | $(RUNTIME)
+$(EMBED_LIB): runtime/embed.cpp runtime/embed.h runtime/register_vm.hpp $(SOURCES) runtime/vvm.hpp runtime/record_value.hpp runtime/float_text.hpp runtime/numeric.hpp runtime/data.hpp runtime/fast_codec.hpp runtime/paged_data.hpp runtime/parallel.hpp runtime/work_pool.hpp | $(RUNTIME)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -fPIC -fvisibility=hidden $(EMBED_FLAG) runtime/embed.cpp $(SOURCES) -lz -lzstd $(LDFLAGS) -o $@
 
 $(RUNTIME)/test_embed: runtime/test_embed.c runtime/embed.h $(EMBED_LIB)

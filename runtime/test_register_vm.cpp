@@ -18,10 +18,12 @@ Program base(){
     Program p;p.functions["main"]=fn("main",{ins("PUSHU"),ins("RET")},"Unit");return p;
 }
 HostValue integer(std::int64_t n){HostValue v;v.kind=HostValue::Kind::Int;v.integer=n;return v;}
+HostValue floating(double n){HostValue v;v.kind=HostValue::Kind::Float;v.number=n;return v;}
 HostValue boolean(bool b){HostValue v;v.kind=HostValue::Kind::Bool;v.boolean=b;return v;}
 std::string describe(const HostValue& v){
     switch(v.kind){
         case HostValue::Kind::Int:return "Int:"+std::to_string(v.integer);
+        case HostValue::Kind::Float:return "Float:"+float_text(v.number);
         case HostValue::Kind::Bool:return v.boolean?"Bool:true":"Bool:false";
         case HostValue::Kind::Unit:return "Unit";
         default:return "unexpected";
@@ -136,16 +138,32 @@ int main(){
         malformed=p;malformed.functions["bad"]=fn("bad",{ins("JMP",{"0"}),ins("LOAD",{"1"})},"Unit");
         rejects([&]{(void)reg::prepare(malformed,"sum");},"invalid bytecode","verify unrelated malformed unreachable instruction");
         p.functions["float"]=fn("float",{ins("PUSHF",{"1.25"}),ins("RET")},"Float");
-        rejects([&]{(void)reg::prepare(p,"float");},"unsupported signature","Float not implemented");
+        differential(p,"float",{},10,"float constant");
         p.functions["div"]=fn("div",{ins("PUSHI",{"1"}),ins("PUSHI",{"2"}),ins("DIV"),ins("POP"),ins("PUSHU"),ins("RET")},"Unit");
-        rejects([&]{(void)reg::prepare(p,"div");},"unsupported opcode: DIV","division not implemented");
+        differential(p,"div",{},20,"Int division to Float");
+        p.functions["ratio"]=fn("ratio",{ins("LOAD",{"0"}),ins("LOAD",{"1"}),ins("DIV"),ins("RET")},"Float",{"Int","Int"},2);
+        for(auto a:{lo,hi,std::int64_t(0),std::int64_t(9007199254740993)})
+            for(auto b:{lo,hi,std::int64_t(0),std::int64_t(-1),std::int64_t(3)})
+                differential(p,"ratio",{integer(a),integer(b)},20,"exact Int division");
+        p.functions["float_neg"]=fn("float_neg",{ins("LOAD",{"0"}),ins("NEG"),ins("RET")},"Float",{"Float"},1);
+        differential(p,"float_neg",{floating(0.0)},20,"signed zero");
+        p.functions["float_mixed"]=fn("float_mixed",{ins("LOAD",{"0"}),ins("LOAD",{"1"}),ins("ADD"),ins("PUSHF",{"-2.0"}),ins("MUL"),ins("RET")},"Float",{"Float","Int"},2);
+        differential(p,"float_mixed",{floating(0.125),integer(10)},20,"mixed floating arithmetic");
+        differential(p,"float_mixed",{floating(std::numeric_limits<double>::max()),integer(1)},25,"finite result guard");
+        p.functions["float_cmp"]=fn("float_cmp",{ins("LOAD",{"0"}),ins("LOAD",{"1"}),ins("GT"),ins("RET")},"Bool",{"Int","Float"},2);
+        differential(p,"float_cmp",{integer(9007199254740993LL),floating(9007199254740992.0)},20,"exact mixed comparison");
+        p.functions["float_eq"]=fn("float_eq",{ins("LOAD",{"0"}),ins("LOAD",{"1"}),ins("EQ"),ins("RET")},"Bool",{"Int","Float"},2);
+        differential(p,"float_eq",{integer(9007199254740993LL),floating(9007199254740992.0)},20,"exact mixed equality");
+        differential(p,"float_eq",{integer(0),floating(-0.0)},20,"negative zero equality");
+        p.functions["subnormal"]=fn("subnormal",{ins("PUSHF",{"5e-324"}),ins("RET")},"Float");
+        differential(p,"subnormal",{},10,"finite representable subnormal");
         p.functions["out"]=fn("out",{ins("PUSHI",{"1"}),ins("PRINT"),ins("RET")},"Unit");
         rejects([&]{(void)reg::prepare(p,"out");},"unsupported opcode: PRINT","no output capability");
         p.functions["native"]=fn("native",{ins("LIST",{"0"}),ins("CALL",{"sortInts","1"}),ins("POP"),ins("PUSHU"),ins("RET")},"Unit");
         rejects([&]{(void)reg::prepare(p,"native");},"unsupported opcode: LIST","no collections");
         p.functions["opaque"]=fn("opaque",{ins("CALL",{"simdBackend","0"}),ins("POP"),ins("PUSHU"),ins("RET")},"Unit");
         rejects([&]{(void)reg::prepare(p,"opaque");},"rejects native calls","no native capabilities");
-        p.functions["unreachable"]=fn("unreachable",{ins("PUSHU"),ins("RET"),ins("PUSHF",{"1.5"}),ins("POP")},"Unit");
+        p.functions["unreachable"]=fn("unreachable",{ins("PUSHU"),ins("RET"),ins("PUSHS",{"78"}),ins("POP")},"Unit");
         rejects([&]{(void)reg::prepare(p,"unreachable");},"unsupported opcode","unsupported unreachable operation rejected within graph");
         auto good=reg::prepare(p,"sum");
         check(good.invoke({integer(5)}).integer==30,"unsupported unrelated graph accepted but not executed");

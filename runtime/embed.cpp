@@ -1,6 +1,8 @@
 #define VANTA_EMBED_EXPORT
 #include "embed.h"
 #include "vvm.hpp"
+#include "register_vm.hpp"
+#include <optional>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -10,7 +12,17 @@
 #include <vector>
 #include <stdexcept>
 
-struct vanta_program { const vvm::PreparedProgram program; };
+struct vanta_program {
+    const std::optional<vvm::PreparedProgram> program;
+    const std::optional<vvm::register_vm::Prepared> registers;
+    const vvm::Function signature;
+    explicit vanta_program(vvm::PreparedProgram p):program(std::move(p)) {}
+    vanta_program(vvm::register_vm::Prepared p,const vvm::Function& fn):
+        registers(std::move(p)),signature{fn.name,fn.argc,0,fn.result,fn.params,{}} {}
+    const vvm::Function* function(const std::string& name)const {
+        return program?program->function(name):(signature.name==name?&signature:nullptr);
+    }
+};
 struct vanta_result { vvm::HostValue value; std::string output; };
 
 namespace {
@@ -128,6 +140,30 @@ vanta_status vanta_program_load(const uint8_t *data,size_t data_len,vanta_progra
       catch(const std::bad_alloc&) {return VANTA_OUT_OF_MEMORY;}
       catch(...) {return VANTA_INTERNAL_ERROR;}
 }
+vanta_status vanta_program_load_register(const uint8_t *data,size_t data_len,
+    const char *name,size_t name_len,vanta_program **out) {
+    if(!out)return VANTA_BAD_ARGUMENT;
+    *out=nullptr;
+    if(!data || !data_len || data_len>MaxArtifact || !identifier(name,name_len))return VANTA_BAD_ARGUMENT;
+    try {
+        const std::string fn(name,name_len);
+        if(fn.rfind("__v8_",0)==0)return VANTA_BAD_ARGUMENT;
+        std::istringstream stream(std::string(reinterpret_cast<const char*>(data),data_len));
+        auto p=vvm::load(stream);
+        const auto it=p.functions.find(fn);
+        if(it==p.functions.end())return VANTA_BAD_ARGUMENT;
+        auto scalar=[](std::string_view t){return t=="Int"||t=="Float"||t=="Bool"||t=="Unit";};
+        if(!scalar(it->second.result))return VANTA_UNSUPPORTED_TYPE;
+        for(const auto& t:it->second.params)if(!scalar(t))return VANTA_UNSUPPORTED_TYPE;
+        // Lower and cache the selected transitive call graph. No fallback to
+        // stack execution: an unsupported instruction prevents publication.
+        auto handle=std::make_unique<vanta_program>(vvm::register_vm::Prepared::prepare(p,fn),it->second);
+        *out=handle.release();
+        return VANTA_OK;
+    } catch(const vvm::Error&) {return VANTA_VERIFY_ERROR;}
+      catch(const std::bad_alloc&) {return VANTA_OUT_OF_MEMORY;}
+      catch(...) {return VANTA_INTERNAL_ERROR;}
+}
 void vanta_program_destroy(vanta_program *program) {delete program;}
 static vanta_status invoke_impl(const vanta_program *program,const char *name,size_t name_len,
     const vanta_value *args,size_t argc,const vanta_limits *limits,uint64_t timeout_ms,vanta_result **out) {
@@ -144,7 +180,7 @@ static vanta_status invoke_impl(const vanta_program *program,const char *name,si
         // Source lowerer reserves this namespace for generated/internal functions.
         // An erased nominal enum may otherwise look like a public Int argument.
         if(fn.rfind("__v8_",0)==0)return VANTA_BAD_ARGUMENT;
-        const auto* i=program->program.function(fn);
+        const auto* i=program->function(fn);
         if(!i || argc!=i->params.size())return VANTA_BAD_ARGUMENT;
         if(kind(i->result)<0)return VANTA_UNSUPPORTED_TYPE;
         std::size_t bytes=0;
@@ -159,7 +195,8 @@ static vanta_status invoke_impl(const vanta_program *program,const char *name,si
         CappedOutput buffer(lim.output_bytes);
         std::ostream output(&buffer);
         auto result=std::make_unique<vanta_result>();
-        result->value=vvm::invoke(program->program,fn,values,output,lim);
+        result->value=program->registers?program->registers->invoke(values,lim):
+            vvm::invoke(*program->program,fn,values,output,lim);
         if(!output)return VANTA_RUNTIME_ERROR;
         result->output=std::move(buffer.data);
         *out=result.release();

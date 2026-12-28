@@ -1,0 +1,86 @@
+"""Opt-in register VM CLI and embedding integration tests."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from vanta.bytecode import compile_source
+from vanta.embed import Program, Limits, EmbedError
+
+ROOT = Path(__file__).resolve().parents[1]
+LIB = ROOT / "runtime/build" / ("libvanta_embed.dylib" if sys.platform == "darwin" else "libvanta_embed.so")
+VM = ROOT / "runtime/build/vvm"
+SOURCE = """
+fn sum(n: Int) -> Int {
+    var i=0; var total=0;
+    while i < n { total=total+i; i=i+1; }
+    return total;
+}
+fn half(x: Float) -> Float { return x / 2.0; }
+fn mixed(x: Int, y: Float) -> Bool { return x > y; }
+fn main() { print("not register compatible"); }
+fn result() -> Int { return sum(100); }
+fn endless() { while true { } }
+"""
+
+@unittest.skipUnless(LIB.is_file() and VM.is_file(), "build with make runtime embed")
+class RegisterIntegration(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.bytecode = compile_source(SOURCE).encode("utf-8")
+
+    def register(self, entry):
+        return Program(self.bytecode, library=LIB, engine="register", entrypoint=entry)
+
+    def test_reusable_pinned_entry(self):
+        with self.register("sum") as reg, Program(self.bytecode, library=LIB) as stack:
+            for n in range(100):
+                out = reg.invoke("sum", n)
+                self.assertEqual(out, stack.invoke("sum", n))
+            with self.assertRaises(EmbedError) as error:
+                reg.invoke("result")
+            self.assertEqual(error.exception.code, 1)
+            for lim in (Limits(steps=1), Limits(allocation_bytes=1)):
+                with self.assertRaises(EmbedError) as error:
+                    reg.invoke("sum", 1000, limits=lim)
+                self.assertEqual(error.exception.code, 3)
+            self.assertEqual(reg.invoke("sum", 100).value, 4950)
+
+    def test_floating_and_deadline(self):
+        with self.register("half") as p:
+            self.assertEqual(p.invoke("half", 1.25).value, 0.625)
+        with self.register("mixed") as p:
+            self.assertIs(p.invoke("mixed", 9007199254740993, 9007199254740992.0).value, True)
+        with self.register("endless") as p:
+            with self.assertRaises(EmbedError) as error:
+                p.invoke("endless", timeout_ms=1, limits=Limits(steps=100_000_000))
+            self.assertEqual(error.exception.code, 7)
+
+    def test_fail_closed(self):
+        with self.assertRaises(EmbedError) as error:
+            self.register("main")  # unsupported PRINT, no fallback
+        self.assertEqual(error.exception.code, 2)
+        with self.assertRaises(EmbedError) as error:
+            self.register("missing")
+        self.assertEqual(error.exception.code, 1)
+        with self.assertRaises(EmbedError) as error:
+            Program(self.bytecode + b"trailing", library=LIB, engine="register", entrypoint="sum")
+        self.assertEqual(error.exception.code, 2)
+        with self.assertRaises(ValueError):
+            Program(self.bytecode, library=LIB, engine="register")
+
+    def test_cli(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            artifact = Path(tmp) / "module.vbc"
+            artifact.write_bytes(self.bytecode)
+            def call(*args):
+                return subprocess.run([str(VM), "run", str(artifact), *args], capture_output=True, text=True, timeout=10)
+            self.assertEqual(call().stdout, "not register compatible\n")
+            got = call("--engine", "register", "--entry", "result")
+            self.assertEqual((got.returncode, got.stdout), (0, "4950\n"), got.stderr)
+            rejected = call("--engine", "register")
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertEqual(rejected.stdout, "")
+            self.assertNotEqual(call("--entry", "result").returncode, 0)
+            self.assertNotEqual(call("--engine", "register", "--entry", "result", "--max-steps", "1").returncode, 0)

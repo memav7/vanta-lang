@@ -94,6 +94,11 @@ def _load_library(library=None):
     lib.vanta_status_message.restype = C.c_char_p
     lib.vanta_program_load.argtypes = [C.c_void_p, C.c_size_t, C.POINTER(C.c_void_p)]
     lib.vanta_program_load.restype = C.c_uint32
+    if hasattr(lib, "vanta_program_load_register"):
+        lib.vanta_program_load_register.argtypes = [
+            C.c_void_p, C.c_size_t, C.c_char_p, C.c_size_t, C.POINTER(C.c_void_p)
+        ]
+        lib.vanta_program_load_register.restype = C.c_uint32
     lib.vanta_program_destroy.argtypes = [C.c_void_p]
     lib.vanta_program_destroy.restype = None
     lib.vanta_program_invoke.argtypes = [
@@ -171,22 +176,34 @@ def _decode(value):
 class Program:
     """Reusable verified native program. Serialize close/invoke per instance."""
 
-    def __init__(self, bytecode: bytes, *, library=None):
+    def __init__(self, bytecode: bytes, *, library=None, engine="stack", entrypoint=None):
         self._lock = threading.RLock()
         self._handle = C.c_void_p()
         if type(bytecode) is not bytes or not 1 <= len(bytecode) <= _MAX_ARTIFACT:
             raise ValueError("bytecode must be bytes of size 1..4 MiB")
         self._lib = _load_library(library)
         raw = C.create_string_buffer(bytecode)
-        _check(self._lib, self._lib.vanta_program_load(raw, len(bytecode), C.byref(self._handle)))
+        if engine == "stack" and entrypoint is None:
+            _check(self._lib, self._lib.vanta_program_load(raw, len(bytecode), C.byref(self._handle)))
+        elif engine == "register":
+            if type(entrypoint) is not str or not 1 <= len(entrypoint) <= 128 or not entrypoint.isascii():
+                raise ValueError("register engine requires an ASCII entrypoint")
+            load = getattr(self._lib, "vanta_program_load_register", None)
+            if load is None:
+                raise RuntimeError("native Vanta library lacks register engine; rebuild embed")
+            name = entrypoint.encode("ascii")
+            _check(self._lib, load(raw, len(bytecode), name, len(name), C.byref(self._handle)))
+        else:
+            raise ValueError("invalid engine or entrypoint (stack or explicit register entrypoint required)")
 
     @classmethod
-    def compile(cls, source: str, *, library=None):
+    def compile(cls, source: str, *, library=None, engine="stack", entrypoint=None):
         """Compile source with the Python compiler, then independently verify natively."""
         if type(source) is not str or len(source) > _MAX_SOURCE or len(source.encode("utf-8")) > _MAX_SOURCE:
             raise ValueError("source exceeds 256 KiB or is not a string")
         from .bytecode import compile_source
-        return cls(compile_source(source).encode("utf-8"), library=library)
+        return cls(compile_source(source).encode("utf-8"), library=library,
+                   engine=engine, entrypoint=entrypoint)
 
     def invoke(self, name: str, *args, limits: Limits | None = None, timeout_ms: int | None = None) -> Invocation:
         """Run an explicitly selected user-defined function; no partial output on failure."""
