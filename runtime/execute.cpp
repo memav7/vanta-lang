@@ -400,6 +400,20 @@ class Machine {
         return std::min<std::size_t>(vd::MaxBytes,static_cast<std::size_t>(compressBound(static_cast<uLong>(input)))+32);
     }
     Value compact_native(std::string_view name,const std::vector<Value>& a) {
+        if(name=="intToString")return string_value(std::to_string(a[0].integer()));
+        if(name=="floatToString")return string_value(float_text(a[0].number()));
+        if(name=="boolToString")return string_value(a[0].boolean()?"true":"false");
+        if(name=="intDiv"){
+            need(a[1].integer()!=0,"division by zero");
+            std::int64_t q=0;need(vn::floor_div(a[0].integer(),a[1].integer(),q),"integer overflow");
+            return Value::Int(q);
+        }
+        if(name=="truncateToInt"||name=="floorToInt"||name=="ceilToInt"||name=="roundToInt"){
+            const auto mode=name=="truncateToInt"?vn::Round::Trunc:name=="floorToInt"?vn::Round::Floor:
+                            name=="ceilToInt"?vn::Round::Ceil:vn::Round::Nearest;
+            std::int64_t r=0;need(vn::float_to_int(a[0].number(),mode,r),"Float to Int conversion out of range");
+            return Value::Int(r);
+        }
         if(name=="bytesFromHex" || name=="asciiEncode" || name=="latin1Encode" || name=="utf8Encode") {
             const auto& text=a[0].text();need(text.size()<=vd::MaxText,"native text size exceeded");
             tick(1+text.size()/16);charge_bytes_owner();

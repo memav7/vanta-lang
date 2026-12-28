@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 
 from . import lang
 from .record_native import signatures as record_signatures
+from .core_natives import SIGNATURES as CORE_SIGNATURES
 
 HEADER = "VANTA-BC 3"
 MAX_INSTRUCTIONS_PER_FUNCTION = 100_000
@@ -73,7 +74,7 @@ _COMPACT_NATIVE_TYPES: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("packPages", ("PackedInts", "Int", "Int", "Int"), "PagedPacked"),
     ("pagedCount", ("PagedPacked",), "Int"),
     ("pagedAt", ("PagedPacked", "Int"), "Int"),
-)
+) + tuple((n, p, r) for n, (p, r) in CORE_SIGNATURES.items())
 
 _BINARY = {
     "+": "ADD", "-": "SUB", "*": "MUL", "/": "DIV", "%": "MOD",

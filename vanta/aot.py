@@ -10,6 +10,7 @@ import shutil, subprocess, tempfile, os, shlex
 from . import lang
 from .bytecode import native_signatures
 from .record_native import signatures as record_signatures
+from .core_natives import SIGNATURES as CORE_SIGNATURES
 class AOTError(lang.VantaError): pass
 
 TYPES={"RecordValue":"vr::Record","Float":"double","SortedInts":"va::SortedInts","Int":"va::I","Bool":"bool","String":"va::Text","Unit":"va::Unit","List[Int]":"va::L","Bytes":"vd::Bytes","PackedInts":"vd::Packed","PagedPacked":"vd::PagedPacked"}
@@ -38,6 +39,7 @@ DATA_NATIVE = {
     "gzipCompress": (("Bytes","Int"), "Bytes"), "gzipDecompress": (("Bytes","Int"), "Bytes"),
 }
 DATA_NATIVE.update(record_signatures())
+DATA_NATIVE.update(CORE_SIGNATURES)
 AOT_NATIVE={"sortInts","binarySearch","topInts","parallelSquares","sumSquares","argInt","argInts"} | set(DATA_NATIVE)
 def signatures():
     d=native_signatures()

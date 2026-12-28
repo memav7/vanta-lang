@@ -15,6 +15,7 @@ def native_library():
     from . import compute
     from .data import language_natives
     from .record_native import natives as internal_natives
+    from .core_natives import natives as core_natives
     # A narrowly typed, pure host adapter. Host-level security and database
     # services require an explicit application integration, not arbitrary FFI.
     def find_sorted(values, target):
@@ -24,6 +25,7 @@ def native_library():
     return {
         **language_natives(),
         **internal_natives(),
+        **core_natives(),
         "sortInts": Native(("List[Int]",), "List[Int]", compute.sort_bounded),
         "parallelSquares": Native(("List[Int]",), "List[Int]", lambda xs: tuple(x*x for x in xs)),
         "binarySearch": Native(("List[Int]", "Int"), "Int", find_sorted),

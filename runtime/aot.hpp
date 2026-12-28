@@ -172,6 +172,16 @@ inline vd::Packed packedVectorAdd(const vd::Packed&a,const vd::Packed&b){tick(a.
 inline I packedDot(const vd::Packed&a,const vd::Packed&b){tick(a.count*2);return vd::packedDot(a,b);}
 inline I packedParallelDot(const vd::Packed&a,const vd::Packed&b){tick(a.count*2);return vd::packedParallelDot(a,b);}
 inline Text simdBackend(){return Text(std::string(vd::simdBackend()));}
+// 1.0 core scalar conversions; semantics shared with VVM via numeric.hpp.
+inline Text intToString(I n){return Text(std::to_string(n));}
+inline Text floatToString(double x){return Text(vvm::float_text(x));}
+inline Text boolToString(bool b){return Text(std::string(b?"true":"false"));}
+inline I intDiv(I a,I b){need(b!=0,"division by zero");I q=0;need(vn::floor_div(a,b,q),"integer overflow");return q;}
+inline I float_to_int(double x,vn::Round m){I r=0;need(vn::float_to_int(x,m,r),"Float to Int conversion out of range");return r;}
+inline I truncateToInt(double x){return float_to_int(x,vn::Round::Trunc);}
+inline I floorToInt(double x){return float_to_int(x,vn::Round::Floor);}
+inline I ceilToInt(double x){return float_to_int(x,vn::Round::Ceil);}
+inline I roundToInt(double x){return float_to_int(x,vn::Round::Nearest);}
 inline I packedSum(const vd::Packed&p){return va::packedVectorSum(p);}
 inline I packedSumSquares(const vd::Packed&p){return va::packedVectorSumSquares(p);}
 inline vd::PagedPacked packPages(const vd::Packed&p,I page,I cache,I level){

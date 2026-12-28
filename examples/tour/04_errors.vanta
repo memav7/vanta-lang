@@ -7,9 +7,9 @@ fn parsePercent(value: Int) -> Result[Int, String] {
     return Ok(value);
 }
 
-fn discounted(price: Int, percent: Int) -> Result[Float, String] {
+fn discounted(price: Int, percent: Int) -> Result[Int, String] {
     let p = parsePercent(percent)?;   // returns the Err early on failure
-    return Ok(price - price * p / 100);   // `/` yields Float
+    return Ok(price - intDiv(price * p, 100));   // whole currency units
 }
 
 fn lookup(codes: SortedMap[Int, String], code: Int) -> Option[String] {
@@ -18,7 +18,7 @@ fn lookup(codes: SortedMap[Int, String], code: Int) -> Option[String] {
 }
 
 fn main() {
-    match discounted(200, 25) { Ok(v) { print(v); } Err(e) { print(e); } }
+    match discounted(199, 25) { Ok(v) { print("price " + intToString(v)); } Err(e) { print(e); } }
     match discounted(200, 140) { Ok(v) { print(v); } Err(e) { print(e); } }
 
     let codes: SortedMap[Int, String] = sortedMap([200, 404, 500], ["ok", "not found", "error"]);

@@ -61,8 +61,8 @@ the block.
 
 | Operators | Meaning |
 |---|---|
-| `+ - * %` | Int or Float arithmetic. `+` also concatenates two `String`s. |
-| `/` | Always produces a **Float**, even for two Ints: `17 / 5` is `3.4`. |
+| `+ - * %` | Int or Float arithmetic. `%` is floor modulo (`-7 % 3` is `2`). `+` also concatenates two `String`s, but nothing else: use `intToString` and friends. |
+| `/` | Always produces a **Float**, even for two Ints: `17 / 5` is `3.4`. For Int results use `intDiv(17, 5)` (`3`) or a Float-to-Int conversion. |
 | `== != < <= > >=` | Comparison. Int and Float compare exactly (`2 == 2.0` is `true`). Strings compare lexicographically. |
 | `&& \|\| !` or `and or not` | Boolean logic, short-circuiting. |
 | `?` | Postfix early return for `Option`/`Result` (see below). |
@@ -129,9 +129,9 @@ fn parsePercent(v: Int) -> Result[Int, String] {
     return Ok(v);
 }
 
-fn discounted(price: Int, pct: Int) -> Result[Float, String] {
+fn discounted(price: Int, pct: Int) -> Result[Int, String] {
     let p = parsePercent(pct)?;      // on Err, return it from discounted immediately
-    return Ok(price - price * p / 100);
+    return Ok(price - intDiv(price * p, 100));
 }
 
 match discounted(200, 25) { Ok(v) { print(v); } Err(e) { print(e); } }
@@ -146,6 +146,7 @@ unrecoverable, such as overflow or an exceeded budget, is a fatal fault (see
 | Area | Functions |
 |---|---|
 | Core | `print(x)`, `len(list or string)`, `untrusted(string)` |
+| Conversions | `intToString(Int)`, `floatToString(Float)`, `boolToString(Bool)`, `intDiv(Int, Int)`, `truncateToInt(Float)`, `floorToInt(Float)`, `ceilToInt(Float)`, `roundToInt(Float)`. See [Conversions](#conversions). |
 | Sorting and search | `sortInts(List[Int])`, `binarySearch(sorted, x)` (index or -1), `topInts(list, k)`, `sortedInts(list)`, `sortedSearch(SortedInts, x)` |
 | Sorted collections | `sortedMap(keys, values)`, `sortedMapFind(m, k) -> Option[V]`, `sortedMapContains(m, k)`, `sortedSet(items)`, `sortedSetContains(s, x)` |
 | Bytes and text | `utf8Encode/utf8Decode`, `asciiEncode/asciiDecode`, `latin1Encode/latin1Decode`, `bytesFromHex`, `bytesToHex`, `byteLength`, `byteAt` |
@@ -154,6 +155,30 @@ unrecoverable, such as overflow or an exceeded budget, is a fatal fault (see
 
 Database reads such as `dbReadIntsByText` exist only on the source interpreter
 and only with an operator manifest (`--db-config`). See [USAGE.md](USAGE.md).
+
+## Conversions
+
+```vanta
+print("total = " + intToString(15));       // "total = 15"
+print(floatToString(0.1 + 0.2));           // exactly what print shows: 0.30000000000000004
+print(intDiv(-17, 5));                     // -4: floor division, consistent with %
+print(roundToInt(2.5));                    // 3: half away from zero (-2.5 gives -3)
+print(truncateToInt(-2.7));                // -2
+print(floorToInt(-2.5));                   // -3
+print(ceilToInt(-2.5));                    // -2
+```
+
+- The `...ToString` functions return the same text `print` produces, on every
+  engine.
+- `intDiv(a, b)` rounds toward negative infinity, so
+  `a == intDiv(a, b) * b + a % b` always holds. `intDiv(x, 0)` faults with
+  "division by zero". `intDiv(-9223372036854775808, -1)` faults with "integer
+  overflow".
+- A Float-to-Int conversion faults with "Float to Int conversion out of range"
+  when the result does not fit in a signed 64-bit Int.
+- Arguments are not converted implicitly: `truncateToInt(5)` is a type error,
+  so write `truncateToInt(5.0)`.
+- These names are reserved, and user functions can't use them.
 
 ## Binary data and packed vectors
 
@@ -187,10 +212,8 @@ fn test_leap_2024() -> Bool { return isLeapYear(2024); }
 
 These gaps are deliberate for 1.0, or are under consideration for later releases:
 
-- There is no Int-to-String conversion or string formatting. `"n=" + 5` is a
-  type error. Print values on separate lines, or return them to the host.
-- There is no integer division operator. `/` always returns a Float, and there
-  is no Float-to-Int conversion. Use `%` and Int arithmetic, or return a Float.
+- There is no string formatting or interpolation. Build text with `+` and the
+  `...ToString` conversions. There is no parsing from String to number.
 - Lists are immutable, and there is no list concatenation or append. Build
   results with the provided kernels, or return scalars.
 - Generics are limited to single-parameter scalar specialization. There are no

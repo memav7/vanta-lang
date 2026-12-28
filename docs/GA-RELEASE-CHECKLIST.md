@@ -19,7 +19,7 @@ is the 1.0.0 version promotion build for a bounded embedded compute DSL, not a p
 | Public release | Apache-2.0 selection approved | Public repository, coverage of usage patterns, release notes and security reporting |
 | Developer documentation | Language guide (LANGUAGE.md) with documented 1.0 limitations; nine-step tour with golden outputs checked on interpreter, VM, AOT and Python embedding (tests/test_tour_examples.py) | Review by a developer outside the project; confirm the limitations list is acceptable for 1.0 |
 | Developer preview | `ci/devpreview.sh` builds a self-contained bundle per platform, extracts it and runs a 26-check self-test; CI `dev-preview` job uploads one per runner | Collect preview feedback; signed binary artifacts before GA (bundle checksums are currently unsigned) |
-| Language usability | Found while writing the tour: no Int-to-String conversion, no integer division or Float-to-Int conversion, `sortedMap`/`sortedSet` require pre-sorted keys | Maintainer decision on each: fix before GA, or ship as a documented 1.0 limitation |
+| Language usability | Fixed before GA: core conversions `intToString`/`floatToString`/`boolToString`, floor `intDiv` and `truncate`/`floor`/`ceil`/`roundToInt` on all engines (tests/test_core_conversions.py: about 2,200 randomized and edge cases against Python reference arithmetic, identical faults, C ABI). `sortedMap`/`sortedSet` still require pre-sorted keys (documented) | Reverify exact commit on all CI runners and sanitizers; maintainer sign-off on the new reserved names |
 | GA sign-off | Pending | Evidence and maintainer approval, no unresolved release blockers |
 
 Avoid claiming general superiority over C++, Rust or Java, automated

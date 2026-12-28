@@ -87,6 +87,15 @@ inline constexpr NativeSpec natives[] = {
     {"packPages",4,{"PackedInts","Int","Int","Int"},"PagedPacked"},
     {"pagedCount",1,{"PagedPacked"},"Int"},
     {"pagedAt",2,{"PagedPacked","Int"},"Int"},
+    // 1.0 core scalar conversions (vanta/core_natives.py, runtime/numeric.hpp).
+    {"intToString",1,{"Int"},"String"},
+    {"floatToString",1,{"Float"},"String"},
+    {"boolToString",1,{"Bool"},"String"},
+    {"intDiv",2,{"Int","Int"},"Int"},
+    {"truncateToInt",1,{"Float"},"Int"},
+    {"floorToInt",1,{"Float"},"Int"},
+    {"ceilToInt",1,{"Float"},"Int"},
+    {"roundToInt",1,{"Float"},"Int"},
 };
 inline const NativeSpec* find_native(std::string_view name) noexcept {
     for(const auto& native:natives)if(native.name==name)return &native;

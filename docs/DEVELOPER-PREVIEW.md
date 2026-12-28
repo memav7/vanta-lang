@@ -63,7 +63,7 @@ python3 examples/tour/09_embed_policy.py              # embed a policy in Python
 
 | Example | Shows |
 |---|---|
-| `01_basics` | Types, `let`/`var`, operators, `if`/`while`/`for` |
+| `01_basics` | Types, `let`/`var`, operators, conversions, `if`/`while`/`for` |
 | `02_functions` | Typed functions, recursion, generic specialization |
 | `03_records_enums` | Records, enums with payloads, exhaustive `match` |
 | `04_errors` | `Result`, `Option`, `?` propagation, fatal faults |
@@ -110,8 +110,8 @@ BUILD-INFO.json, SHA256SUMS       build provenance and file checksums
   release is a GA gate.
 - Binaries link the system zlib and Zstandard dynamically and target the CI
   runner OS versions (Ubuntu 24.04, macOS 15). Windows is not supported.
-- See the language limitations in [LANGUAGE.md](LANGUAGE.md#known-limitations-in-10):
-  no Int-to-String conversion, no integer division, no list append.
+- See the language limitations in [LANGUAGE.md](LANGUAGE.md#known-limitations-in-10),
+  for example no string formatting and no list append.
 
 ## Feedback
 

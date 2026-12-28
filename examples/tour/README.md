@@ -16,7 +16,7 @@ python3 examples/tour/09_embed_policy.py
 
 | File | Topic |
 |---|---|
-| `01_basics.vanta` | Types, `let`/`var`, operators, `if`/`while`/`for` |
+| `01_basics.vanta` | Types, `let`/`var`, operators, conversions, `if`/`while`/`for` |
 | `02_functions.vanta` | Typed functions, recursion, generics |
 | `03_records_enums.vanta` | Records, enums, exhaustive `match` |
 | `04_errors.vanta` | `Result`, `Option`, `?` propagation |

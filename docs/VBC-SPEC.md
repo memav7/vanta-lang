@@ -107,3 +107,19 @@ The RC3 loader continues reading both legacy VBC2 (including RC1/RC2's
 extensions) and VBC3 with identical verification and budget checks. Unknown
 versions reject. Older VMs reject the new header; recompile or upgrade the
 runtime deliberately. A version header is not artifact provenance.
+
+## 1.0.0 core conversion natives
+
+Eight fixed natives are added on the existing `CALL` opcode. The header
+remains `VANTA-BC 3`.
+
+| Native | Signature | Fault |
+|---|---|---|
+| `intToString`, `floatToString`, `boolToString` | `Int`/`Float`/`Bool` -> `String` | string byte limit |
+| `intDiv` | `(Int, Int) -> Int`, floor division | "division by zero", "integer overflow" |
+| `truncateToInt`, `floorToInt`, `ceilToInt`, `roundToInt` | `Float -> Int` (round: half away from zero) | "Float to Int conversion out of range" |
+
+Arguments are strictly tagged: an Int is not accepted where Float is declared.
+The text produced by the conversions is the same as `PRINT`. The shared
+arithmetic is in `runtime/numeric.hpp`. Older runtimes reject these calls as
+unknown functions.

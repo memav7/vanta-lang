@@ -10,9 +10,11 @@ fn main() {
     print(ratio * 4.0);
     print(ready && answer > 40);
 
-    // `/` always produces a Float; `%` is the Int remainder.
+    // `/` always produces a Float. intDiv is floor division and pairs with `%`.
     print(17 / 5);
+    print(intDiv(17, 5));
     print(17 % 5);
+    print(roundToInt(17 / 5));
 
     if answer > 100 {
         print("large");
@@ -32,5 +34,6 @@ fn main() {
     for n in [1, 2, 3, 4, 5] {
         total = total + n;
     }
-    print(total);
+    // Strings only concatenate with Strings: convert explicitly.
+    print("total = " + intToString(total) + ", ready = " + boolToString(ready));
 }

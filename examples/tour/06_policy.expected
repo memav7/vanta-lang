@@ -1,5 +1,5 @@
-allow
+allow user 1
 deny: role cannot delete
 step-up: MFA required
-allow
-deny: account locked
+allow user 4
+deny: locked after 7 failed logins

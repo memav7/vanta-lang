@@ -711,7 +711,8 @@ class Interpreter:
                 value = native.call(*args)
             except Exception as error:
                 from .record_native import CoreDomainError
-                if name.startswith("__v8_") and isinstance(error,CoreDomainError):
+                from .core_natives import NAMES as core_names
+                if (name.startswith("__v8_") or name in core_names) and isinstance(error,CoreDomainError):
                     raise RuntimeError(str(error)) from None
                 # Do not leak credential values or sensitive argument content
                 # through host exception strings.

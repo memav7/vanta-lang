@@ -4,7 +4,9 @@ record Request { userId: Int, role: String, action: String, mfa: Bool, failedLog
 enum Decision { Allow, Deny(String), StepUp }
 
 fn decide(r: Request) -> Decision {
-    if r.failedLogins >= 5 { return Decision.Deny("account locked"); }
+    if r.failedLogins >= 5 {
+        return Decision.Deny("locked after " + intToString(r.failedLogins) + " failed logins");
+    }
     let staff = sortedSet(["admin", "operator"]);
     if r.action == "delete" {
         if !sortedSetContains(staff, r.role) { return Decision.Deny("role cannot delete"); }
@@ -15,7 +17,7 @@ fn decide(r: Request) -> Decision {
 
 fn report(r: Request) {
     match decide(r) {
-        Decision.Allow { print("allow"); }
+        Decision.Allow { print("allow user " + intToString(r.userId)); }
         Decision.Deny(reason) { print("deny: " + reason); }
         Decision.StepUp { print("step-up: MFA required"); }
     }

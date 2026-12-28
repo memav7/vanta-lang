@@ -41,6 +41,25 @@ int main() {
         check(run(program({inst("PUSHI",{"-9"}),inst("PUSHI",{"4"}),inst("MOD"),inst("PRINT"),inst("RET")}))=="3\n","floor modulo");
         check(run(program({inst("PUSHI",{"9"}),inst("PUSHI",{"-4"}),inst("MOD"),inst("PRINT"),inst("RET")}))=="-3\n","negative divisor");
         check(run(program({inst("PUSHI",{"-9223372036854775808"}),inst("PUSHI",{"-1"}),inst("MOD"),inst("PRINT"),inst("RET")}))=="0\n","minimum modulo");
+        // 1.0 core scalar conversions.
+        auto call1=[](std::string push,std::string arg,std::string fn){
+            return program({inst(push,{arg}),inst("CALL",{fn,"1"}),inst("PRINT"),inst("RET")});};
+        auto div2=[](std::string a,std::string b){
+            return program({inst("PUSHI",{a}),inst("PUSHI",{b}),inst("CALL",{"intDiv","2"}),inst("PRINT"),inst("RET")});};
+        check(run(div2("-17","5"))=="-4\n" && run(div2("17","-5"))=="-4\n" && run(div2("-17","-5"))=="3\n","intDiv floors");
+        check(run(div2("-9223372036854775808","1"))=="-9223372036854775808\n","intDiv minimum by one");
+        rejects(div2("1","0"),"division by zero","intDiv by zero");
+        rejects(div2("-9223372036854775808","-1"),"integer overflow","intDiv overflow");
+        check(run(call1("PUSHI","-42","intToString"))=="-42\n","intToString");
+        check(run(call1("PUSHF","0.1","floatToString"))=="0.1\n","floatToString");
+        check(run(call1("PUSHB","0","boolToString"))=="false\n","boolToString");
+        check(run(call1("PUSHF","-2.5","truncateToInt"))=="-2\n" && run(call1("PUSHF","-2.5","floorToInt"))=="-3\n"
+              && run(call1("PUSHF","-2.5","ceilToInt"))=="-2\n" && run(call1("PUSHF","-2.5","roundToInt"))=="-3\n","Float to Int modes");
+        check(run(call1("PUSHF","0.49999999999999994","roundToInt"))=="0\n","round below half");
+        check(run(call1("PUSHF","-9223372036854775808.0","floorToInt"))=="-9223372036854775808\n","Float to Int lower edge");
+        rejects(call1("PUSHF","9223372036854775808.0","truncateToInt"),"Float to Int conversion out of range","Float to Int upper edge");
+        rejects(call1("PUSHF","1e300","roundToInt"),"Float to Int conversion out of range","Float to Int huge");
+        rejects(call1("PUSHI","5","truncateToInt"),"native argument type mismatch","Float to Int requires Float");
         check(run(program({inst("PUSHI",{"9007199254740993"}),inst("PUSHF",{"9007199254740992.0"}),inst("GT"),inst("PRINT"),inst("RET")}))=="true\n","precise mixed ordering");
         check(run(program({inst("PUSHF",{"5e-324"}),inst("PRINT"),inst("POP"),inst("PUSHF",{"1000000000000000.0"}),inst("PRINT"),inst("RET")}))=="5e-324\n1000000000000000.0\n","subnormal and float formatting");
         p=program({inst("PUSHI",{"7"}),inst("PUSHI",{"4"}),inst("PUSHI",{"9"}),inst("PUSHI",{"2"}),inst("PUSHI",{"4"}),inst("LIST",{"5"}),
