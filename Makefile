@@ -7,11 +7,11 @@ all: runtime
 runtime: $(RUNTIME)/vvm
 $(RUNTIME):
 	mkdir -p $(RUNTIME)
-$(RUNTIME)/vvm: runtime/main.cpp runtime/register_vm.hpp runtime/sandbox.hpp $(SOURCES) runtime/vvm.hpp runtime/record_value.hpp runtime/parallel.hpp runtime/data.hpp runtime/packed_kernels.hpp runtime/paged_data.hpp runtime/simd.hpp runtime/columnar.hpp runtime/fast_codec.hpp runtime/float_text.hpp runtime/numeric.hpp runtime/work_pool.hpp | $(RUNTIME)
+$(RUNTIME)/vvm: runtime/main.cpp runtime/register_vm.hpp runtime/sandbox.hpp $(SOURCES) runtime/vvm.hpp runtime/record_value.hpp runtime/parallel.hpp runtime/data.hpp runtime/packed_kernels.hpp runtime/paged_data.hpp runtime/simd.hpp runtime/columnar.hpp runtime/fast_codec.hpp runtime/float_text.hpp runtime/numeric.hpp runtime/work_pool.hpp runtime/async_pool.hpp | $(RUNTIME)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/main.cpp $(SOURCES) -lz -lzstd $(LDFLAGS) -o $@
 $(RUNTIME)/test_verify: runtime/test_verify.cpp runtime/verify.cpp runtime/vvm.hpp runtime/float_text.hpp | $(RUNTIME)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_verify.cpp runtime/verify.cpp $(LDFLAGS) -o $@
-$(RUNTIME)/test_execute: runtime/test_execute.cpp $(SOURCES) runtime/vvm.hpp runtime/record_value.hpp runtime/parallel.hpp runtime/data.hpp runtime/packed_kernels.hpp runtime/paged_data.hpp runtime/simd.hpp runtime/columnar.hpp runtime/fast_codec.hpp runtime/float_text.hpp runtime/numeric.hpp runtime/work_pool.hpp | $(RUNTIME)
+$(RUNTIME)/test_execute: runtime/test_execute.cpp $(SOURCES) runtime/vvm.hpp runtime/record_value.hpp runtime/parallel.hpp runtime/data.hpp runtime/packed_kernels.hpp runtime/paged_data.hpp runtime/simd.hpp runtime/columnar.hpp runtime/fast_codec.hpp runtime/float_text.hpp runtime/numeric.hpp runtime/work_pool.hpp runtime/async_pool.hpp | $(RUNTIME)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_execute.cpp $(SOURCES) -lz -lzstd $(LDFLAGS) -o $@
 $(RUNTIME)/test_parallel: runtime/test_parallel.cpp runtime/parallel.hpp runtime/work_pool.hpp runtime/vvm.hpp | $(RUNTIME)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_parallel.cpp $(LDFLAGS) -o $@
@@ -39,11 +39,13 @@ $(RUNTIME)/test_tls_transport: runtime/test_tls_transport.cpp runtime/tls_transp
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_tls_transport.cpp -lssl -lcrypto $(LDFLAGS) -o $@
 $(RUNTIME)/test_sandbox: runtime/test_sandbox.cpp runtime/sandbox.hpp | $(RUNTIME)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_sandbox.cpp $(LDFLAGS) -o $@
-$(RUNTIME)/test_task_scope: runtime/test_task_scope.cpp runtime/task_scope.hpp $(SOURCES) runtime/vvm.hpp runtime/record_value.hpp runtime/parallel.hpp runtime/data.hpp runtime/packed_kernels.hpp runtime/paged_data.hpp runtime/simd.hpp runtime/columnar.hpp runtime/fast_codec.hpp runtime/float_text.hpp runtime/numeric.hpp runtime/work_pool.hpp | $(RUNTIME)
+$(RUNTIME)/test_task_scope: runtime/test_task_scope.cpp runtime/task_scope.hpp $(SOURCES) runtime/vvm.hpp runtime/record_value.hpp runtime/parallel.hpp runtime/data.hpp runtime/packed_kernels.hpp runtime/paged_data.hpp runtime/simd.hpp runtime/columnar.hpp runtime/fast_codec.hpp runtime/float_text.hpp runtime/numeric.hpp runtime/work_pool.hpp runtime/async_pool.hpp | $(RUNTIME)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_task_scope.cpp $(SOURCES) -lz -lzstd $(LDFLAGS) -o $@
-$(RUNTIME)/test_register_vm: runtime/test_register_vm.cpp runtime/register_vm.hpp $(SOURCES) runtime/vvm.hpp runtime/record_value.hpp runtime/parallel.hpp runtime/data.hpp runtime/packed_kernels.hpp runtime/paged_data.hpp runtime/simd.hpp runtime/columnar.hpp runtime/fast_codec.hpp runtime/float_text.hpp runtime/numeric.hpp runtime/work_pool.hpp | $(RUNTIME)
+$(RUNTIME)/test_register_vm: runtime/test_register_vm.cpp runtime/register_vm.hpp $(SOURCES) runtime/vvm.hpp runtime/record_value.hpp runtime/parallel.hpp runtime/data.hpp runtime/packed_kernels.hpp runtime/paged_data.hpp runtime/simd.hpp runtime/columnar.hpp runtime/fast_codec.hpp runtime/float_text.hpp runtime/numeric.hpp runtime/work_pool.hpp runtime/async_pool.hpp | $(RUNTIME)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_register_vm.cpp $(SOURCES) -lz -lzstd $(LDFLAGS) -o $@
-native-tests: $(RUNTIME)/test_register_vm $(RUNTIME)/test_task_scope $(RUNTIME)/test_float_portable $(RUNTIME)/test_verify $(RUNTIME)/test_execute $(RUNTIME)/test_parallel $(RUNTIME)/test_memory $(RUNTIME)/test_packed_kernels $(RUNTIME)/test_paged_data $(RUNTIME)/test_columnar $(RUNTIME)/test_fast_codec $(RUNTIME)/test_compact_text $(RUNTIME)/test_simd $(RUNTIME)/test_simd_scalar $(RUNTIME)/test_work_pool $(RUNTIME)/test_parallel_packed $(RUNTIME)/test_tls_transport $(RUNTIME)/test_sandbox
+$(RUNTIME)/test_async_pool: runtime/test_async_pool.cpp runtime/async_pool.hpp | $(RUNTIME)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_async_pool.cpp $(LDFLAGS) -o $@
+native-tests: $(RUNTIME)/test_async_pool $(RUNTIME)/test_register_vm $(RUNTIME)/test_task_scope $(RUNTIME)/test_float_portable $(RUNTIME)/test_verify $(RUNTIME)/test_execute $(RUNTIME)/test_parallel $(RUNTIME)/test_memory $(RUNTIME)/test_packed_kernels $(RUNTIME)/test_paged_data $(RUNTIME)/test_columnar $(RUNTIME)/test_fast_codec $(RUNTIME)/test_compact_text $(RUNTIME)/test_simd $(RUNTIME)/test_simd_scalar $(RUNTIME)/test_work_pool $(RUNTIME)/test_parallel_packed $(RUNTIME)/test_tls_transport $(RUNTIME)/test_sandbox
 	$(RUNTIME)/test_float_portable
 	$(RUNTIME)/test_verify
 	$(RUNTIME)/test_execute
@@ -61,6 +63,7 @@ native-tests: $(RUNTIME)/test_register_vm $(RUNTIME)/test_task_scope $(RUNTIME)/
 	$(RUNTIME)/test_tls_transport
 	$(RUNTIME)/test_sandbox
 	$(RUNTIME)/test_task_scope
+	$(RUNTIME)/test_async_pool
 	$(RUNTIME)/test_register_vm
 test: runtime native-tests embed $(RUNTIME)/test_embed
 	$(RUNTIME)/test_embed
@@ -78,7 +81,7 @@ EMBED_FLAG := -shared
 endif
 .PHONY: embed
 embed: $(EMBED_LIB)
-$(EMBED_LIB): runtime/embed.cpp runtime/embed.h runtime/register_vm.hpp $(SOURCES) runtime/vvm.hpp runtime/record_value.hpp runtime/float_text.hpp runtime/numeric.hpp runtime/data.hpp runtime/fast_codec.hpp runtime/paged_data.hpp runtime/parallel.hpp runtime/work_pool.hpp | $(RUNTIME)
+$(EMBED_LIB): runtime/embed.cpp runtime/embed.h runtime/register_vm.hpp $(SOURCES) runtime/vvm.hpp runtime/record_value.hpp runtime/float_text.hpp runtime/numeric.hpp runtime/data.hpp runtime/fast_codec.hpp runtime/paged_data.hpp runtime/parallel.hpp runtime/work_pool.hpp runtime/async_pool.hpp | $(RUNTIME)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -fPIC -fvisibility=hidden $(EMBED_FLAG) runtime/embed.cpp $(SOURCES) -lz -lzstd $(LDFLAGS) -o $@
 
 $(RUNTIME)/test_embed: runtime/test_embed.c runtime/embed.h $(EMBED_LIB)
@@ -94,7 +97,7 @@ portability-regression: $(RUNTIME)/test_float_portable
 	$(RUNTIME)/test_verify_portable
 
 .PHONY: mutation-test
-$(RUNTIME)/test_mutation: runtime/test_mutation.cpp runtime/fuzz_execute.cpp $(SOURCES) runtime/vvm.hpp | $(RUNTIME)
+$(RUNTIME)/test_mutation: runtime/test_mutation.cpp runtime/fuzz_execute.cpp $(SOURCES) runtime/vvm.hpp runtime/async_pool.hpp | $(RUNTIME)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_mutation.cpp runtime/fuzz_execute.cpp $(SOURCES) -lz -lzstd $(LDFLAGS) -o $@
 mutation-test: $(RUNTIME)/test_mutation
 	$(RUNTIME)/test_mutation tests/fuzz_corpus/* tests/fixtures/rc2/*.vbc

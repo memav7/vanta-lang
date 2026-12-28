@@ -11,7 +11,8 @@ flags=(-std=c++17 -O1 -g -pthread -D_FORTIFY_SOURCE=2 -fsanitize=address,undefin
 "${CXX:-c++}" "${flags[@]}" runtime/test_register_vm.cpp runtime/verify.cpp runtime/execute.cpp -lz -lzstd -o runtime/build/sanitize/register
 "${CXX:-c++}" "${flags[@]}" runtime/test_task_scope.cpp runtime/verify.cpp runtime/execute.cpp -lz -lzstd -o runtime/build/sanitize/task
 "${CXX:-c++}" "${flags[@]}" runtime/test_mutation.cpp runtime/fuzz_execute.cpp runtime/verify.cpp runtime/execute.cpp -lz -lzstd -o runtime/build/sanitize/mutation
-for test in verify execute memory simd packed register task; do
+"${CXX:-c++}" "${flags[@]}" runtime/test_async_pool.cpp -o runtime/build/sanitize/async_pool
+for test in verify execute memory simd packed register task async_pool; do
   UBSAN_OPTIONS=halt_on_error=1 runtime/build/sanitize/"$test"
 done
 UBSAN_OPTIONS=halt_on_error=1 runtime/build/sanitize/mutation tests/fuzz_corpus/* tests/fixtures/rc2/*.vbc
