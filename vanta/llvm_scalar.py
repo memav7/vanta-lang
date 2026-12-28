@@ -63,6 +63,17 @@ def _merge_collection_types(a,b):
     if x is None or y is None:raise CompileError("LLVM incompatible collection element types")
     return "List["+_merge_collection_types(x,y)+"]"
 
+def _supported_type(t):
+    depth=0
+    while _inner_list(t) is not None:
+        depth+=1;t=_inner_list(t)
+    return depth<=16 and t in TYPES
+
+def _compatible_type(actual,expected):
+    if actual==expected:return True
+    a,b=_inner_list(actual),_inner_list(expected)
+    return a is not None and b is not None and (a=="?" or _compatible_type(a,b))
+
 def _flow(fn,functions):
     """Type and definite-assignment fixed point on the lowered scalar CFG.
 
@@ -72,8 +83,8 @@ def _flow(fn,functions):
     are the source of the native lowering.
     """
     code=fn.code
-    if len(fn.params)>16 or not len(fn.params)<=fn.locals<=256 or any(t not in TYPES for t in (*fn.params,fn.result)):
-        raise CompileError("LLVM expects scalar signatures with up to 16 arguments / 256 locals")
+    if len(fn.params)>16 or not len(fn.params)<=fn.locals<=256 or any(not _supported_type(t) for t in (*fn.params,fn.result)):
+        raise CompileError("LLVM expects supported signatures with up to 16 arguments / 256 locals")
     if not code or len(code)>4096:raise CompileError("LLVM instruction limit")
     states={0:((),fn.params+(None,)*(fn.locals-len(fn.params)),())}
     q=deque([0]);calls=set();peak=0;visits=0
@@ -138,11 +149,11 @@ def _flow(fn,functions):
             target=args[0];n=int(args[1])
             need(target in functions,"unsupported native call: "+target)
             callee=functions[target];need(n==len(callee.params) and n<=len(vals),"call arity")
-            actual=tuple(vals[len(vals)-n:]);need(actual==callee.params,"call argument types")
+            actual=tuple(vals[len(vals)-n:]);need(all(_compatible_type(a,b) for a,b in zip(actual,callee.params)),"call argument types")
             if n:del vals[-n:]
             vals.append(callee.result);calls.add(target)
         elif op=="RET":
-            need(not handlers and len(vals)==1 and pop()==fn.result,"return type or live exception handler")
+            need(not handlers and len(vals)==1 and _compatible_type(pop(),fn.result),"return type or live exception handler")
         else:raise CompileError("LLVM unsupported instruction: "+op)
         peak=max(peak,len(stack),len(vals))
         need(peak<=256,"stack item limit")
@@ -259,6 +270,23 @@ def _bits(value):
 def _float(bits):
     return struct.unpack("<d",struct.pack("<q",bits))[0]
 
+def _emit_argument_charges(params):
+    ir=[]
+    for i,t in enumerate(params):
+        if _inner_list(t) is None:continue
+        p=f'%arg{i}_'
+        ir += [f'  {p}list = inttoptr i64 %arg{i} to ptr',
+               f'  {p}costptr = getelementptr i64, ptr {p}list, i64 1',
+               f'  {p}fullcost = load i64, ptr {p}costptr',
+               f'  {p}cost = sub i64 {p}fullcost, 1',
+               f'  {p}fuel = load i64, ptr %remaining',
+               f'  {p}has = icmp uge i64 {p}fuel, {p}cost',
+               f'  br i1 {p}has, label %arg{i}_ok, label %exhausted',
+               f'arg{i}_ok:',
+               f'  {p}left = sub i64 {p}fuel, {p}cost',
+               f'  store i64 {p}left, ptr %remaining']
+    return ir
+
 def _emit_function(fn,states,peak,ids,inline,uses_arena):
     argc=len(fn.params)
     arena_params=', ptr %arena, ptr %used' if uses_arena else ''
@@ -269,6 +297,7 @@ def _emit_function(fn,states,peak,ids,inline,uses_arena):
         '  %fuel = load i64, ptr %remaining',f'  %entry_budget = icmp uge i64 %fuel, {argc+1}',
         '  br i1 %entry_budget, label %entry_ok, label %exhausted','entry_ok:',
         f'  %first = sub i64 %fuel, {argc+1}','  store i64 %first, ptr %remaining',
+        *([] if not any(_inner_list(t) is not None for t in fn.params) else _emit_argument_charges(fn.params)),
         f'  %depthok = icmp ult i32 %depth, {MAX_DEPTH}',
         '  br i1 %depthok, label %depth_ok, label %depth_limit','depth_ok:',
         *(f'  store i64 %arg{i}, ptr %l{i}' for i in range(argc)),'  br label %p0']
@@ -311,15 +340,32 @@ def _emit_function(fn,states,peak,ids,inline,uses_arena):
             n=int(args[0])
             values=[load(h-n+i,f'item{i}') for i in range(n)]
             ir += [f'  {p}offset = load i64, ptr %used',
-                   f'  {p}ok = icmp ule i64 {p}offset, {MAX_ARENA_CELLS-n-1}',
+                   f'  {p}ok = icmp ule i64 {p}offset, {MAX_ARENA_CELLS-n-2}',
                    f'  br i1 {p}ok, label %{tag}_alloc, label %memory_limit',
                    f'{tag}_alloc:',
-                   f'  {p}next = add i64 {p}offset, {n+1}',
+                   f'  {p}next = add i64 {p}offset, {n+2}',
                    f'  store i64 {p}next, ptr %used',
                    f'  {p}list = getelementptr i64, ptr %arena, i64 {p}offset',
                    f'  store i64 {n}, ptr {p}list']
+            # Cached logical conformance work is exact up to the maximum
+            # supported fuel, then saturates. This bounds traversal of DAGs
+            # containing repeated immutable child references to O(1) per call.
+            cost=str(n+1)
+            if n and _inner_list(stack[h-n]) is not None:
+                cost="1"
+                for i,value in enumerate(values):
+                    ir += [f'  {p}child{i} = inttoptr i64 {value} to ptr',
+                           f'  {p}cptr{i} = getelementptr i64, ptr {p}child{i}, i64 1',
+                           f'  {p}ccost{i} = load i64, ptr {p}cptr{i}',
+                           f'  {p}csum{i} = add i64 {cost}, {p}ccost{i}']
+                    cost=p+f'csum{i}'
+                ir += [f'  {p}overcap = icmp ugt i64 {cost}, 100000001',
+                       f'  {p}capped = select i1 {p}overcap, i64 100000001, i64 {cost}']
+                cost=p+'capped'
+            ir += [f'  {p}costptr = getelementptr i64, ptr {p}list, i64 1',
+                   f'  store i64 {cost}, ptr {p}costptr']
             for i,value in enumerate(values):
-                ir += [f'  {p}elt{i} = getelementptr i64, ptr {p}list, i64 {i+1}',
+                ir += [f'  {p}elt{i} = getelementptr i64, ptr {p}list, i64 {i+2}',
                        f'  store i64 {value}, ptr {p}elt{i}']
             ir.append(f'  {p}handle = ptrtoint ptr {p}list to i64')
             store(h-n,p+'handle')
@@ -336,7 +382,7 @@ def _emit_function(fn,states,peak,ids,inline,uses_arena):
                    f'  {p}ok = icmp ult i64 {b}, {p}length',
                    f'  br i1 {p}ok, label %{tag}_index, label %index_error',
                    f'{tag}_index:',
-                   f'  {p}offset = add i64 {b}, 1',
+                   f'  {p}offset = add i64 {b}, 2',
                    f'  {p}elt = getelementptr i64, ptr {p}list, i64 {p}offset',
                    f'  {p}value = load i64, ptr {p}elt']
             store(h-2,p+'value')
@@ -435,7 +481,19 @@ def _emit_function(fn,states,peak,ids,inline,uses_arena):
             yes,no=(int(args[0]),pc+1) if op=="JT" else (pc+1,int(args[0]))
             ir.append(f'  br i1 {p}cond, label %p{yes}, label %p{no}');continue
         elif op=="RET":
-            a=load(h-1,'a');ir += [f'  store i64 {a}, ptr %out','  ret i32 0'];continue
+            a=load(h-1,'a')
+            if _inner_list(fn.result) is not None:
+                ir += [f'  {p}list = inttoptr i64 {a} to ptr',
+                       f'  {p}costptr = getelementptr i64, ptr {p}list, i64 1',
+                       f'  {p}fullcost = load i64, ptr {p}costptr',
+                       f'  {p}cost = sub i64 {p}fullcost, 1',
+                       f'  {p}retfuel = load i64, ptr %remaining',
+                       f'  {p}retok = icmp uge i64 {p}retfuel, {p}cost',
+                       f'  br i1 {p}retok, label %{tag}_ret, label %exhausted',
+                       f'{tag}_ret:',
+                       f'  {p}retleft = sub i64 {p}retfuel, {p}cost',
+                       f'  store i64 {p}retleft, ptr %remaining']
+            ir += [f'  store i64 {a}, ptr %out','  ret i32 0'];continue
         ir.append(f'  br label %p{pc+1}')
     return ir+['overflow:','  ret i32 1','exhausted:','  ret i32 2','zero:','  ret i32 4','nonfinite:','  ret i32 5','depth_limit:','  ret i32 6','stack_limit:','  ret i32 7','memory_limit:','  ret i32 9','index_error:','  ret i32 10','}']
 
@@ -451,6 +509,8 @@ def emit_ir(source,function):
         q.extend(c for c in analysis[name][2] if c not in analysis)
     ids={name:i for i,name in enumerate(analysis)}
     entry=functions[function];argc=len(entry.params)
+    if any(t not in TYPES for t in (*entry.params,entry.result)):
+        raise CompileError("LLVM host ABI requires scalar entry signature")
     uses_arena=any(functions[n].code[pc][0]=='LIST' for n,(states,_,_) in analysis.items() for pc in states)
     ir=['; Checked scalar LLVM native lowering',
         *(f'declare {{ i64, i1 }} @llvm.{op}.with.overflow.i64(i64, i64)' for op in ARITH.values()),

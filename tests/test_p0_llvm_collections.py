@@ -79,12 +79,35 @@ class LLVMCollectionTests(unittest.TestCase):
         # Each invocation starts with a fresh arena, including after a trap.
         self.assertEqual(k.invoke(1),1)
 
+    def test_internal_list_signatures_and_fuel(self):
+        from vanta.bytecode import compile_source
+        from vanta.embed import Program, Limits, EmbedError
+        source="""
+        fn make(n:Int)->List[List[Int]] {return [[n,1],[],[n+1]];}
+        fn sum(xs:List[List[Int]])->Int {
+            var total=0;
+            for row in xs {for x in row {total=total+x;}}
+            return total;
+        }
+        fn hot(n:Int)->Int {return sum(make(n))+sum([]);}
+        """
+        k=self.kernel(source)
+        with Program(compile_source(source+"fn main(){}").encode()) as vm:
+            for n in (-7,0,3,1000):
+                self.assertEqual(k.invoke(n),vm.invoke("hot",n).value)
+            for steps in range(1,180):
+                try: expected=vm.invoke("hot",3,limits=Limits(steps=steps)).value
+                except EmbedError:
+                    with self.assertRaisesRegex(RuntimeError,"step budget"):
+                        k.invoke(3,steps=steps)
+                else:
+                    self.assertEqual(k.invoke(3,steps=steps),expected)
+
     def test_unsupported_boundary_and_operations(self):
         for source in (
             'fn hot(xs:List[Int])->Int{return len(xs);}',
             'fn hot(n:Int)->List[Int]{return [n];}',
             'fn hot(n:Int)->Bool{return [n]==[n];}',
-            'fn helper(xs:List[Int])->Int{return len(xs);} fn hot(n:Int)->Int{return helper([n]);}',
             'fn hot(n:Int)->Int{return len(["unsupported"]);}',
         ):
             with self.subTest(source=source), self.assertRaises(CompileError):
