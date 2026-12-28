@@ -1,0 +1,137 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "llvm": "libLLVM.so.19.1",
+  "cpp": "c++ (Debian 14.2.0-19) 14.2.0",
+  "cpp_flags": [
+    "-shared",
+    "-fPIC",
+    "-O2",
+    "-std=c++17",
+    "-ffp-contract=off"
+  ],
+  "input": 100000,
+  "steps": 10000000,
+  "workloads": {
+    "callSum": {
+      "checksum": 12797786,
+      "compile_ms": 481.896808,
+      "samples_ms": {
+        "vm": [
+          77.45068,
+          57.939958,
+          60.661572,
+          52.775925,
+          84.647154,
+          65.79645,
+          55.299465,
+          57.356894,
+          62.008057
+        ],
+        "llvm": [
+          0.471068,
+          0.546209,
+          0.672747,
+          0.346644,
+          0.539789,
+          0.243471,
+          0.47912,
+          0.270741,
+          0.239345
+        ],
+        "cpp": [
+          0.439982,
+          0.194418,
+          0.292063,
+          0.143432,
+          0.174489,
+          0.630885,
+          0.197563,
+          0.220637,
+          0.155871
+        ],
+        "java": [
+          2.805888,
+          0.367695,
+          0.324641,
+          0.279524,
+          0.392532,
+          0.261007,
+          0.300645,
+          0.366283,
+          0.35115
+        ]
+      },
+      "median_ms": {
+        "vm": 60.661572,
+        "llvm": 0.471068,
+        "cpp": 0.197563,
+        "java": 0.35115
+      },
+      "llvm_vs_vm": 128.77455484133927,
+      "llvm_vs_cpp": 0.4193938030178233
+    },
+    "floatFold": {
+      "checksum": 11110.962962962964,
+      "compile_ms": 429.930493,
+      "samples_ms": {
+        "vm": [
+          44.562665,
+          46.096759,
+          45.257174,
+          48.154717,
+          59.021015,
+          49.421615,
+          61.86897,
+          47.558308,
+          54.38496
+        ],
+        "llvm": [
+          1.261239,
+          1.095734,
+          1.160119,
+          1.368198,
+          1.067682,
+          1.160931,
+          1.111357,
+          1.137966,
+          3.206992
+        ],
+        "cpp": [
+          1.024287,
+          1.048093,
+          1.176363,
+          0.985471,
+          1.048634,
+          4.259753,
+          1.285415,
+          3.276045,
+          1.011068
+        ],
+        "java": [
+          2.295702,
+          0.182581,
+          0.182471,
+          0.893264,
+          0.800576,
+          0.269309,
+          0.541663,
+          0.187368,
+          0.387304
+        ]
+      },
+      "median_ms": {
+        "vm": 48.154717,
+        "llvm": 1.160119,
+        "cpp": 1.048634,
+        "java": 0.387304
+      },
+      "llvm_vs_vm": 41.508428876692825,
+      "llvm_vs_cpp": 0.9039020996983932
+    }
+  },
+  "rust": "not measured: rustc absent",
+  "note": "Warm Python/ctypes host calls, nine interleaved repetitions per case; compilation excluded. VM and LLVM have fuel; C++ baseline checks arithmetic but has no fuel or guest stack accounting. Results are kernel-specific, not general language rankings.",
+  "java": "openjdk version \"21.0.13.1\" 2026-11-17",
+  "java_note": "100 warmup iterations (varying n), 9 timed calls using System.nanoTime in a separate JVM; source launch and startup excluded; exact Int and binary64 result checks. Java has no guest fuel or allocation enforcement; warmup and timing boundaries differ from Python-embedded references.",
+  "go": "not measured: Go compiler unavailable"
+}
