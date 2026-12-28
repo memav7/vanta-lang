@@ -156,6 +156,25 @@ int main(){
             const auto expected=outcome([&]{std::ostringstream out;return invoke(vm,"mix",{a,b},out,lim);});
             check(outcome([&]{return mix.invoke({a,b},lim);})==expected,"random scalar differential");
         }
+        // Immutable nested lists can traverse internal call signatures,
+        // alias safely, compare structurally, and flatten chunked literals.
+        p.functions["mkrows"]=fn("mkrows",{ins("PUSHI",{"4"}),ins("PUSHI",{"5"}),ins("LIST",{"2"}),
+            ins("PUSHI",{"9"}),ins("LIST",{"1"}),ins("LIST",{"2"}),ins("RET")},"List[List[Int]]");
+        p.functions["cell"]=fn("cell",{ins("LOAD",{"0"}),ins("PUSHI",{"0"}),ins("INDEX"),
+            ins("LOAD",{"1"}),ins("INDEX"),ins("RET")},"Int",{"List[List[Int]]","Int"},2);
+        p.functions["nested_list"]=fn("nested_list",{ins("CALL",{"mkrows","0"}),ins("LOAD",{"0"}),
+            ins("CALL",{"cell","2"}),ins("RET")},"Int",{"Int"},1);
+        for(auto ix:{0,1,2,-1})differential(p,"nested_list",{integer(ix)},100,"nested list internal calls");
+        p.functions["list_eq"]=fn("list_eq",{ins("CALL",{"mkrows","0"}),ins("CALL",{"mkrows","0"}),
+            ins("EQ"),ins("RET")},"Bool");
+        differential(p,"list_eq",{},100,"deep list equality");
+        p.functions["flat"]=fn("flat",{ins("PUSHI",{"1"}),ins("LIST",{"1"}),ins("LIST",{"0"}),
+            ins("PUSHI",{"2"}),ins("PUSHI",{"3"}),ins("LIST",{"2"}),ins("LISTFLAT",{"3"}),ins("LEN"),ins("RET")},"Int");
+        differential(p,"flat",{},100,"chunked flat list");
+        auto flat=reg::prepare(p,"flat");Limits listlim;listlim.list_items=2;
+        rejects([&]{flat.invoke({},listlim);},"collection length","flattened list bound");
+        rejects([&]{(void)reg::prepare(p,"mkrows");},"scalar result","list cannot cross host ABI");
+
         // Verification is mandatory, including unreachable malformed VBC.
         auto malformed=p;malformed.functions["sum"].code[14].args={"4096"};
         rejects([&]{(void)reg::prepare(malformed,"sum");},"invalid bytecode","mandatory verifier");
@@ -184,7 +203,7 @@ int main(){
         p.functions["out"]=fn("out",{ins("PUSHI",{"1"}),ins("PRINT"),ins("RET")},"Unit");
         rejects([&]{(void)reg::prepare(p,"out");},"unsupported opcode: PRINT","no output capability");
         p.functions["native"]=fn("native",{ins("LIST",{"0"}),ins("CALL",{"sortInts","1"}),ins("POP"),ins("PUSHU"),ins("RET")},"Unit");
-        rejects([&]{(void)reg::prepare(p,"native");},"unsupported opcode: LIST","no collections");
+        rejects([&]{(void)reg::prepare(p,"native");},"rejects native calls","no native calls in list path");
         p.functions["opaque"]=fn("opaque",{ins("CALL",{"simdBackend","0"}),ins("POP"),ins("PUSHU"),ins("RET")},"Unit");
         rejects([&]{(void)reg::prepare(p,"opaque");},"rejects native calls","no native capabilities");
         p.functions["unreachable"]=fn("unreachable",{ins("PUSHU"),ins("RET"),ins("PUSHS",{"78"}),ins("POP")},"Unit");

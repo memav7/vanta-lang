@@ -1,7 +1,7 @@
 #pragma once
 // Experimental internal register IR: independently verify VBC, then map
 // every reachable instruction to fixed local and operand register slots.
-// No guest-supplied register IR, I/O, collections or native calls.
+// No guest-supplied register IR, I/O or native calls.
 #include "vvm.hpp"
 #include "numeric.hpp"
 #include "float_text.hpp"
@@ -20,13 +20,21 @@ inline void need(bool ok,const char* reason){if(!ok)throw Error(reason);}
 constexpr std::size_t max_stack=4096,max_locals=4096,max_code=100000;
 constexpr std::size_t unseen=std::numeric_limits<std::size_t>::max();
 
-enum class Kind : std::uint8_t {Unset,Int,Bool,Unit,Float};
-inline Kind kind(std::string_view name){
-    if(name=="Int") return Kind::Int;
-    if(name=="Float") return Kind::Float;
-    if(name=="Bool") return Kind::Bool;
-    if(name=="Unit") return Kind::Unit;
-    throw Error("register VM unsupported signature type");
+enum class Kind : std::uint8_t {Unset,Int,Bool,Unit,Float,List};
+struct Type {Kind scalar=Kind::Unset; std::uint8_t depth=0;};
+inline Type kind(std::string_view name){
+    unsigned depth=0;
+    while(name.size()>6&&name.substr(0,5)=="List["&&name.back()==']'){
+        need(++depth<=128,"register VM signature nesting limit");
+        name.remove_prefix(5);name.remove_suffix(1);
+    }
+    Kind base=Kind::Unset;
+    if(name=="Int")base=Kind::Int;
+    if(name=="Float")base=Kind::Float;
+    if(name=="Bool")base=Kind::Bool;
+    if(name=="Unit")base=Kind::Unit;
+    need(base!=Kind::Unset,"register VM unsupported signature type");
+    return {base,static_cast<std::uint8_t>(depth)};
 }
 struct Cell {
     std::int64_t data=0;
@@ -76,7 +84,7 @@ template<class T> T parse(std::string_view s){
 }
 enum class Op : std::uint8_t {
     Invalid,PushInt,PushFloat,PushBool,PushUnit,Load,Store,Neg,Not,
-    Add,Sub,Mul,Div,Mod,Eq,Ne,Lt,Le,Gt,Ge,Jmp,Jf,Jt,Call,Ret,Pop,Dup,Try,EndTry,Throw
+    Add,Sub,Mul,Div,Mod,Eq,Ne,Lt,Le,Gt,Ge,Jmp,Jf,Jt,Call,Ret,Pop,Dup,Try,EndTry,Throw,List,ListFlat,Index,Len
 };
 inline Op decode(std::string_view op){
     if(op=="PUSHI")return Op::PushInt;
@@ -108,6 +116,10 @@ inline Op decode(std::string_view op){
     if(op=="TRY")return Op::Try;
     if(op=="ENDTRY")return Op::EndTry;
     if(op=="THROW")return Op::Throw;
+    if(op=="LIST")return Op::List;
+    if(op=="LISTFLAT")return Op::ListFlat;
+    if(op=="INDEX")return Op::Index;
+    if(op=="LEN")return Op::Len;
     throw Error("register VM unsupported opcode: "+std::string(op));
 }
 inline bool binary(Op op){return op>=Op::Add&&op<=Op::Ge;}
@@ -118,9 +130,9 @@ struct Ir {
     std::int64_t immediate=0;
 };
 struct Compiled {
-    Kind result=Kind::Unset;
+    Type result{};
     std::size_t locals=0, max_height=0;
-    std::vector<Kind> params;
+    std::vector<Type> params;
     std::vector<Ir> code;
 };
 inline std::uint16_t slot(std::size_t n){
@@ -196,8 +208,12 @@ class Prepared {
         for(std::size_t i=0;i<names.size();++i){
             // Do not keep a reference to names[i] across adding callees.
             const auto& fn=program.functions.at(names[i]);
-            (void)detail::kind(fn.result);
-            for(const auto& t:fn.params)(void)detail::kind(t);
+            const auto result=detail::kind(fn.result);
+            if(i==0)detail::need(result.depth==0,"register VM host invocation requires scalar result");
+            for(const auto& t:fn.params){
+                const auto type=detail::kind(t);
+                if(i==0)detail::need(type.depth==0,"register VM host invocation requires scalar parameters");
+            }
             for(const auto& ins:fn.code){
                 auto op=detail::decode(ins.op);
                 if(op==Op::Call){
@@ -241,7 +257,10 @@ class Prepared {
                     case Op::Store:case Op::Pop:case Op::Ret:case Op::Throw:pop=1;break;
                     case Op::Try:ir.target=detail::parse<std::uint32_t>(src.args[0]);break;
                     case Op::EndTry:break;
-                    case Op::Neg:case Op::Not:pop=1;push=1;break;
+                    case Op::Neg:case Op::Not:case Op::Len:pop=1;push=1;break;
+                    case Op::Index:pop=2;push=1;break;
+                    case Op::List:case Op::ListFlat:
+                        pop=detail::parse<std::size_t>(src.args[0]);ir.argc=detail::slot(pop);push=1;break;
                     default:
                         if(detail::binary(ir.op)){pop=2;push=1;}
                         else if(ir.op==Op::Call){pop=detail::parse<std::size_t>(src.args[1]);push=1;
@@ -258,7 +277,7 @@ class Prepared {
                 ir.after=detail::slot(next);
                 if(push)ir.dst=detail::slot(fn.locals+base);
                 if(pop)ir.lhs=detail::slot(fn.locals+base);
-                if(detail::binary(ir.op))ir.rhs=detail::slot(fn.locals+base+1);
+                if(detail::binary(ir.op)||ir.op==Op::Index)ir.rhs=detail::slot(fn.locals+base+1);
                 if(ir.op==Op::Load)ir.lhs=detail::slot(detail::parse<std::size_t>(src.args[0]));
                 if(ir.op==Op::Store)ir.dst=detail::slot(detail::parse<std::size_t>(src.args[0]));
                 if(ir.op==Op::Dup)ir.dst=detail::slot(fn.locals+h);
@@ -275,7 +294,7 @@ class Prepared {
                 if(ir.op==Op::Jmp||ir.op==Op::Jf||ir.op==Op::Jt)enqueue(ir.target,next);
                 if(ir.op!=Op::Jmp)enqueue(pc+1,next);
             }
-            out.metadata_+=dst.code.capacity()*sizeof(Ir)+dst.params.capacity()*sizeof(Kind);
+            out.metadata_+=dst.code.capacity()*sizeof(Ir)+dst.params.capacity()*sizeof(detail::Type);
         }
         return out;
     }
@@ -289,12 +308,16 @@ class Prepared {
         Clock::time_point deadline_=Clock::time_point::max();
         unsigned poll_=0;
         bool controlled_;
+        struct ListData { std::vector<Cell> cells; std::size_t depth; std::uint16_t tags; };
+        // Append-only per-invocation arena: stable integer handles, no guest
+        // pointers, cycles or mutation. Logical allocation is cumulative.
+        std::vector<ListData> lists_;
         void checkpoint(){
             if(controlled_&&((limits_.cancel&&limits_.cancel->load(std::memory_order_relaxed))||
                 (limits_.timeout_ms&&Clock::now()>=deadline_)))throw Cancelled("execution cancelled or deadline exceeded");
         }
-        void tick(){
-            detail::need(steps_>0,"execution step budget exceeded");--steps_;
+        void tick(std::uint64_t n=1){
+            detail::need(n<=steps_,"execution step budget exceeded");steps_-=n;
             if(controlled_&&((++poll_&255u)==0))checkpoint();
         }
         void charge(std::size_t bytes){
@@ -305,10 +328,81 @@ class Prepared {
             detail::need(after<=limits_.stack_items-(live_-before),"operand stack limit exceeded");
             live_=live_-before+after;
         }
+        const ListData& list(Cell v)const {
+            detail::need(v.type==Kind::List&&v.data>=0&&static_cast<std::size_t>(v.data)<lists_.size(),"invalid list value");
+            return lists_[static_cast<std::size_t>(v.data)];
+        }
+        static std::uint16_t tag(Kind k){return static_cast<std::uint16_t>(1u<<static_cast<unsigned>(k));}
+        Cell publish_list(std::vector<Cell> cells){
+            std::size_t depth=1;std::uint16_t tags=0;
+            std::size_t checked=0;
+            for(const auto& v:cells){
+                if((++checked&255u)==0)checkpoint();
+                tags|=tag(v.type);
+                if(v.type==Kind::List)depth=std::max(depth,list(v).depth+1);
+            }
+            detail::need(depth<=128,"value nesting limit exceeded");
+            if(lists_.size()==lists_.capacity()){
+                auto n=std::max<std::size_t>(1,lists_.capacity()*2);
+                detail::need(n<=allocation_/sizeof(ListData),"allocation budget exceeded");
+                charge(n*sizeof(ListData));lists_.reserve(n);
+            }
+            auto ix=lists_.size();lists_.push_back({std::move(cells),depth,tags});
+            return {static_cast<std::int64_t>(ix),Kind::List};
+        }
+        Cell make_list(const Cell* cells,std::size_t count,bool flatten){
+            std::size_t n=count;
+            if(flatten){
+                n=0;
+                for(std::size_t i=0;i<count;++i){
+                    const auto size=list(cells[i]).cells.size();
+                    detail::need(size<=limits_.list_items-n,"collection length limit exceeded");
+                    n+=size;
+                }
+                tick(count+n);
+            }
+            detail::need(n<=limits_.list_items,"invalid or oversized collection");
+            charge(n*sizeof(Cell));
+            std::vector<Cell> values;values.reserve(n);
+            if(flatten){
+                for(std::size_t i=0;i<count;++i){
+                    const auto& chunk=list(cells[i]).cells;
+                    values.insert(values.end(),chunk.begin(),chunk.end());
+                    if((i&255u)==0)checkpoint();
+                }
+            }else if(count)values.insert(values.end(),cells,cells+count);
+            return publish_list(std::move(values));
+        }
+        bool conforms(Cell v,detail::Type type){
+            tick();
+            if(!type.depth)return v.type==type.scalar;
+            if(v.type!=Kind::List)return false;
+            const auto& data=list(v);--type.depth;
+            if(!type.depth){
+                if((data.tags&~tag(type.scalar))!=0)return false;
+                tick(data.cells.size());return true;
+            }
+            for(const auto& child:data.cells)if(!conforms(child,type))return false;
+            return true;
+        }
+        void printable(Cell v){
+            tick();
+            if(v.type==Kind::List)for(const auto& child:list(v).cells)printable(child);
+        }
+        bool equal(Cell a,Cell b){
+            tick();
+            if(a.numeric()&&b.numeric())return detail::compare_numeric(a,b)==0;
+            detail::need(a.type!=Kind::Unset&&a.type==b.type,"equality type mismatch");
+            if(a.type!=Kind::List)return a.data==b.data;
+            const auto& x=list(a).cells;const auto& y=list(b).cells;
+            if(x.size()!=y.size())return false;
+            for(std::size_t i=0;i<x.size();++i)if(!equal(x[i],y[i]))return false;
+            return true;
+        }
         Cell call(std::size_t id,const Cell* args,std::size_t argc){
             tick();const auto& fn=p_.functions_.at(id);
             detail::need(argc==fn.params.size(),"function argument count mismatch");
-            for(std::size_t i=0;i<argc;++i){tick();detail::need(args[i].type==fn.params[i],"function argument type mismatch");}
+            for(std::size_t i=0;i<argc;++i)detail::need(conforms(args[i],fn.params[i]),"function argument type mismatch");
             detail::need(frames_<limits_.frame_depth&&frames_<256,"call depth limit exceeded");
             ++frames_;
             // Fixed register storage is charged cumulatively up front, rather
@@ -352,17 +446,9 @@ class Prepared {
                         break;
                     case Op::Eq:case Op::Ne:{
                         set_live(ir.after);
-                        // Stack VM charges both scalar printable checks and
-                        // scalar equality separately from the EQ/NE opcode.
-                        tick();tick();tick();
-                        const auto& a=regs[ir.lhs];const auto& b=regs[ir.rhs];
-                        bool equal;
-                        if(a.numeric()&&b.numeric())equal=detail::compare_numeric(a,b)==0;
-                        else {
-                            detail::need(a.type!=Kind::Unset&&a.type==b.type,"equality type mismatch");
-                            equal=a.data==b.data;
-                        }
-                        regs[ir.dst]=Cell::boolean(ir.op==Op::Eq?equal:!equal);break;
+                        const auto a=regs[ir.lhs],b=regs[ir.rhs];
+                        printable(a);printable(b);const bool matched=equal(a,b);
+                        regs[ir.dst]=Cell::boolean(ir.op==Op::Eq?matched:!matched);break;
                     }
                     case Op::Lt:case Op::Le:case Op::Gt:case Op::Ge:{
                         set_live(ir.after);
@@ -386,6 +472,17 @@ class Prepared {
                         set_live(ir.after);regs[ir.dst]=result;
                         checkpoint();break;
                     }
+                    case Op::List:case Op::ListFlat:{
+                        auto value=make_list(ir.argc?regs.data()+ir.lhs:nullptr,ir.argc,ir.op==Op::ListFlat);
+                        set_live(ir.after);regs[ir.dst]=value;break;
+                    }
+                    case Op::Index:{
+                        const auto i=regs[ir.rhs].as_int();const auto& cells=list(regs[ir.lhs]).cells;
+                        detail::need(i>=0&&static_cast<std::uint64_t>(i)<cells.size(),"list index out of bounds");
+                        const auto value=cells[static_cast<std::size_t>(i)];set_live(ir.after);regs[ir.dst]=value;break;
+                    }
+                    case Op::Len:
+                        regs[ir.dst]=Cell::integer(static_cast<std::int64_t>(list(regs[ir.lhs]).cells.size()));break;
                     case Op::Try:{
                         detail::need(height==0&&handlers.size()<32,"invalid exception handler stack");
                         if(handlers.size()==handlers.capacity()){
@@ -400,8 +497,8 @@ class Prepared {
                         auto code=regs[ir.lhs].as_int();set_live(ir.after);throw GuestThrow{code};
                     }
                     case Op::Ret:{
-                        set_live(0);const auto result=regs[ir.lhs];tick();
-                        detail::need(result.type==fn.result,"function result type mismatch");
+                        set_live(0);const auto result=regs[ir.lhs];
+                        detail::need(conforms(result,fn.result),"function result type mismatch");
                         return result;
                     }
                     default:throw Error("invalid register VM instruction");

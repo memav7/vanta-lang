@@ -26,6 +26,10 @@ fn boom(n:Int)->Int { throw n; }
 fn recover(n:Int)->Int { try { return 10+boom(n); } catch(code:Int){return code+1;} }
 fn protected(n:Int)->Int { try {return n+1;} catch(code:Int){return 23;} }
 fn final()->Int { try {return boom(3);} finally { return 19; } }
+fn rows()->List[List[Int]] { return [[4,5],[9]]; }
+fn col(x:List[List[Int]],n:Int)->Int { return x[0][n]; }
+fn nested(n:Int)->Int { return col(rows(),n); }
+fn same()->Bool { return rows()==rows(); }
 """
 
 @unittest.skipUnless(LIB.is_file() and VM.is_file(), "build with make runtime embed")
@@ -76,6 +80,19 @@ class RegisterIntegration(unittest.TestCase):
                 p.invoke("boom", 999)
             self.assertEqual(error.exception.code, 3)
             self.assertNotIn("999", str(error.exception))
+
+    def test_nested_immutable_list_arena(self):
+        with self.register("nested") as p:
+            self.assertEqual(p.invoke("nested", 1).value, 5)
+            for args, limits in [((2,), Limits()), ((0,), Limits(list_items=1)), ((0,), Limits(allocation_bytes=1))]:
+                with self.assertRaises(EmbedError) as error:
+                    p.invoke("nested", *args, limits=limits)
+                self.assertEqual(error.exception.code, 3)
+        with self.register("same") as p:
+            self.assertIs(p.invoke("same").value, True)
+        with self.assertRaises(EmbedError) as error:
+            self.register("rows")
+        self.assertEqual(error.exception.code, 4)
 
     def test_fail_closed(self):
         with self.assertRaises(EmbedError) as error:
