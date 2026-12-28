@@ -110,13 +110,31 @@ runtime deliberately. A version header is not artifact provenance.
 
 ## Guest structured async extension (post-1.0 development)
 
-`ASYNCMAP function_name` consumes one `List[Int]` and produces one
-`List[Int]` (net stack effect 0). The compiler emits VBC3; older runtimes
-without this opcode reject the artifact. Use the matching compiler and VM.
-The named target must be a declared guest function with one Int parameter and
-Int result. Its transitive call graph, including unreachable instructions,
-cannot contain PRINT, UNTRUST, ASYNCMAP or native CALL targets. The verifier
-checks these constraints independently of source. Runtime enforces 32 jobs,
-partitioned fuel and memory, cooperative host cancellation, joined worker
-lifetimes and no partial results on failure. A child fault is a non-catchable
-batch trap, not a guest THROW propagated to the parent. See P0-GUEST-ASYNC.md.
+ASYNCMAP function_name consumes one List[Int] and produces one
+List[Int] (net stack effect 0), joining immediately.
+
+ASYNCBEGIN function_name consumes the sole operand (List[Int]) in
+the calling frame, begins a batch, and leaves the frame operand stack empty
+(net -1). A frame may have at most one live scope and cannot begin it with an
+active exception handler. ASYNCEND requires an empty operand stack and
+one live scope, joins the batch, clears the scope state and pushes the ordered
+List[Int] (net +1). Scope state must agree across CFG joins. RET, TRY,
+another ASYNCBEGIN, and ASYNCMAP are rejected while the frame has a live
+scope. Uncaught THROW or fatal execution trap destroys the frame-owned
+scope, cancels queued work, and joins active work. No handle is a guest
+value, parameter, return value, or operand.
+
+The compiler emits VBC3; runtimes without these opcodes reject the artifact.
+Use the matching compiler and VM. The named target must be a declared guest
+function with one Int parameter and Int result. Its transitive call graph,
+including unreachable instructions, cannot contain PRINT, UNTRUST, ASYNCMAP,
+ASYNCBEGIN, ASYNCEND or native CALL targets. The verifier checks these
+constraints independently of source.
+
+Runtime admission is limited to 32 jobs per batch and 128 outstanding guest
+jobs across concurrent invocations, with at most four reusable guest workers.
+Fuel, memory and live-stack budgets are partitioned; host cancellation and
+deadlines cooperate with structured join. A child failure is a non-catchable
+batch trap, not a guest THROW sent to the parent. No partial result escapes;
+effects the independent parent continuation already performed are not rolled
+back. See P0-GUEST-ASYNC.md for examples and remaining limitations.
