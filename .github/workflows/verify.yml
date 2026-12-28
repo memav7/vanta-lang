@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y clang
+      - run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev libzstd-dev
       - run: bash ci/fuzz.sh
         env:
           VANTA_FUZZ_RUNS: 100000

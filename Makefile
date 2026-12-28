@@ -92,3 +92,10 @@ portability-regression: $(RUNTIME)/test_float_portable
 	$(RUNTIME)/test_float_portable
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -DMAX_INPUT=1024 -DVANTA_PORTABLE_FLOAT runtime/test_verify.cpp runtime/verify.cpp $(LDFLAGS) -o $(RUNTIME)/test_verify_portable
 	$(RUNTIME)/test_verify_portable
+
+.PHONY: mutation-test
+$(RUNTIME)/test_mutation: runtime/test_mutation.cpp runtime/fuzz_execute.cpp $(SOURCES) runtime/vvm.hpp | $(RUNTIME)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) runtime/test_mutation.cpp runtime/fuzz_execute.cpp $(SOURCES) -lz -lzstd $(LDFLAGS) -o $@
+mutation-test: $(RUNTIME)/test_mutation
+	$(RUNTIME)/test_mutation tests/fuzz_corpus/* tests/fixtures/rc2/*.vbc
+test: mutation-test
