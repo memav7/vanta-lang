@@ -87,7 +87,7 @@ class P0GenericsClosures(unittest.TestCase):
             "fn f[T,U](a:T,b:U)->T{return a;}fn main(){print(f[Int](5,6));}",
             "fn f[T](a:T)->T{return a;}fn main(){print(f[Int,Int](5));}",
             "fn f[T,T](a:T)->T{return a;}fn main(){}",
-            "fn f[T,U,V](a:T)->T{return a;}fn main(){}",
+            "fn f[T,U,V,W,X](a:T)->T{return a;}fn main(){}",
             "fn f[T,U](a:T,b:U)->T{return b;}fn main(){}",
             "fn f[T,U](a:T,b:U)->T{return a;}fn main(){print(f[Int,Unit](5,6));}",
             "fn f[T,U](a:T,b:U)->T{return a;}fn main(){print(f[Int,String](5,false));}",

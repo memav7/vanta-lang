@@ -53,6 +53,8 @@ PARAMETRIC = {
 MAX_FIELDS = 32
 MAX_DECLS = 64
 MAX_COLLECTION = 256
+MAX_GENERIC_PARAMETERS = 4
+MAX_DOMAIN_MEMBERS = 8
 MAX_SPECIALIZED_FUNCTIONS = 512
 MAX_SPECIALIZED_NODES = 200_000
 MAX_CLOSURES = 128
@@ -117,6 +119,7 @@ class Parser(l.Parser):
         self.enum_payloads = {}
         self.templates = {}
         self.type_params = ()
+        self.generic_param_names={"T","U"}
         self.closure_names=set()
         self.constraints={}
         self.domains=dict(CONSTRAINTS)
@@ -151,7 +154,7 @@ class Parser(l.Parser):
             elif name in self.record_templates or name in self.enum_templates:
                 args=[self.type_name()]
                 while self.accept(","):
-                    if len(args)>=2:raise l.ParseError("at most two generic nominal arguments")
+                    if len(args)>=MAX_GENERIC_PARAMETERS:raise l.ParseError("at most four generic nominal arguments")
                     args.append(self.type_name())
                 result=f"{name}[{','.join(args)}]"
             elif name in PARAMETRIC:
@@ -192,32 +195,29 @@ class Parser(l.Parser):
         return name
 
     def generic_parameters(self):
-        names=[]; bounds=[]
+        names=[];bounds=[]
+        reserved=set(l._BASE)|BUILTIN_TYPES|set(self.domains)|set(self.records)|set(self.enums)|set(self.record_templates)|set(self.enum_templates)
         while True:
-            names.append(self.need("id").value)
+            parameter=self.need("id")
+            if not parameter.value[0].isupper() or parameter.value in reserved or parameter.value in names:
+                raise l.ParseError(f"{parameter.location()}: invalid or duplicate generic parameter")
+            names.append(parameter.value)
             bound=self.need("id").value if self.accept(":") else "Scalar"
             if bound not in self.domains:raise l.ParseError(f"unknown scalar constraint {bound}")
             bounds.append(self.domains[bound])
             if not self.accept(","):break
-            if len(names)>=2:raise l.ParseError("generic function takes T or T,U")
+            if len(names)>=MAX_GENERIC_PARAMETERS:raise l.ParseError("at most four generic parameters")
         self.need("]")
-        if tuple(names) not in (("T",),("T","U")):
-            raise l.ParseError("generic function takes T or T,U")
+        self.generic_param_names.update(names)
         return tuple(names),tuple(bounds)
 
     def constraint_declaration(self):
         self.i+=1
         name=self.need("id")
-        if name.value in self.domains or name.value in self.records or name.value in self.enums or name.value in self.record_templates or name.value in self.enum_templates or len(self.domains)>=MAX_DECLS:
-            raise l.ParseError("duplicate or excessive constraint declarations")
-        self.need("=");self.need("[")
-        members=[self.type_name()]
-        while self.accept(","):
-            if len(members)>=8:raise l.ParseError("constraint member limit exceeded")
-            members.append(self.type_name())
-        self.need("]");self.need(";")
-        # Domains may include concrete instantiations of earlier nominal
-        # templates. Normalize them to the same bounded identifier as lowering.
+        if name.value in self.generic_param_names or name.value in l._BASE or name.value in BUILTIN_TYPES or name.value in self.domains or name.value in self.records or name.value in self.enums or name.value in self.record_templates or name.value in self.enum_templates or len(self.domains)>=MAX_DECLS:
+            raise l.ParseError("duplicate, reserved or excessive constraint declarations")
+        self.need("=")
+        # Normalize concrete instantiations to the same bounded identifier as lowering.
         def concrete(t,depth=0):
             if depth>16:raise l.TypeError("constraint type nesting exceeds limit")
             inner=l._inner(t)
@@ -231,7 +231,49 @@ class Parser(l.Parser):
                         raise l.TypeError(f"invalid constrained type arguments for {base}")
                     return specialized_identifier("enum" if base in self.enum_templates else "record",base,args)
             raise l.TypeError(f"constraint member {t} must be a scalar or previously declared nominal type, or a list thereof")
-        members=tuple(concrete(t) for t in members)
+        if self.cur.kind=="id" and self.cur.value=="fields":
+            self.i+=1;self.need("{")
+            fields={}
+            while True:
+                tag=self.need("id").value
+                if tag in fields or len(fields)>=MAX_FIELDS:raise l.ParseError("duplicate or excessive structural constraint fields")
+                self.need(":")
+                fields[tag]=concrete(self.type_name())
+                if not self.accept(","):break
+            self.need("}")
+            def matches(record):
+                actual=dict(record)
+                for key,expected in fields.items():
+                    if key not in actual:return False
+                    try:
+                        if concrete(actual[key])!=expected:return False
+                    except l.TypeError:
+                        return False
+                return True
+            members=tuple(n for n,record in self.records.items() if matches(record))
+        elif self.cur.kind=="id" and self.cur.value in ("all","any"):
+            op=self.cur.value;self.i+=1;self.need("(")
+            domains=[]
+            while True:
+                member=self.need("id").value
+                if member not in self.domains:raise l.ParseError(f"unknown scalar constraint {member}")
+                if len(domains)>=MAX_DOMAIN_MEMBERS:raise l.ParseError("constraint composition limit exceeded")
+                domains.append(self.domains[member])
+                if not self.accept(","):break
+            self.need(")")
+            if len(domains)<2:raise l.ParseError("constraint composition requires at least two domains")
+            if op=="all":members=tuple(t for t in domains[0] if all(t in d for d in domains[1:]))
+            else:members=tuple(dict.fromkeys(t for d in domains for t in d))
+        else:
+            self.need("[")
+            raw=[self.type_name()]
+            while self.accept(","):
+                if len(raw)>=MAX_DOMAIN_MEMBERS:raise l.ParseError("constraint member limit exceeded")
+                raw.append(self.type_name())
+            self.need("]")
+            members=tuple(concrete(t) for t in raw)
+        self.need(";")
+        if not members or len(members)>MAX_DOMAIN_MEMBERS:raise l.TypeError("constraint domain must contain one to eight types")
         if len(set(members))!=len(members):raise l.ParseError("duplicate constraint member")
         self.domains[name.value]=members
 
@@ -239,11 +281,12 @@ class Parser(l.Parser):
         kind = self.cur.kind
         self.i += 1
         name = self.need("id")
-        if name.value in self.records or name.value in self.enums or name.value in self.record_templates or name.value in self.enum_templates or name.value in self.domains or len(self.records)+len(self.enums)+len(self.record_templates)+len(self.enum_templates)>=MAX_DECLS:
+        if name.value in self.generic_param_names or name.value in self.records or name.value in self.enums or name.value in self.record_templates or name.value in self.enum_templates or name.value in self.domains or len(self.records)+len(self.enums)+len(self.record_templates)+len(self.enum_templates)>=MAX_DECLS:
             raise l.ParseError(f"{name.location()}: duplicate or excessive type declarations")
         generic=()
         if self.accept("["):
             generic,bounds=self.generic_parameters()
+            if name.value in generic:raise l.ParseError("generic parameter conflicts with its nominal type")
             self.type_params=generic
         self.need("{")
         entries = []
@@ -349,8 +392,8 @@ class Parser(l.Parser):
                 return None
             if t in chosen:
                 return chosen[t]
-            if t in ("T","U"):
-                raise l.TypeError("T is valid only inside generic functions")
+            if t in self.generic_param_names:
+                raise l.TypeError(f"{t} is valid only inside its generic template")
             function=fn_signature(t)
             if function:
                 args,result=function
@@ -502,7 +545,7 @@ class Parser(l.Parser):
                     body_env[val]=l._inner(collection) if collection else None
                 elif s.kind=="try":
                     alt_env[val]="Int"
-                elif s.kind=="async_scope":
+                elif s.kind in ("async_scope","async_join"):
                     # Result is bound after scope body/join, not inside it.
                     env[val]="List[Int]"
                 out.append(replace(s,value=val,expr=expr,body=block(s.body,chosen,body_env,child_result),alternate=block(s.alternate,chosen,alt_env,result)))
@@ -634,8 +677,8 @@ class Parser(l.Parser):
                               for enum,tag,b,body,tok in val)
                 body=block(s.body,env,(s.value,) if s.kind=="for" else (),inside)
                 alt=block(s.alternate,env,(s.value,) if s.kind=="try" else (),inside)
-                if s.kind in ("let","var","async_scope"):
-                    n=val if s.kind=="async_scope" else val[0]
+                if s.kind in ("let","var","async_scope","async_join"):
+                    n=val if s.kind in ("async_scope","async_join") else val[0]
                     if n in local:
                         err(s.token,f"duplicate declaration {n}")
                     local.add(n)

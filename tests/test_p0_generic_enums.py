@@ -83,7 +83,7 @@ class GenericEnums(unittest.TestCase):
           'enum E[T]{A(T),B} fn main(){match E[Int].A(1){E[Int].A(v){print(v);}}}',
           'enum E[T]{A(T),B} fn main(){match E[Int].A(1){E[Bool].A(v){print(v);} E[Int].B{print(1);}}}',
           'enum E[T]{A(List[T])} fn main(){}',
-          'enum E[T,U,V]{A(T)} fn main(){}',
+          'enum E[T,U,V,W,X]{A(T)} fn main(){}',
           'enum E[T]{A(T),B} fn f[T]()->E[T]{return E[T].B;} fn main(){let x=f();}',
           'record Box[T:Numeric]{v:T} constraint Bad=[Box[Bool]]; fn main(){}',
           'record Box[T]{v:T} constraint Bad=[Box[Int],Box[Int]]; fn main(){}',
