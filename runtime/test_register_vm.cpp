@@ -116,6 +116,30 @@ int main(){
         },"Unit");
         differential(p,"unit",{},25,"zero-arity and Unit calls");
 
+        // Catch guest Int payloads across calls, discard live expression
+        // operands, bound handlers and release nested call depth on unwind.
+        p.functions["boom"]=fn("boom",{ins("LOAD",{"0"}),ins("THROW")},"Int",{"Int"},1);
+        p.functions["caught"]=fn("caught",{ins("TRY",{"8"}),ins("PUSHI",{"10"}),ins("PUSHI",{"7"}),
+            ins("CALL",{"boom","1"}),ins("ADD"),ins("POP"),ins("ENDTRY"),ins("JMP",{"9"}),
+            ins("RET"),ins("PUSHI",{"0"}),ins("RET")},"Int");
+        differential(p,"caught",{},40,"throw across a live caller expression");
+        p.functions["repeat_catch"]=fn("repeat_catch",{ins("PUSHI",{"0"}),ins("STORE",{"0"}),
+            ins("LOAD",{"0"}),ins("PUSHI",{"50"}),ins("LT"),ins("JF",{"18"}),
+            ins("TRY",{"12"}),ins("PUSHI",{"1"}),ins("CALL",{"boom","1"}),
+            ins("POP"),ins("ENDTRY"),ins("JMP",{"13"}),ins("POP"),
+            ins("LOAD",{"0"}),ins("PUSHI",{"1"}),ins("ADD"),ins("STORE",{"0"}),
+            ins("JMP",{"2"}),ins("LOAD",{"0"}),ins("RET")},"Int",{},1);
+        auto repeated=reg::prepare(p,"repeat_catch");Limits unwind_limit;unwind_limit.frame_depth=2;unwind_limit.stack_items=3;
+        check(repeated.invoke({},unwind_limit).integer==50,"unwinding releases frame and live slot budgets");
+        p.functions["fatal"]=fn("fatal",{ins("TRY",{"8"}),ins("PUSHI",{"9223372036854775807"}),
+            ins("PUSHI",{"1"}),ins("ADD"),ins("POP"),ins("ENDTRY"),ins("PUSHI",{"0"}),ins("RET"),ins("RET")},"Int");
+        differential(p,"fatal",{},25,"fatal overflow cannot be caught");
+        differential(p,"boom",{integer(777)},15,"uncaught throw sanitization");
+        p.functions["nested_throw"]=fn("nested_throw",{ins("TRY",{"9"}),ins("TRY",{"5"}),
+            ins("PUSHI",{"42"}),ins("THROW"),ins("ENDTRY"),ins("THROW"),ins("ENDTRY"),
+            ins("PUSHI",{"0"}),ins("RET"),ins("RET")},"Int");
+        differential(p,"nested_throw",{},25,"nested handler rethrow");
+
         // A deterministic random arithmetic mix exercises explicit register
         // operands and trap-before-fuel behavior on Int64 boundaries.
         p.functions["mix"]=fn("mix",{

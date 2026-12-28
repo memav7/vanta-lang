@@ -22,6 +22,10 @@ fn mixed(x: Int, y: Float) -> Bool { return x > y; }
 fn main() { print("not register compatible"); }
 fn result() -> Int { return sum(100); }
 fn endless() { while true { } }
+fn boom(n:Int)->Int { throw n; }
+fn recover(n:Int)->Int { try { return 10+boom(n); } catch(code:Int){return code+1;} }
+fn protected(n:Int)->Int { try {return n+1;} catch(code:Int){return 23;} }
+fn final()->Int { try {return boom(3);} finally { return 19; } }
 """
 
 @unittest.skipUnless(LIB.is_file() and VM.is_file(), "build with make runtime embed")
@@ -56,6 +60,22 @@ class RegisterIntegration(unittest.TestCase):
             with self.assertRaises(EmbedError) as error:
                 p.invoke("endless", timeout_ms=1, limits=Limits(steps=100_000_000))
             self.assertEqual(error.exception.code, 7)
+
+    def test_guest_exceptions_and_fatal_traps(self):
+        with self.register("recover") as p:
+            self.assertEqual(p.invoke("recover", 50).value, 51)
+            self.assertEqual(p.invoke("recover", -1).value, 0)
+        with self.register("final") as p:
+            self.assertEqual(p.invoke("final").value, 19)
+        with self.register("protected") as p:
+            with self.assertRaises(EmbedError) as error:
+                p.invoke("protected", 2**63-1)
+            self.assertEqual(error.exception.code, 3)
+        with self.register("boom") as p:
+            with self.assertRaises(EmbedError) as error:
+                p.invoke("boom", 999)
+            self.assertEqual(error.exception.code, 3)
+            self.assertNotIn("999", str(error.exception))
 
     def test_fail_closed(self):
         with self.assertRaises(EmbedError) as error:

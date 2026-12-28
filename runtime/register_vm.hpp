@@ -1,7 +1,7 @@
 #pragma once
 // Experimental internal register IR: independently verify VBC, then map
 // every reachable instruction to fixed local and operand register slots.
-// No guest-supplied register IR, I/O, exceptions, collections or native calls.
+// No guest-supplied register IR, I/O, collections or native calls.
 #include "vvm.hpp"
 #include "numeric.hpp"
 #include "float_text.hpp"
@@ -76,7 +76,7 @@ template<class T> T parse(std::string_view s){
 }
 enum class Op : std::uint8_t {
     Invalid,PushInt,PushFloat,PushBool,PushUnit,Load,Store,Neg,Not,
-    Add,Sub,Mul,Div,Mod,Eq,Ne,Lt,Le,Gt,Ge,Jmp,Jf,Jt,Call,Ret,Pop,Dup
+    Add,Sub,Mul,Div,Mod,Eq,Ne,Lt,Le,Gt,Ge,Jmp,Jf,Jt,Call,Ret,Pop,Dup,Try,EndTry,Throw
 };
 inline Op decode(std::string_view op){
     if(op=="PUSHI")return Op::PushInt;
@@ -105,6 +105,9 @@ inline Op decode(std::string_view op){
     if(op=="RET")return Op::Ret;
     if(op=="POP")return Op::Pop;
     if(op=="DUP")return Op::Dup;
+    if(op=="TRY")return Op::Try;
+    if(op=="ENDTRY")return Op::EndTry;
+    if(op=="THROW")return Op::Throw;
     throw Error("register VM unsupported opcode: "+std::string(op));
 }
 inline bool binary(Op op){return op>=Op::Add&&op<=Op::Ge;}
@@ -235,7 +238,9 @@ class Prepared {
                     case Op::PushBool:ir.immediate=src.args[0]=="1";push=1;break;
                     case Op::PushUnit:push=1;break;
                     case Op::Load:push=1;break;
-                    case Op::Store:case Op::Pop:case Op::Ret:pop=1;break;
+                    case Op::Store:case Op::Pop:case Op::Ret:case Op::Throw:pop=1;break;
+                    case Op::Try:ir.target=detail::parse<std::uint32_t>(src.args[0]);break;
+                    case Op::EndTry:break;
                     case Op::Neg:case Op::Not:pop=1;push=1;break;
                     default:
                         if(detail::binary(ir.op)){pop=2;push=1;}
@@ -259,6 +264,14 @@ class Prepared {
                 if(ir.op==Op::Dup)ir.dst=detail::slot(fn.locals+h);
                 dst.max_height=std::max(dst.max_height,std::max(h,next));
                 if(ir.op==Op::Ret){detail::need(h==1,"register VM malformed return");continue;}
+                if(ir.op==Op::Throw)continue;
+                if(ir.op==Op::Try){
+                    detail::need(h==0,"invalid exception handler stack");
+                    // A guest throw unwinds to a clean operand file with one
+                    // Int code. The full verifier has checked handler CFG joins.
+                    enqueue(ir.target,1);
+                    dst.max_height=std::max(dst.max_height,std::size_t{1});
+                }
                 if(ir.op==Op::Jmp||ir.op==Op::Jf||ir.op==Op::Jt)enqueue(ir.target,next);
                 if(ir.op!=Op::Jmp)enqueue(pc+1,next);
             }
@@ -266,6 +279,7 @@ class Prepared {
         }
         return out;
     }
+    struct GuestThrow { std::int64_t code; };
     class Machine {
         const Prepared& p_;
         Limits limits_;
@@ -288,9 +302,8 @@ class Prepared {
         }
         void change_live(std::size_t before,std::size_t after){
             detail::need(before<=live_,"invalid register VM live operands");
-            live_-=before;
-            detail::need(after<=limits_.stack_items-live_,"operand stack limit exceeded");
-            live_+=after;
+            detail::need(after<=limits_.stack_items-(live_-before),"operand stack limit exceeded");
+            live_=live_-before+after;
         }
         Cell call(std::size_t id,const Cell* args,std::size_t argc){
             tick();const auto& fn=p_.functions_.at(id);
@@ -303,20 +316,27 @@ class Prepared {
             charge((fn.locals+fn.max_height)*sizeof(Cell));
             std::vector<Cell> regs(fn.locals+fn.max_height);
             for(std::size_t i=0;i<argc;++i)regs[i]=args[i];
-            std::size_t pc=0;
+            std::size_t pc=0,height=0;
+            struct FrameScope {
+                std::size_t& frames;std::size_t& live;const std::size_t& height;
+                ~FrameScope(){live-=height;--frames;}
+            } frame_scope{frames_,live_,height};
+            auto set_live=[&](std::size_t after){change_live(height,after);height=after;};
+            std::vector<std::size_t> handlers;
             while(pc<fn.code.size()){
+                try {
                 const auto& ir=fn.code[pc++];tick();
                 switch(ir.op){
                     case Op::PushInt:case Op::PushFloat:case Op::PushBool:case Op::PushUnit:case Op::Load:case Op::Dup:
-                        change_live(ir.before,ir.after);
+                        set_live(ir.after);
                         regs[ir.dst]=ir.op==Op::PushInt?Cell::integer(ir.immediate):
                             ir.op==Op::PushFloat?Cell{ir.immediate,Kind::Float}:
                             ir.op==Op::PushBool?Cell::boolean(ir.immediate!=0):
                             ir.op==Op::PushUnit?Cell::unit():regs[ir.lhs];
                         if(ir.op==Op::Load)detail::need(regs[ir.dst].type!=Kind::Unset,"uninitialized or invalid local");
                         break;
-                    case Op::Store:regs[ir.dst]=regs[ir.lhs];change_live(ir.before,ir.after);break;
-                    case Op::Pop:change_live(ir.before,ir.after);break;
+                    case Op::Store:regs[ir.dst]=regs[ir.lhs];set_live(ir.after);break;
+                    case Op::Pop:set_live(ir.after);break;
                     case Op::Neg:
                         if(regs[ir.lhs].type==Kind::Int)
                             regs[ir.dst]=Cell::integer(detail::arithmetic(Op::Sub,0,regs[ir.lhs].data));
@@ -327,11 +347,11 @@ class Prepared {
                         break;
                     case Op::Not:regs[ir.dst]=Cell::boolean(!regs[ir.lhs].as_bool());break;
                     case Op::Add:case Op::Sub:case Op::Mul:case Op::Div:case Op::Mod:
-                        change_live(ir.before,ir.after);
+                        set_live(ir.after);
                         regs[ir.dst]=detail::arithmetic(ir.op,regs[ir.lhs],regs[ir.rhs]);
                         break;
                     case Op::Eq:case Op::Ne:{
-                        change_live(ir.before,ir.after);
+                        set_live(ir.after);
                         // Stack VM charges both scalar printable checks and
                         // scalar equality separately from the EQ/NE opcode.
                         tick();tick();tick();
@@ -345,7 +365,7 @@ class Prepared {
                         regs[ir.dst]=Cell::boolean(ir.op==Op::Eq?equal:!equal);break;
                     }
                     case Op::Lt:case Op::Le:case Op::Gt:case Op::Ge:{
-                        change_live(ir.before,ir.after);
+                        set_live(ir.after);
                         auto a=regs[ir.lhs],b=regs[ir.rhs];
                         detail::need(a.numeric()&&b.numeric(),"expected comparable values");
                         auto c=detail::compare_numeric(a,b);
@@ -353,25 +373,44 @@ class Prepared {
                     }
                     case Op::Jmp:pc=ir.target;break;
                     case Op::Jf:case Op::Jt:{
-                        change_live(ir.before,ir.after);
+                        set_live(ir.after);
                         if(regs[ir.lhs].as_bool()==(ir.op==Op::Jt))pc=ir.target;
                         break;
                     }
                     case Op::Call:{
                         checkpoint();
-                        change_live(ir.before,ir.before-ir.argc);
+                        set_live(ir.before-ir.argc);
                         // The caller register file is fixed and suspended:
                         // contiguous operand slots stay valid through calls.
                         const auto result=call(ir.target,ir.argc?regs.data()+ir.lhs:nullptr,ir.argc);
-                        change_live(ir.before-ir.argc,ir.after);regs[ir.dst]=result;
+                        set_live(ir.after);regs[ir.dst]=result;
                         checkpoint();break;
                     }
+                    case Op::Try:{
+                        detail::need(height==0&&handlers.size()<32,"invalid exception handler stack");
+                        if(handlers.size()==handlers.capacity()){
+                            auto n=std::min<std::size_t>(32,std::max<std::size_t>(1,handlers.capacity()*2));
+                            charge(n*sizeof(std::size_t));handlers.reserve(n);
+                        }
+                        handlers.push_back(ir.target);break;
+                    }
+                    case Op::EndTry:
+                        detail::need(height==0&&!handlers.empty(),"invalid ENDTRY");handlers.pop_back();break;
+                    case Op::Throw:{
+                        auto code=regs[ir.lhs].as_int();set_live(ir.after);throw GuestThrow{code};
+                    }
                     case Op::Ret:{
-                        change_live(ir.before,0);const auto result=regs[ir.lhs];tick();
+                        set_live(0);const auto result=regs[ir.lhs];tick();
                         detail::need(result.type==fn.result,"function result type mismatch");
-                        --frames_;return result;
+                        return result;
                     }
                     default:throw Error("invalid register VM instruction");
+                }
+                } catch(const GuestThrow& guest){
+                    if(handlers.empty())throw;
+                    pc=handlers.back();handlers.pop_back();
+                    set_live(0);checkpoint();set_live(1);
+                    regs[fn.locals]=Cell::integer(guest.code);
                 }
             }
             throw Error("function ended without RET");
@@ -406,6 +445,7 @@ public:
     HostValue invoke(const std::vector<HostValue>& args,const Limits& limits={})const{
         detail::need(!functions_.empty(),"invalid prepared register VM program");
         try{return Machine(*this,limits).run(args);}
+        catch(const GuestThrow&){throw Error("uncaught guest exception");}
         catch(const std::bad_alloc&){throw Error("runtime allocation failed");}
         catch(const std::length_error&){throw Error("runtime size limit exceeded");}
     }
