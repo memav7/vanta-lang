@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from itertools import product
+from hashlib import sha256
 from . import lang as l
 from .record_native import TYPE as RECORD_TYPE
 
@@ -62,6 +63,15 @@ MAX_STRUCTURED_TYPES = 160
 # Explicit type categories; bounded monomorphization still checks all selected cases.
 CONSTRAINTS = {"Scalar": SCALARS, "Numeric": ("Int","Float"),
                "Ordered": ("Int","Float","String"), "Equatable": SCALARS}
+
+def specialized_identifier(kind,name,args):
+    # Preserve short scalar and nominal names for stable artifacts. Deeply
+    # nested nominal/list arguments must not exceed the VBC identifier cap.
+    encoded="_".join(t if t in SCALARS else "X"+t.encode("utf-8").hex() for t in args)
+    candidate=f"{PREFIX}{kind}_{name}_{encoded}"
+    if len(candidate)<=128:return candidate
+    digest=sha256(repr((kind,name,tuple(args))).encode("utf-8")).hexdigest()
+    return f"{PREFIX}{kind}_H{digest}"
 
 def type_arguments(t,base):
     if not t.startswith(base+"[") or not t.endswith("]"): return None
@@ -198,7 +208,7 @@ class Parser(l.Parser):
     def constraint_declaration(self):
         self.i+=1
         name=self.need("id")
-        if name.value in self.domains or name.value in self.records or name.value in self.enums or len(self.domains)>=MAX_DECLS:
+        if name.value in self.domains or name.value in self.records or name.value in self.enums or name.value in self.record_templates or name.value in self.enum_templates or len(self.domains)>=MAX_DECLS:
             raise l.ParseError("duplicate or excessive constraint declarations")
         self.need("=");self.need("[")
         members=[self.type_name()]
@@ -206,13 +216,24 @@ class Parser(l.Parser):
             if len(members)>=8:raise l.ParseError("constraint member limit exceeded")
             members.append(self.type_name())
         self.need("]");self.need(";")
+        # Domains may include concrete instantiations of earlier nominal
+        # templates. Normalize them to the same bounded identifier as lowering.
+        def concrete(t,depth=0):
+            if depth>16:raise l.TypeError("constraint type nesting exceeds limit")
+            inner=l._inner(t)
+            if inner is not None:return "List["+concrete(inner,depth+1)+"]"
+            if t in SCALARS or t in self.records or t in self.enums:return t
+            for base,(params,bounds,_) in {**self.record_templates,**self.enum_templates}.items():
+                args=type_arguments(t,base)
+                if args is not None:
+                    args=tuple(concrete(a,depth+1) for a in args)
+                    if len(args)!=len(params) or any(a not in b for a,b in zip(args,bounds)):
+                        raise l.TypeError(f"invalid constrained type arguments for {base}")
+                    return specialized_identifier("enum" if base in self.enum_templates else "record",base,args)
+            raise l.TypeError(f"constraint member {t} must be a scalar or previously declared nominal type, or a list thereof")
+        members=tuple(concrete(t) for t in members)
         if len(set(members))!=len(members):raise l.ParseError("duplicate constraint member")
-        for t in members:
-            leaf=t
-            while l._inner(leaf) is not None:leaf=l._inner(leaf)
-            if leaf not in SCALARS and leaf not in self.records and leaf not in self.enums:
-                raise l.TypeError(f"constraint member {t} must be a scalar or previously declared nominal type, or a list thereof")
-        self.domains[name.value]=tuple(members)
+        self.domains[name.value]=members
 
     def declaration(self):
         kind = self.cur.kind
@@ -315,12 +336,8 @@ class Parser(l.Parser):
         if record_count+len(self.records)+len(self.enums)>MAX_STRUCTURED_TYPES:
             raise l.TypeError("generic nominal specialization limit exceeded")
         nodes=0
-        def encoded(args):
-            # Preserve existing scalar specialization names. Hex encodes all
-            # non-scalars without punctuation or ambiguous underscore joins.
-            return "_".join(t if t in SCALARS else "X"+t.encode("utf-8").hex() for t in args)
         def record_name(f,args):
-            return PREFIX+("enum_" if f in self.enum_templates else "record_")+f+"_"+encoded(args)
+            return specialized_identifier("enum" if f in self.enum_templates else "record",f,args)
         def charge(chosen):
             nonlocal nodes
             if chosen:
@@ -369,7 +386,7 @@ class Parser(l.Parser):
                     return resolved
             return t
         def specialize_name(f,args):
-            return PREFIX+"generic_"+f+"_"+encoded(args)
+            return specialized_identifier("generic",f,args)
         inference_checks=0
         guess_checks=0
         specialized_results={}
