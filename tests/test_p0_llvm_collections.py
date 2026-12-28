@@ -232,7 +232,7 @@ class LLVMCollectionTests(unittest.TestCase):
 
     def test_unsupported_boundary_and_operations(self):
         for source in (
-            'fn hot(n:Int)->Int{return len(["unsupported"]);}',
+            'fn hot(n:Int)->Int{let x=untrusted("unsupported");return n;}',
         ):
             with self.subTest(source=source), self.assertRaises(CompileError):
                 emit_ir(source+" fn main(){}", "hot")

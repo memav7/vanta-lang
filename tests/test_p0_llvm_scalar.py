@@ -25,10 +25,10 @@ class LLVMScalarTests(unittest.TestCase):
         self.assertEqual(emit_ir(SRC,"hot"),emit_ir(SRC,"hot"))
         self.assertIn("llvm.sadd.with.overflow",emit_ir(SRC,"hot"))
         for source in (
-            'fn hot(a:Int)->Int{return len(["unsupported"]);} fn main(){}',
+            'fn hot(a:Int)->Int{let x=untrusted("unsupported");return a;} fn main(){}',
             "fn hot(a:Int)->Int{print(a);return a;} fn main(){}",
             "fn hot(a:String)->Int{return 1;} fn main(){}",
-            'fn callee(a:Int)->Int {return len(["unsupported"]);} fn hot(a:Int)->Int{return callee(a);} fn main(){}',
+            'fn callee(a:Int)->Int {let x=untrusted("unsupported");return a;} fn hot(a:Int)->Int{return callee(a);} fn main(){}',
         ):
             with self.subTest(source=source),self.assertRaises(CompileError):emit_ir(source,"hot")
 

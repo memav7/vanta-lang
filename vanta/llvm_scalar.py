@@ -26,7 +26,7 @@ MAX_FLOW_VISITS=1_000_000
 MAX_LIST_ITEMS=100_000
 MAX_ARENA_CELLS=1_048_576  # 8 MiB cumulative native immutable storage per invocation
 RECORD_TYPE="RecordValue"
-RECORD_TAGS={"Int":1,"Bool":2,"Float":3,"Record":4}
+RECORD_TAGS={"Int":1,"Bool":2,"Float":3,"Record":4,"String":5}
 RECORD_NATIVE={"__v8_recEmpty":((),RECORD_TYPE), "__v8_collectionFail":(("Int",),"List[Int]")}
 for _field in RECORD_TAGS:
     _actual=RECORD_TYPE if _field=="Record" else _field
@@ -75,7 +75,11 @@ def _supported_type(t, *, boundary=False):
     depth=0
     while _inner_list(t) is not None:
         depth+=1;t=_inner_list(t)
-    return depth<=16 and (t in TYPES or (not boundary and t==RECORD_TYPE))
+    return depth<=16 and (t in TYPES or (not boundary and t in (RECORD_TYPE,"String")))
+
+def _printable_type(t):
+    while _inner_list(t) is not None:t=_inner_list(t)
+    return t in TYPES or t=="String"
 
 def _compatible_type(actual,expected):
     if actual==expected:return True
@@ -106,8 +110,8 @@ def _flow(fn,functions):
         def pop():
             need(vals,"stack underflow")
             return vals.pop()
-        if op in ("PUSHI","PUSHB","PUSHF","PUSHU"):
-            vals.append({"PUSHI":"Int","PUSHB":"Bool","PUSHF":"Float","PUSHU":"Unit"}[op])
+        if op in ("PUSHI","PUSHB","PUSHF","PUSHU","PUSHS"):
+            vals.append({"PUSHI":"Int","PUSHB":"Bool","PUSHF":"Float","PUSHU":"Unit","PUSHS":"String"}[op])
         elif op in ("LOAD","STORE"):
             j=int(args[0]);need(0<=j<len(slots),"local slot limit")
             if op=="LOAD":
@@ -127,7 +131,7 @@ def _flow(fn,functions):
                 elem=_merge_collection_types(elem,inner)
             vals.append("List["+elem+"]")
         elif op=="LEN":
-            need(_inner_list(pop()) is not None,"len requires a native list")
+            t=pop();need(t=="String" or _inner_list(t) is not None,"len requires a native list or string")
             vals.append("Int")
         elif op=="INDEX":
             need(pop()=="Int","index requires Int")
@@ -142,15 +146,18 @@ def _flow(fn,functions):
         elif op=="NOT":
             need(pop()=="Bool","Boolean negation");vals.append("Bool")
         elif op in (*ARITH,"MOD","DIV"):
-            b,a=pop(),pop();need(a in NUMERIC and b in NUMERIC,"numeric operands")
-            need(op!="MOD" or a==b=="Int","integer modulo operands")
-            vals.append("Float" if op=="DIV" or "Float" in (a,b) else "Int")
+            b,a=pop(),pop()
+            if op=="ADD" and a==b=="String":vals.append("String")
+            else:
+                need(a in NUMERIC and b in NUMERIC,"numeric operands")
+                need(op!="MOD" or a==b=="Int","integer modulo operands")
+                vals.append("Float" if op=="DIV" or "Float" in (a,b) else "Int")
         elif op in CMP:
             b,a=pop(),pop()
             if op in ("EQ","NE") and _inner_list(a) is not None and _inner_list(b) is not None:
                 merged=_merge_collection_types(a,b)
-                need(_supported_type(_concrete_empty(merged),boundary=True),"non-printable collection comparison")
-            else:need((a in NUMERIC and b in NUMERIC) or op in ("EQ","NE") and a==b and a in TYPES,"comparison types")
+                need(_printable_type(_concrete_empty(merged)),"non-printable collection comparison")
+            else:need((a in NUMERIC and b in NUMERIC) or a==b=="String" or op in ("EQ","NE") and a==b and a in TYPES,"comparison types")
             vals.append("Bool")
         elif op in ("JF","JT"):need(pop()=="Bool","Boolean branch")
         elif op=="JMP":pass
@@ -309,7 +316,7 @@ def _emit_argument_charges(params):
                f'  store i64 {p}left, ptr %remaining']
     return ir
 
-def _emit_function(fn,states,peak,ids,inline,uses_arena):
+def _emit_function(fn,states,peak,ids,inline,uses_arena,literals):
     argc=len(fn.params)
     arena_params=', ptr %arena, ptr %used' if uses_arena else ''
     ir=[f'define internal i32 @vanta_guest{ids[fn.name]}(ptr %remaining, i32 %depth, i32 %stackbase, ptr %out'+arena_params+''.join(f', i64 %arg{i}' for i in range(argc))+')'+(' alwaysinline' if inline else '')+' {',
@@ -336,7 +343,7 @@ def _emit_function(fn,states,peak,ids,inline,uses_arena):
             ir.extend((f'  {p}stackok = icmp ult i32 %stackbase, {MAX_LIVE_STACK-h}',
                        f'  br i1 {p}stackok, label %{tag}_push, label %stack_limit',
                        f'{tag}_push:'))
-        if op in ("PUSHI","PUSHB","PUSHF","PUSHU","LOAD","DUP") or (op=="LIST" and int(args[0])==0):check_push()
+        if op in ("PUSHI","PUSHB","PUSHF","PUSHU","PUSHS","LOAD","DUP") or (op=="LIST" and int(args[0])==0):check_push()
         def load(slot,key):
             v=p+key;ir.append(f'  {v} = load i64, ptr %s{slot}');return v
         def store(slot,v):ir.append(f'  store i64 {v}, ptr %s{slot}')
@@ -355,6 +362,12 @@ def _emit_function(fn,states,peak,ids,inline,uses_arena):
         if op in ("PUSHI","PUSHB"):store(h,args[0])
         elif op=="PUSHF":store(h,_bits(float(args[0])))
         elif op=="PUSHU":store(h,0)
+        elif op=="PUSHS":
+            symbol=literals[args[0]]
+            ir += [f'  {p}status = call i32 @vanta_string_concat(ptr %arena, ptr %used, i64 ptrtoint (ptr @{symbol} to i64), i64 ptrtoint (ptr @vanta_empty_string to i64), ptr %callout)',
+                   f'  {p}ok = icmp eq i32 {p}status, 0',f'  br i1 {p}ok, label %{tag}_string_ok, label %{tag}_string_error',
+                   f'{tag}_string_error:',f'  ret i32 {p}status',f'{tag}_string_ok:',f'  {p}result = load i64, ptr %callout']
+            store(h,p+'result')
         elif op=="LOAD":
             ir.append(f'  {p}x = load i64, ptr %l{int(args[0])}');store(h,p+'x')
         elif op=="STORE":
@@ -442,7 +455,17 @@ def _emit_function(fn,states,peak,ids,inline,uses_arena):
             a=load(h-1,'a')
             ir += [f'  {p}list = inttoptr i64 {a} to ptr',
                    f'  {p}length = load i64, ptr {p}list']
-            store(h-1,p+'length')
+            if stack[-1]=="String":
+                ir += [f'  {p}morefuel = load i64, ptr %remaining',
+                       f'  {p}cost = lshr i64 {p}length, 6',
+                       f'  {p}fuelok = icmp uge i64 {p}morefuel, {p}cost',
+                       f'  br i1 {p}fuelok, label %{tag}_len, label %exhausted',
+                       f'{tag}_len:',f'  {p}moreleft = sub i64 {p}morefuel, {p}cost',
+                       f'  store i64 {p}moreleft, ptr %remaining',
+                       f'  {p}cpptr = getelementptr i64, ptr {p}list, i64 1',
+                       f'  {p}cp = load i64, ptr {p}cpptr']
+                store(h-1,p+'cp')
+            else:store(h-1,p+'length')
         elif op=="INDEX":
             a,b=load(h-2,'a'),load(h-1,'b')
             # Unsigned comparison rejects negative indices as well.
@@ -460,6 +483,12 @@ def _emit_function(fn,states,peak,ids,inline,uses_arena):
             b=load(h-1,'b')
             ir.append(f'  {p}result = xor i64 {b}, -9223372036854775808')
             store(h-1,p+'result')
+        elif op=="ADD" and stack[-2:]==("String","String"):
+            a,b=load(h-2,'a'),load(h-1,'b')
+            ir += [f'  {p}status = call i32 @vanta_string_concat(ptr %arena, ptr %used, i64 {a}, i64 {b}, ptr %callout)',
+                   f'  {p}ok = icmp eq i32 {p}status, 0',f'  br i1 {p}ok, label %{tag}_string_ok, label %{tag}_string_error',
+                   f'{tag}_string_error:',f'  ret i32 {p}status',f'{tag}_string_ok:',f'  {p}result = load i64, ptr %callout']
+            store(h-2,p+'result')
         elif op in ARITH or op=="NEG":
             a,b=(load(h-2,'a'),load(h-1,'b')) if op!="NEG" else ("0",load(h-1,'b'))
             if op!="NEG" and "Float" in stack[-2:]:
@@ -515,11 +544,17 @@ def _emit_function(fn,states,peak,ids,inline,uses_arena):
                        f'{tag}_eq:',
                        f'  {p}eqleft = sub i64 {p}eqfuel, {p}totalcost',
                        f'  store i64 {p}eqleft, ptr %remaining',
-                       f'  {p}eqstatus = call i32 @vanta_equal_{_type_id(typ)}(ptr %remaining, i64 {a}, i64 {b})',
+                       f'  {p}eqstatus = call i32 @vanta_equal_{_equal_key(typ)}(ptr %remaining, i64 {a}, i64 {b})',
                        f'  {p}eqtrap = icmp eq i32 {p}eqstatus, 2',
                        f'  br i1 {p}eqtrap, label %exhausted, label %{tag}_eqdone',
                        f'{tag}_eqdone:',
                        f'  {p}cmp = icmp eq i32 {p}eqstatus, {1 if op=="EQ" else 0}']
+            elif x==y=="String":
+                ir += [f'  {p}status = call i32 @vanta_string_cmp(ptr %remaining, i64 {a}, i64 {b}, ptr %callout)',
+                       f'  {p}ok = icmp eq i32 {p}status, 0',
+                       f'  br i1 {p}ok, label %{tag}_string_cmp, label %exhausted',
+                       f'{tag}_string_cmp:',f'  {p}order = load i32, ptr %callout',
+                       f'  {p}cmp = icmp {CMP[op]} i32 {p}order, 0']
             elif x==y=="Float":
                 fa=as_float(a,x,'fa');fb=as_float(b,y,'fb')
                 fcmp={"EQ":"oeq","NE":"one","LT":"olt","LE":"ole","GT":"ogt","GE":"oge"}[op]
@@ -712,6 +747,94 @@ mismatch:
   ret i32 15
 }"""
 
+# Strings are trusted UTF-8 bytes with cached Unicode-scalar count. Literal
+# globals are compiler-validated; every evaluated string uses arena storage.
+# Concatenation of complete UTF-8 sequences preserves validity and code count.
+_STRING_IR="""@vanta_empty_string = private constant [2 x i64] [i64 0, i64 0], align 8
+
+declare i32 @memcmp(ptr, ptr, i64)
+
+define internal i32 @vanta_string_concat(ptr %arena, ptr %used, i64 %a, i64 %b, ptr %out) {
+entry:
+  %x = inttoptr i64 %a to ptr
+  %y = inttoptr i64 %b to ptr
+  %xn = load i64, ptr %x
+  %yn = load i64, ptr %y
+  %n = add i64 %xn, %yn
+  %limit = icmp ule i64 %n, 1000000
+  br i1 %limit, label %alloc, label %string_limit
+alloc:
+  %rounded = add i64 %n, 7
+  %payloadcells = lshr i64 %rounded, 3
+  %cells = add i64 %payloadcells, 2
+  %offset = load i64, ptr %used
+  %next = add i64 %offset, %cells
+  %ok = icmp ule i64 %next, 1048576
+  br i1 %ok, label %copy, label %memory
+copy:
+  store i64 %next, ptr %used
+  %dest = getelementptr i64, ptr %arena, i64 %offset
+  store i64 %n, ptr %dest
+  %xcpaddr = getelementptr i64, ptr %x, i64 1
+  %ycpaddr = getelementptr i64, ptr %y, i64 1
+  %xcp = load i64, ptr %xcpaddr
+  %ycp = load i64, ptr %ycpaddr
+  %cp = add i64 %xcp, %ycp
+  %cpaddr = getelementptr i64, ptr %dest, i64 1
+  store i64 %cp, ptr %cpaddr
+  %xbyte = getelementptr i64, ptr %x, i64 2
+  %ybyte = getelementptr i64, ptr %y, i64 2
+  %destbyte = getelementptr i64, ptr %dest, i64 2
+  %desttail = getelementptr i8, ptr %destbyte, i64 %xn
+  call void @llvm.memcpy.p0.p0.i64(ptr %destbyte, ptr %xbyte, i64 %xn, i1 false)
+  call void @llvm.memcpy.p0.p0.i64(ptr %desttail, ptr %ybyte, i64 %yn, i1 false)
+  %result = ptrtoint ptr %dest to i64
+  store i64 %result, ptr %out
+  ret i32 0
+string_limit:
+  ret i32 16
+memory:
+  ret i32 9
+}
+
+define internal i32 @vanta_string_cmp(ptr %remaining, i64 %a, i64 %b, ptr %out) {
+entry:
+  %x = inttoptr i64 %a to ptr
+  %y = inttoptr i64 %b to ptr
+  %xn = load i64, ptr %x
+  %yn = load i64, ptr %y
+  %shorter = icmp ult i64 %xn, %yn
+  %n = select i1 %shorter, i64 %xn, i64 %yn
+  %cost = lshr i64 %n, 6
+  %fuel = load i64, ptr %remaining
+  %ok = icmp uge i64 %fuel, %cost
+  br i1 %ok, label %compare, label %exhausted
+compare:
+  %left = sub i64 %fuel, %cost
+  store i64 %left, ptr %remaining
+  %xbyte = getelementptr i64, ptr %x, i64 2
+  %ybyte = getelementptr i64, ptr %y, i64 2
+  %memcmp = call i32 @memcmp(ptr %xbyte, ptr %ybyte, i64 %n)
+  %same = icmp eq i32 %memcmp, 0
+  %longer = icmp ugt i64 %xn, %yn
+  %notshort = select i1 %longer, i32 1, i32 0
+  %lenorder = select i1 %shorter, i32 -1, i32 %notshort
+  %order = select i1 %same, i32 %lenorder, i32 %memcmp
+  store i32 %order, ptr %out
+  ret i32 0
+exhausted:
+  ret i32 2
+}"""
+
+def _string_literal(symbol,hexbytes):
+    try:
+        data=bytes.fromhex(hexbytes) if hexbytes!="-" else b""
+        text=data.decode("utf-8",errors="strict")
+    except ValueError as exc:raise CompileError("LLVM invalid UTF-8 string literal") from exc
+    if len(data)>1_000_000:raise CompileError("LLVM string byte limit exceeded")
+    encoded=''.join('\\'+f'{b:02X}' for b in data)
+    return f'@{symbol} = private constant {{ i64, i64, [{len(data)} x i8] }} {{ i64 {len(data)}, i64 {len(text)}, [{len(data)} x i8] c"{encoded}" }}, align 8'
+
 # Collection entry ABI uses bounded, pointer-free i64 cells. A scalar consumes
 # one cell; a list consumes a length cell followed by recursively encoded
 # elements. Only trusted native pointers to the input/output buffers cross the
@@ -775,14 +898,25 @@ def _concrete_empty(t):
     if inner is not None:return "List["+_concrete_empty(inner)+"]"
     return "Int" if t=="?" else t
 
+def _equal_key(t):
+    depth=0;leaf=t
+    while _inner_list(leaf) is not None:leaf=_inner_list(leaf);depth+=1
+    return "string_"+str(depth) if leaf=="String" else str(_type_id(t))
+
 def _emit_equal(t):
-    key=_type_id(t);inner=_inner_list(t)
+    key=_equal_key(t);inner=_inner_list(t)
     ir=[f'define internal i32 @vanta_equal_{key}(ptr %remaining, i64 %a, i64 %b) {{',
         'entry:','  %fuel = load i64, ptr %remaining','  %has = icmp ugt i64 %fuel, 0',
         '  br i1 %has, label %check, label %exhausted','check:',
         '  %left = sub i64 %fuel, 1','  store i64 %left, ptr %remaining']
     if inner is None:
-        if t=="Float":ir+=['  %x = bitcast i64 %a to double','  %y = bitcast i64 %b to double',
+        if t=="String":
+            ir+=['  %out = alloca i32',
+                 '  %status = call i32 @vanta_string_cmp(ptr %remaining, i64 %a, i64 %b, ptr %out)',
+                 '  %ok = icmp eq i32 %status, 0',
+                 '  br i1 %ok, label %string_eq, label %exhausted',
+                 'string_eq:', '  %order = load i32, ptr %out','  %eq = icmp eq i32 %order, 0']
+        elif t=="Float":ir+=['  %x = bitcast i64 %a to double','  %y = bitcast i64 %b to double',
                            '  %eq = fcmp oeq double %x, %y']
         else:ir+=['  %eq = icmp eq i64 %a, %b']
         return ir+['  %result = zext i1 %eq to i32','  ret i32 %result','exhausted:','  ret i32 2','}']
@@ -794,7 +928,7 @@ def _emit_equal(t):
                '  %more = icmp ult i64 %i, %nx','  br i1 %more, label %item, label %equal','item:',
                '  %px = getelementptr i64, ptr %datax, i64 %i','  %py = getelementptr i64, ptr %datay, i64 %i',
                '  %ex = load i64, ptr %px','  %ey = load i64, ptr %py',
-               f'  %status = call i32 @vanta_equal_{_type_id(inner)}(ptr %remaining, i64 %ex, i64 %ey)',
+               f'  %status = call i32 @vanta_equal_{_equal_key(inner)}(ptr %remaining, i64 %ex, i64 %ey)',
                '  %match = icmp eq i32 %status, 1','  br i1 %match, label %advance, label %stop',
                'advance:','  %next = add i64 %i, 1','  br label %loop','stop:','  ret i32 %status',
                'different:','  ret i32 0','equal:','  ret i32 1','exhausted:','  ret i32 2','}']
@@ -928,22 +1062,26 @@ def emit_ir(source,function):
     collection_abi=any(_inner_list(t) is not None for t in (*entry.params,entry.result))
     reachable=[functions[n].code[pc] for n,(states,_,_) in analysis.items() for pc in states]
     uses_records=any(op[0]=='CALL' and op[1] in RECORD_NATIVE for op in reachable)
-    uses_arena=collection_abi or uses_records or any(op[0] in ('LIST','LISTFLAT') for op in reachable)
+    literals={key:f"vanta_literal_{i}" for i,key in enumerate(sorted({op[1] for op in reachable if op[0]=="PUSHS"}))}
+    uses_strings=bool(literals) or any("String" in t for n,(states,_,_) in analysis.items()
+        for st,loc,_ in states.values() for t in (*st,*loc) if t is not None)
+    uses_arena=collection_abi or uses_records or uses_strings or any(op[0] in ('LIST','LISTFLAT') for op in reachable)
     ir=['; Checked scalar LLVM native lowering',
         *(f'declare {{ i64, i1 }} @llvm.{op}.with.overflow.i64(i64, i64)' for op in ARITH.values()),
         'declare i64 @llvm.ctlz.i64(i64, i1 immarg)',
         'declare i64 @llvm.fptosi.sat.i64.f64(double)',_RATIO_IR,_MIXCMP_IR]
     if uses_arena:ir += ['declare ptr @malloc(i64)', 'declare void @free(ptr)', 'declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)']
     if uses_records:ir.append(_RECORD_IR)
+    if uses_strings:ir.extend([_STRING_IR,*(_string_literal(symbol,key) for key,symbol in literals.items())])
     equal_types=set()
     for name,(states,_,_) in analysis.items():
         for pc,(stack,_,_) in states.items():
             if functions[name].code[pc][0] in ("EQ","NE") and _inner_list(stack[-1]) is not None:
                 t=_concrete_empty(_merge_collection_types(*stack[-2:]))
                 while t is not None:equal_types.add(t);t=_inner_list(t)
-    for t in sorted(equal_types,key=_type_id):ir.extend(_emit_equal(t))
+    for t in sorted(equal_types,key=_equal_key):ir.extend(_emit_equal(t))
     for name,(states,peak,calls) in analysis.items():
-        ir.extend(_emit_function(functions[name],states,peak,ids,len(analysis)==1 and not calls,uses_arena))
+        ir.extend(_emit_function(functions[name],states,peak,ids,len(analysis)==1 and not calls,uses_arena,literals))
     # Preserve the existing machine ABI: i64 cells. Float cells are raw
     # binary64 bits; Bool cells are 0/1; Unit is 0. Metadata is exported for
     # the host wrapper. Validate raw foreign input before invoking the guest.
@@ -1138,7 +1276,7 @@ class Kernel:
                                 6:"call depth limit exceeded",7:"operand stack limit exceeded",8:"uncaught guest exception",
                                 9:"native list allocation budget exceeded",10:"list index out of bounds",
                                 11:"collection length limit exceeded",12:"collection output cell limit exceeded",
-                                13:"record bounds exceeded",14:"record field index out of bounds",15:"record field type mismatch",
+                                13:"record bounds exceeded",14:"record field index out of bounds",15:"record field type mismatch",16:"string byte limit exceeded",
                                 20:"invalid collection",21:"map requires key/value pairs",22:"map contains duplicate key",
                                 23:"map entry count limit",24:"set contains duplicate value",25:"set entry count limit",
                                 26:"sorted collection keys must be strictly increasing",27:"sorted map key/value length mismatch",

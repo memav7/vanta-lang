@@ -138,7 +138,7 @@ class LLVMRecordTests(unittest.TestCase):
             'record R{x:Int} fn hot(r:R)->Int{return r.x;}',
             'record R{x:Int} fn hot(n:Int)->List[R]{return [R(n)];}',
             'fn hot(n:Int)->Fn[Int]{let f:Fn[Int]=fn()->Int capture(n:Int){return n;};return f;}',
-            'record R{x:String} fn hot(n:Int)->Int{let r=R("x");return n;}',
+            'record R{x:String} fn hot(n:Int)->String{let r=R("x");return r.x;}',
         ):
             with self.subTest(src=src),self.assertRaises(CompileError):
                 emit_ir(src+" fn main(){}","hot")

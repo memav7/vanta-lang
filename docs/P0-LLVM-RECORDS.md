@@ -1,7 +1,7 @@
 # Direct LLVM immutable records and closure values
 
 The trusted Linux x86-64 LLVM compiler now lowers the compiler-private
-numeric/Boolean/record primitives used by nominal records, generic enums,
+numeric/Boolean/string/record primitives used by nominal records, generic enums,
 finite options/results, sorted maps/sets and first-class closures. It does
 not expose raw record access in the source language or introduce a new host
 ABI for opaque values.
@@ -29,7 +29,7 @@ immutable record operations. For the supported syntax see
 ## Native invariants
 
 - Record nodes store length, depth and explicitly tagged immutable fields.
-  Primitive fields support Int, Bool and Float; nested records are references
+  Primitive fields support Int, Bool, Float and trusted UTF-8 String; nested records are references
   to previously built immutable nodes. Each dynamic access checks both the
   field index and its exact encoded type. No raw guest pointers are accepted
   from host arguments or returned to the host.
@@ -42,14 +42,20 @@ immutable record operations. For the supported syntax see
 - Domain, bounds, allocation, and field-type errors remain fatal traps.
   They cannot be caught as guest exceptions. The arena is freed on return or
   failure, and trusted native host code cannot access its internal handles.
-- Numeric, Boolean and nested record capture snapshots and compiler-lowered
+- Numeric, Boolean, trusted string and nested record capture snapshots and compiler-lowered
   closure dispatch graphs are supported. Native calls not in this limited
   allowlist remain compile-time errors.
 
 The external scalar and primitive-collection ABI is unchanged; records,
 closure values, lists of records, strings, untrusted data and arbitrary
-native capability calls remain unsupported across that ABI. Internal strings
-(including string fields and captures) remain unsupported in this build.
+native capability calls remain unsupported across that ABI. Internal trusted string literals, bounded concatenation, code-point length,
+lexicographic comparison, equality (including nested lists), record fields
+and closure captures are supported. The 1,000,000 UTF-8 byte per-value cap
+and shared 8 MiB invocation arena are checked. Length counts Unicode scalar
+values, not bytes or grapheme clusters; content comparison charges the same
+length-dependent fuel as the stack VM. No untrusted or opaque conversion is
+provided; UTF-8 validity is derived only from compiler-validated literals
+and preserved by concatenation.
 Exact cumulative allocation accounting between LLVM, the stack VM and the
 register VM is still not unified.
 

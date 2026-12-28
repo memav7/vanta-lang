@@ -78,7 +78,7 @@ trailing cells, noncanonical Bool, NaN/Inf), output capacity, arena exhaustion,
 zero-argument list results, 100,000-item input, Float signed zero, nested
 collections, trapping and repeated invocation cleanup, and exact VM fuel
 boundaries for a nested chunked literal and deep equality. No arbitrary record/closure ABI,
-string/opaque values, cancellation, general native VM parity or new platform
+string/opaque host values, cancellation, general native VM parity or new platform
 qualification is claimed.
 
 ```sh
