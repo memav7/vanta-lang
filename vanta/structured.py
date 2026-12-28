@@ -371,19 +371,51 @@ class Parser(l.Parser):
         def specialize_name(f,args):
             return PREFIX+"generic_"+f+"_"+encoded(args)
         inference_checks=0
+        guess_checks=0
+        specialized_results={}
         def guess(e,env):
+            nonlocal guess_checks
             if e is None:return None
+            if self.templates:
+                guess_checks+=1
+                if guess_checks>MAX_SPECIALIZED_NODES:raise l.TypeError("generic inference expression limit exceeded")
             if e.kind=="literal":return {int:"Int",bool:"Bool",float:"Float",str:"String"}.get(type(e.value))
             if e.kind=="name":return env.get(e.value)
             if e.kind=="list" and e.children:
                 kinds={guess(c,env) for c in e.children}
                 if len(kinds)==1 and None not in kinds:return f"List[{next(iter(kinds))}]"
+            if e.kind=="index":
+                container=guess(e.children[0],env)
+                return l._inner(container) if container else None
+            if e.kind in ("field","variant_call"):
+                base=e.children[0]
+                if base.kind=="name" and base.value in self.enums and base.value not in env:
+                    return base.value if e.value in self.enums[base.value] else None
+                if e.kind=="field":
+                    actual=guess(base,env)
+                    if actual in self.records:return dict(self.records[actual]).get(e.value)
+            if e.kind=="unary":
+                actual=guess(e.children[0],env)
+                if e.value in ("!","not"):return "Bool" if actual=="Bool" else None
+                return actual if actual in ("Int","Float") else None
+            if e.kind=="binary":
+                a,b=(guess(c,env) for c in e.children)
+                op=e.value
+                if op in ("==","!=","<","<=",">",">=","and","or","&&","||"):return "Bool" if a and b else None
+                if a==b=="String" and op=="+":return "String"
+                if a in ("Int","Float") and b in ("Int","Float"):
+                    if op=="%":return "Int" if a==b=="Int" else None
+                    return "Float" if op=="/" or "Float" in (a,b) else "Int"
             if e.kind=="call":
-                if e.value in env:return None
+                if e.value in env:
+                    sig=fn_signature(env[e.value]) if env[e.value] else None
+                    return sig[1] if sig else None
                 if e.value in self.records:return e.value
                 if e.value in funcs:return typ(funcs[e.value].result,{})
+                if e.value in specialized_results:return specialized_results[e.value]
+                if e.value=="len":return "Int"
             return None
-        def ex(e,chosen,env):
+        def ex(e,chosen,env,expected=None):
             nonlocal inference_checks
             if e is None:return None
             charge(chosen)
@@ -397,7 +429,9 @@ class Parser(l.Parser):
                     inference_checks+=1
                     if inference_checks>MAX_SPECIALIZED_NODES:raise l.TypeError("generic inference limit exceeded")
                     chosen_args=dict(zip(params,args))
-                    if len(known)==len(fn.params) and all(a is None or a==typ(t,chosen_args) for a,(_,t) in zip(known,fn.params)):
+                    if (len(known)==len(fn.params)
+                            and all(a is None or a==typ(t,chosen_args) for a,(_,t) in zip(known,fn.params))
+                            and (expected is None or expected==typ(fn.result,chosen_args))):
                         candidates.append(args)
                 if len(candidates)!=1:
                     raise l.TypeError(f"{e.token.location()}: generic inference requires a unique constrained type; provide explicit arguments")
@@ -422,37 +456,45 @@ class Parser(l.Parser):
                     raise l.TypeError(f"{e.token.location()}: expected declared generic function instantiated with matching constrained scalar type arguments")
                 else:k,val="call",specialize_name(f,args)
             return replace(e,kind=k,value=val,children=children)
-        def block(ss,chosen,outer):
+        def block(ss,chosen,outer,result):
             env=dict(outer)
             out=[]
             for s in ss:
                 charge(chosen)
                 val=s.value
                 body_env=dict(env);alt_env=dict(env)
-                expr=ex(s.expr,chosen,env)
                 if s.kind in ("let","var"):
                     val=(val[0],typ(val[1],chosen))
+                expected=val[1] if s.kind in ("let","var") else result if s.kind=="return" else None
+                expr=ex(s.expr,chosen,env,expected)
+                child_result=result
+                if s.kind in ("let","var"):
                     env[val[0]]=val[1] or guess(expr,env)
                 elif s.kind=="closure":
                     name,params,result,captures,first_class=val
                     val=(name,tuple((n,typ(t,chosen)) for n,t in params),
                          typ(result,chosen),tuple((n,typ(t,chosen)) for n,t in captures),first_class)
                     body_env=dict((*val[1],*val[3]))
-                    env[name]=None
+                    child_result=val[2]
+                    env[name]=fn_type(tuple(t for _,t in val[1]),val[2])
                 elif s.kind=="match":
                     actual=guess(expr,env)
-                    val=tuple((typ(enum,chosen),tag,b,block(body,chosen,{**env,**({b:self.enum_payloads.get((actual,tag))} if b else {})}),tok) for enum,tag,b,body,tok in val)
+                    val=tuple((typ(enum,chosen),tag,b,block(body,chosen,{**env,**({b:self.enum_payloads.get((actual,tag))} if b else {})},result),tok) for enum,tag,b,body,tok in val)
                 elif s.kind=="for":
                     collection=guess(expr,env)
                     body_env[val]=l._inner(collection) if collection else None
                 elif s.kind=="try":
                     alt_env[val]="Int"
-                out.append(replace(s,value=val,expr=expr,body=block(s.body,chosen,body_env),alternate=block(s.alternate,chosen,alt_env)))
+                elif s.kind=="async_scope":
+                    # Result is bound after scope body/join, not inside it.
+                    env[val]="List[Int]"
+                out.append(replace(s,value=val,expr=expr,body=block(s.body,chosen,body_env,child_result),alternate=block(s.alternate,chosen,alt_env,result)))
             return tuple(out)
         def one(fn,chosen):
             n=specialize_name(fn.name,tuple(chosen.values())) if chosen else fn.name
             params=tuple((k,typ(t,chosen)) for k,t in fn.params)
-            return replace(fn,name=n,params=params,result=typ(fn.result,chosen),body=block(fn.body,chosen,dict(params)))
+            result=typ(fn.result,chosen)
+            return replace(fn,name=n,params=params,result=result,body=block(fn.body,chosen,dict(params),result))
         # Instantiate every permitted record layout, even if never used.
         # Layout validation subsequently rejects cycles and unsupported fields.
         for name,(params,bounds,fields) in self.record_templates.items():
@@ -472,6 +514,9 @@ class Parser(l.Parser):
             self.records[name]=tuple((n,typ(t,{})) for n,t in fields)
         for key,value in list(self.enum_payloads.items()):
             self.enum_payloads[key]=typ(value,{})
+        for name,(params,fn) in self.templates.items():
+            for args in product(*self.constraints[name]):
+                specialized_results[specialize_name(name,args)]=typ(fn.result,dict(zip(params,args)))
         out={n:one(fn,{}) for n,fn in funcs.items()}
         for name,(params,fn) in self.templates.items():
             for args in product(*self.constraints[name]):
@@ -572,8 +617,8 @@ class Parser(l.Parser):
                               for enum,tag,b,body,tok in val)
                 body=block(s.body,env,(s.value,) if s.kind=="for" else (),inside)
                 alt=block(s.alternate,env,(s.value,) if s.kind=="try" else (),inside)
-                if s.kind in ("let","var"):
-                    n,_=val
+                if s.kind in ("let","var","async_scope"):
+                    n=val if s.kind=="async_scope" else val[0]
                     if n in local:
                         err(s.token,f"duplicate declaration {n}")
                     local.add(n)
