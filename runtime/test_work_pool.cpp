@@ -21,6 +21,7 @@ int main(){
     vd::WorkPool pool(4);
     std::atomic<unsigned> count{0};std::vector<std::thread> callers;
     for(int i=0;i<4;++i)callers.emplace_back([&]{for(int j=0;j<20;++j)pool.run(50,[&](auto){++count;});});
-    for(auto& t:callers)t.join();assert(count==4000);
+    for(auto& t:callers)t.join();
+    assert(count==4000);
     std::cout<<"bounded reusable worker pool checks passed\n";
 }

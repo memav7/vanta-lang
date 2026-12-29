@@ -34,6 +34,10 @@ jobs:
       - run: bash ci/sanitize.sh
         env:
           CXX: ${{ matrix.compiler }}
+      - name: AOT generated code builds with -Werror
+        run: bash ci/aot-werror.sh
+        env:
+          CXX: ${{ matrix.compiler }}
   verifier-fuzz:
     runs-on: ubuntu-24.04
     steps:
@@ -62,7 +66,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y zlib1g-dev libzstd-dev
       - name: macOS dependencies
         if: runner.os == 'macOS'
-        run: brew install zstd openssl@3
+        run: brew install zstd
       - name: Build and self-test developer preview bundle
         run: bash ci/devpreview.sh
       - name: Name artifact

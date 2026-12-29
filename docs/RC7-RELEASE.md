@@ -90,8 +90,27 @@ assigned. Only those jobs were re-run, without changes. No new runtime
 performance or independent security certification is asserted.
 
 The CI evidence above was collected on `52b1dde`, which reported version
-1.0.0. The rc7 commit changes only version strings, bundle names and
-documentation, and it must pass public CI on its own exact commit.
+1.0.0. The rc7 commit `7aa5c0c`, which changes only version strings, bundle
+names, documentation and benchmark results, then passed all 12 jobs on its own
+exact commit in run 52364735970 (attempt 2; the macOS ARM developer preview
+job was again cancelled before getting a runner and was re-run unchanged).
+
+## Fixes after the rc7 preview commit
+
+- `runtime/aot.hpp`: two signed/unsigned comparisons (`packPages` and
+  `zstdDecompress` limits) no longer warn, so AOT builds with `-Werror` work.
+  `runtime/immutable_list.hpp` builds a list literal directly in its shared
+  storage, which avoids a GCC false-positive `-Wfree-nonheap-object` warning.
+  Behavior is unchanged.
+- AOT-generated functions mark their parameters `[[maybe_unused]]`, so a
+  Vanta function that ignores a parameter compiles cleanly with `-Wextra`.
+- CI: the sanitizer jobs compile the generated C++ for every example with
+  `-Wall -Wextra -Wpedantic -Werror` on GCC and Clang (`ci/aot-werror.sh`).
+  The developer preview job no longer installs OpenSSL on macOS; the bundle
+  only needs zstd.
+- The 1.0 scope is frozen and the full reserved name list is recorded for
+  maintainer sign-off in GA-SIGNOFF.md, checked against the compiler by
+  `tests/test_reserved_names.py`.
 
 This is a release candidate, not a declaration of independent security
 certification. The final 1.0.0 commit must pass public CI and artifact

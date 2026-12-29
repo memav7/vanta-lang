@@ -7,9 +7,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ "$(uname -s)" == Darwin ]] && command -v brew >/dev/null; then
-  zstd="$(brew --prefix zstd)"; openssl="$(brew --prefix openssl@3)"
-  export CPPFLAGS="${CPPFLAGS:-} -I$zstd/include -I$openssl/include"
-  export LDFLAGS="${LDFLAGS:-} -L$zstd/lib -L$openssl/lib"
+  zstd="$(brew --prefix zstd)"
+  export CPPFLAGS="${CPPFLAGS:-} -I$zstd/include"
+  export LDFLAGS="${LDFLAGS:-} -L$zstd/lib"
 fi
 make runtime embed
 

@@ -214,7 +214,7 @@ class Lower:
         for f in self.funcs.values():
             self.scopes=[];self.checker.scopes=[];self.scopes_in();self.checker.result=f.result
             pars=[]
-            for name,t in f.params:pars.append(param_type(t)+" "+self.bind(name,t,False))
+            for name,t in f.params:pars.append("[[maybe_unused]] "+param_type(t)+" "+self.bind(name,t,False))
             self.emit(f"{ct(f.result)} vf_{f.name}("+",".join(pars)+") {");self.level+=1
             self.emit("va::Frame frame;")
             for s in f.body:self.statement(s)

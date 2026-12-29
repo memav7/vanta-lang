@@ -164,7 +164,7 @@ inline vd::Packed packInts(const L&xs){bound(xs);tick(xs.size());return vd::pack
 inline I packedSumWhere(const vd::Packed&k,const vd::Packed&v,I lo,I hi){tick(k.count*2);return vd::columnarFilterSum(k,v,lo,hi).sum;}
 #ifdef VANTA_WITH_ZSTD
 inline vd::Bytes zstdCompress(const vd::Bytes&b,I level){need(level>=1&&level<=9,"zstd level");tick(1+b.size/64);return vd::zstdCompress(b,static_cast<int>(level));}
-inline vd::Bytes zstdDecompress(const vd::Bytes&b,I cap){need(cap>=0&&cap<=vd::MaxBytes,"zstd output policy");tick(1+b.size/64+static_cast<std::uint64_t>(cap)/64);return vd::zstdDecompress(b,cap);}
+inline vd::Bytes zstdDecompress(const vd::Bytes&b,I cap){need(cap>=0&&cap<=static_cast<I>(vd::MaxBytes),"zstd output policy");tick(1+b.size/64+static_cast<std::uint64_t>(cap)/64);return vd::zstdDecompress(b,cap);}
 #endif
 inline I packedVectorSum(const vd::Packed&p){tick(p.count);return vd::packedVectorSum(p);}
 inline I packedVectorSumSquares(const vd::Packed&p){tick(p.count*2);return vd::packedVectorSumSquares(p);}
@@ -185,7 +185,7 @@ inline I roundToInt(double x){return float_to_int(x,vn::Round::Nearest);}
 inline I packedSum(const vd::Packed&p){return va::packedVectorSum(p);}
 inline I packedSumSquares(const vd::Packed&p){return va::packedVectorSumSquares(p);}
 inline vd::PagedPacked packPages(const vd::Packed&p,I page,I cache,I level){
-    need(page>=4096&&page<=1024*1024&&cache>=0&&cache<=vd::MaxBytes&&level>=0&&level<=9,"page policy limit");
+    need(page>=4096&&page<=1024*1024&&cache>=0&&cache<=static_cast<I>(vd::MaxBytes)&&level>=0&&level<=9,"page policy limit");
     tick(1+p.payload.size/64);return vd::PagedPacked(p,static_cast<std::size_t>(page),static_cast<std::size_t>(cache),static_cast<int>(level));
 }
 inline I pagedCount(const vd::PagedPacked&p){return static_cast<I>(p.count());}

@@ -13,7 +13,7 @@ class L {
     std::shared_ptr<const V> owner_;
 public:
     L() noexcept = default;
-    L(std::initializer_list<I> xs):L(V(xs)){}
+    L(std::initializer_list<I> xs):owner_(xs.size()==0?nullptr:std::make_shared<const V>(xs)){}
     explicit L(V xs):owner_(xs.empty()?nullptr:std::make_shared<const V>(std::move(xs))){}
     const V& values() const noexcept {
         static const V empty;
