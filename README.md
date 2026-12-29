@@ -14,6 +14,21 @@ remain in the Python host library. The native VVM deliberately exposes only
 a small set of approved computational operations; it does not run arbitrary
 Python host capabilities or perform remote network/database/file I/O.
 
+## Road to 1.0 GA
+
+[![Verify Vanta](https://github.com/memav7/vanta-lang/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/memav7/vanta-lang/actions/workflows/verify.yml)
+[![GA gates](https://img.shields.io/github/milestones/progress/memav7/vanta-lang/1?label=GA%20gates)](https://github.com/memav7/vanta-lang/milestone/1)
+
+Progress is tracked in [issue #1: 1.0 GA release gates](https://github.com/memav7/vanta-lang/issues/1), with evidence in [GA-RELEASE-CHECKLIST.md](docs/GA-RELEASE-CHECKLIST.md).
+
+| Status | Gates |
+|---|---|
+| Passing (reverify on the tag) | Linux and macOS x86-64 regression in CI, macOS arm64 by maintainer-run local tests; optional BSON/DuckDB drivers |
+| Done in code, needs sign-off | Bytecode compatibility, language usability, bounded scope, public release |
+| In progress | Signed developer-preview bundles, tag-to-release supply chain |
+| Needs outside review or hardware | Independent security and isolation review, outside docs review, controlled benchmark, live DB/network vendor tests |
+| Final | Maintainer GA sign-off |
+
 ## Start here
 
 - **[Developer preview](docs/DEVELOPER-PREVIEW.md)**: a prebuilt, self-tested bundle for Linux and macOS. `make dev-preview` builds one locally.

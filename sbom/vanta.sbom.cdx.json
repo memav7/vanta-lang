@@ -6,7 +6,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "c1231fcd0e976494f1d18fe93fdce16e0c6bdc43e98807bd58392d360d14dd10"
+          "content": "c58cc36ab75d265dcc257ad69e935f97bbca27521e15926d024d85abaa834ae4"
         }
       ],
       "name": ".github/workflows/verify.yml",
@@ -39,7 +39,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "45ca37270c724aaf5e9902624721b16ef888f047d4dd03aa50a6b6eb64b5aa9b"
+          "content": "b505b01d447581a2d4725cd2708ed2edc08eb7ea3424831d31e4018607a5b4f5"
         }
       ],
       "name": "README.md",
@@ -732,7 +732,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "447d83c5adbdff2fef7226747a74d786bb54702d9b8f56df3a700628f21143bb"
+          "content": "11fc6c2e50dbc04c808ed68ec491b61414f6d097dfca7c69a538bfa9acc3dccc"
         }
       ],
       "name": "docs/DEVELOPER-PREVIEW.md",
@@ -765,7 +765,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "982db30b48735ced527d0a2ee38ada7a0bef9135bbad7c14766ba2b57d19e62e"
+          "content": "1e9f6723221bcd281955232026382845bc1886c9d1b24b8a7642e7cb409e4d30"
         }
       ],
       "name": "docs/GA-PROMOTION.md",
@@ -776,7 +776,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "3bbdcb7ef476eed34f4a3aa280ad4404f16784952205aa342473cd52149ec7dc"
+          "content": "09bb402fc4f4a17d75d97b2c9b59917c6f07a6b11eed28a704683c8d10fdd40e"
         }
       ],
       "name": "docs/GA-RELEASE-CHECKLIST.md",
