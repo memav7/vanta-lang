@@ -7,7 +7,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+        # macOS arm64 (macos-15) is verified locally by a maintainer while
+        # GitHub's runners for it often stall; see docs/GA-RELEASE-CHECKLIST.md.
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -57,7 +59,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+        # macOS arm64 (macos-15) is verified locally by a maintainer while
+        # GitHub's runners for it often stall; see docs/GA-RELEASE-CHECKLIST.md.
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

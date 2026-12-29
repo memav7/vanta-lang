@@ -31,7 +31,9 @@ self-test against the extracted copy.
 The same code, labelled `1.0.0-devpreview` before the rc7 rename, built and
 self-tested on all four platforms in commit `52b1dde`
 ([run 52331129718](https://github.com/memav7/vanta-lang/actions/runs/52331129718)).
-The rc7 bundles come from the CI run on the rc7 commit.
+The rc7 bundles come from the CI run on the rc7 commit. From `391f2ca` onwards
+CI builds the Linux and macOS x86-64 bundles; the macOS arm64 bundle is built
+locally with `make dev-preview`.
 
 ## Requirements
 

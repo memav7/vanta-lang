@@ -12,7 +12,8 @@ From the 1.0.0-rc7 developer preview until `v1.0.0` is tagged:
 - Only release-blocker fixes, documentation, tests, CI and release tooling
   change. No new language features, natives, opcodes or bytecode changes.
 - A fix that changes the VM, verifier, AOT runtime or C ABI needs a new green
-  run on all 12 CI jobs and, after the independent security review starts, a
+  run on all CI jobs (10 since macOS arm64 left CI), a local macOS arm64 run
+  and, after the independent security review starts, a
   note to the reviewer.
 - Anything else goes to a post-1.0 list.
 
@@ -48,3 +49,4 @@ Records and enums can't use these names: `Map`, `Option`, `Result`, `Set`,
 | Scope freeze as above | Pending | | |
 | Reserved function and type names as above | Pending | | |
 | Known 1.0 limitations in LANGUAGE.md | Pending | | |
+| macOS arm64 evidence from maintainer-run local tests instead of public CI (see GA-RELEASE-CHECKLIST.md) | Pending | | |

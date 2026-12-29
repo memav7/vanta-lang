@@ -108,6 +108,13 @@ job was again cancelled before getting a runner and was re-run unchanged).
   `-Wall -Wextra -Wpedantic -Werror` on GCC and Clang (`ci/aot-werror.sh`).
   The developer preview job no longer installs OpenSSL on macOS; the bundle
   only needs zstd.
+- CI: the macOS steps no longer let Homebrew upgrade the runner's
+  preinstalled packages. Homebrew has no Intel macOS bottles, so upgrades
+  compiled them from source; the macOS Intel jobs drop from about 50 to about
+  10 minutes.
+- CI: macOS arm64 was removed from the verify and developer preview matrices
+  at maintainer request, because GitHub's runners for it often stalled. It is
+  now verified locally on Apple Silicon; see GA-RELEASE-CHECKLIST.md.
 - The 1.0 scope is frozen and the full reserved name list is recorded for
   maintainer sign-off in GA-SIGNOFF.md, checked against the compiler by
   `tests/test_reserved_names.py`.
