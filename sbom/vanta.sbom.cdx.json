@@ -6,7 +6,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "c58cc36ab75d265dcc257ad69e935f97bbca27521e15926d024d85abaa834ae4"
+          "content": "7a61201603d7941ab460689cd2c4b720a7f0fe0126c648c84ef23d9722c31f93"
         }
       ],
       "name": ".github/workflows/verify.yml",
@@ -644,7 +644,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "2f7e4deb48522a7cacbfcba1955fc7728d89ddf6fdc6e689aa51ee1bdf726d36"
+          "content": "d5e5b83e52c2618dc188ec4ee1a1090921b50f2d37ce32e7ff94117489a27655"
         }
       ],
       "name": "ci/fuzz.sh",
@@ -776,7 +776,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "dbff7c28d308b391da2d0c61d92aee9179b469a68b83b48280bac65aa4e83cf3"
+          "content": "a4d9792e594553ecf25f888c0a3fd652cc4d35c6bee9e09a9d4a7228e62b66d6"
         }
       ],
       "name": "docs/GA-RELEASE-CHECKLIST.md",
@@ -919,7 +919,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "5630cb7734d3b38163ce4bd653b1c189a68e4a34606438665456f44d075356f9"
+          "content": "e58ce9df79003a1188a0230c2a0baaa0469f1940024e31249ecd084c19f215a3"
         }
       ],
       "name": "docs/SECURITY-REVIEW.md",
@@ -1649,6 +1649,28 @@
         }
       ],
       "name": "runtime/float_text.hpp",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/fuzz_decoders.cpp",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5e3e93685b301c0f7214023b541af0f7118d193026965ff487aac534130dc71e"
+        }
+      ],
+      "name": "runtime/fuzz_decoders.cpp",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:runtime/fuzz_execute.cpp",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c14d47c18dc7c32b7587025a5059fe2d3da601aea397a638f6c407d79eb8b432"
+        }
+      ],
+      "name": "runtime/fuzz_execute.cpp",
       "type": "file"
     },
     {

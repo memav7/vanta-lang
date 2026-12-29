@@ -109,7 +109,7 @@ All of this ran on the baseline commit in CI run 52601532543 unless noted.
 |---|---|---|
 | 217 Python tests and native suites, including verifier, execution, memory, SIMD, sandbox and TLS tests | `bash ci/verify.sh` | Linux x86-64, Linux ARM64, macOS x86-64 in CI; macOS arm64 by maintainer-run local tests (see GA-RELEASE-CHECKLIST.md) |
 | ASan and UBSan on GCC and Clang for verifier, execution, memory, SIMD and packed kernels | `CXX=clang++ bash ci/sanitize.sh` | 64 VM execution checks include conversion edge cases |
-| libFuzzer on the verifier, 100,000 runs per CI run | `VANTA_FUZZ_RUNS=100000 bash ci/fuzz.sh` | Seeded from `tests/fuzz_corpus/` and the RC2 golden bytecode |
+| libFuzzer with ASan and UBSan on three targets, 100,000 runs each per CI run: the verifier (`runtime/fuzz_verify.cpp`), VM execution of bytecode that passes the verifier (`runtime/fuzz_execute.cpp`) and the native decoders with re-encoding checks (`runtime/fuzz_decoders.cpp`) | `VANTA_FUZZ_RUNS=100000 bash ci/fuzz.sh` | The execution and decoder targets were added after the baseline commit, on the same `main` line. Execution is seeded with every example compiled to bytecode. Before review, a longer local run found no crashes: about 774,000 executed programs in 4 minutes and 4.3 million decoder inputs in 3 minutes |
 | Strict isolation denial tests | `make native-tests`, `python3 -m unittest tests.test_v10_isolation` | Linux x86-64 and ARM64 |
 | AOT runtime headers and generated code compile with `-Werror` on GCC and Clang | `bash ci/aot-werror.sh` | Compiler warnings only; not a security test |
 | Source archive and CI bundles attested with Sigstore build provenance | `gh attestation verify FILE --repo memav7/vanta-lang` | Release trust: RELEASE-TRUST.md |
@@ -133,13 +133,15 @@ edited by hand to build malicious artifacts (format in VBC-SPEC.md).
 The maintainers already know about these. The review should judge whether
 each one blocks 1.0.
 
-1. **No fuzzing of VM execution.** The libFuzzer target covers loading and
-   verification only. Programs that pass verification are exercised by unit
-   tests, sanitizers and randomized conversion tests, not by a coverage-guided
-   execution fuzzer.
-2. **Native decoders are not fuzzed directly.** gzip, zstd, packed (VPK1),
-   columnar (VCL1) and paged data decoders are reached only through unit
-   tests.
+1. **Fuzzing is short and recent.** VM execution and the native decoders
+   have been fuzzed only since this package was written, for minutes rather
+   than days. The execution fuzzer mutates text bytecode, so most inputs fail
+   verification; a structure-aware bytecode generator would reach deeper.
+   Native threads (`parallelSquares`, `packedParallelDot`) are fuzzed but
+   not under ThreadSanitizer.
+2. **The paged data decoder is not fuzzed directly.** gzip, zstd, packed
+   (VPK1), column batch (VCL1), UTF-8, ASCII, Latin-1 and hex decoders are;
+   paged pages are reached only through unit tests and VM execution.
 3. **Bytecode is unauthenticated.** Anyone who can supply bytecode bypasses
    source-only rules, such as immutable bindings and secret-name heuristics.
    The VM must still contain them.
