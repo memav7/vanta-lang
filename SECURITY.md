@@ -20,4 +20,5 @@ limits. Separate operator-controlled credentials and capabilities from guest
 source. Treat untrusted bytecode, input and external dependency advisories as
 untrusted; verify artifact provenance and signed advisory inputs independently.
 
-See docs/GA-RELEASE-CHECKLIST.md for pending acceptance gates.
+See docs/GA-RELEASE-CHECKLIST.md for pending acceptance gates and
+docs/SECURITY-REVIEW.md for the independent security review package.

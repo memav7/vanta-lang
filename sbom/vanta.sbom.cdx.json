@@ -50,7 +50,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "39d588e5e32bed84f2101095516a11deaaa8a32da63e613683ee4b12d3b1e34f"
+          "content": "ea8212cd13349e215a066ef527c7981bc9221609bf5cb73cd858e69a59055503"
         }
       ],
       "name": "SECURITY.md",
@@ -765,7 +765,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "1e9f6723221bcd281955232026382845bc1886c9d1b24b8a7642e7cb409e4d30"
+          "content": "d4102f5f1c9ec5e92fd515a17bb4bd83dccc49692cbc2e0e81af468a12d75ca7"
         }
       ],
       "name": "docs/GA-PROMOTION.md",
@@ -776,7 +776,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "09bb402fc4f4a17d75d97b2c9b59917c6f07a6b11eed28a704683c8d10fdd40e"
+          "content": "dbff7c28d308b391da2d0c61d92aee9179b469a68b83b48280bac65aa4e83cf3"
         }
       ],
       "name": "docs/GA-RELEASE-CHECKLIST.md",
@@ -912,6 +912,17 @@
         }
       ],
       "name": "docs/RUNTIME-BENCHMARK.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/SECURITY-REVIEW.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5630cb7734d3b38163ce4bd653b1c189a68e4a34606438665456f44d075356f9"
+        }
+      ],
+      "name": "docs/SECURITY-REVIEW.md",
       "type": "file"
     },
     {
