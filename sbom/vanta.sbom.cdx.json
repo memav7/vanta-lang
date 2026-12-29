@@ -622,7 +622,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "87203470a0d4e4d010d5bb652564bbe63f5d0b7b44a6759c40600aa54da6a31a"
+          "content": "752e35d2d061c2164f6a8d450df63d28bc474761f3869e60a9fb7eaa8376b48e"
         }
       ],
       "name": "ci/aot-werror.sh",
