@@ -111,7 +111,7 @@ class NoSQLRegistry:
                     installed = importlib.util.find_spec(module) is not None
                 except (ImportError, ModuleNotFoundError, ValueError):
                     installed = False
-                integration = "optional driver; live integration not verified"
+                integration = "live TLS integration tested (tests/test_live_databases.py)"
             output.append(DriverStatus(name,module or "(host)",installed,"typed capability",False,integration))
         return tuple(output)
 

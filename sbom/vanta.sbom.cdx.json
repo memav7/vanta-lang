@@ -6,7 +6,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "7a61201603d7941ab460689cd2c4b720a7f0fe0126c648c84ef23d9722c31f93"
+          "content": "eb1476aa3b026d7478742dc8c3d83fd442d8b923d7bed84c089b6a586b2e0179"
         }
       ],
       "name": ".github/workflows/verify.yml",
@@ -651,6 +651,17 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:ci/live-db.sh",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4085f8a64d3413aa101b6ef3b5506d38ea2458ab80891248c59c3c5e70be4c69"
+        }
+      ],
+      "name": "ci/live-db.sh",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:ci/sanitize.sh",
       "hashes": [
         {
@@ -776,7 +787,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "0242b61bb5ecd217370d571e5dd008f728c1c1a8a7d7804f24336031255b3043"
+          "content": "06b03c84b150b94e16877ce2f9cc6ecf2f8b40ab782c6a35a407217c3d27da00"
         }
       ],
       "name": "docs/GA-RELEASE-CHECKLIST.md",
@@ -886,7 +897,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "54344b9fedf1b21e27629b478d40b2240060af630f5cb8a9009f1ab4e10f1aef"
+          "content": "f535e57fba77b5df205247951561839827ce0488149b49d9edf86998ed4e221d"
         }
       ],
       "name": "docs/RC7-RELEASE.md",
@@ -919,7 +930,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "4cc68c25acf155457d6d8bfb6bc47e126363b40f34d576d3c1d3f07da5889660"
+          "content": "ca8aeccbfd1809cd8d7fb789a7104efd8544f4cea59c49e0816b3177bb6fbf11"
         }
       ],
       "name": "docs/SECURITY-REVIEW.md",
@@ -2173,7 +2184,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "12b9b2331825565522662a9e2c6b5360bf1c9c98413ae96d5979445b89f255d7"
+          "content": "c43ae34f79c7cff1d9c404a1b2a6e04f1281d821597f9f3decc4ac6f61bc04ee"
         }
       ],
       "name": "tests/test_database_v7.py",
@@ -2232,6 +2243,17 @@
         }
       ],
       "name": "tests/test_lang.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:tests/test_live_databases.py",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "31921b7ef580f403d1dca893ea6f18e73b10e38140dca3937b89ade758490e3b"
+        }
+      ],
+      "name": "tests/test_live_databases.py",
       "type": "file"
     },
     {
@@ -2569,7 +2591,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "6286c2fad5374005e6db9c780d43f9ede0b244748c82bfb045183b76a4aec1cd"
+          "content": "80ce5950d0678dfa2bdb50e95e5e1d3e07d3782da3b865debdaac625717e49f4"
         }
       ],
       "name": "vanta/database.py",
@@ -2624,7 +2646,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "7943762497453bbe5aa8f406401965a520fa366121eedcb69189f17b9388107f"
+          "content": "858da28f5d6be50a34b59cec10435656872eedb77cd0bb71d0f64a5633b5b57c"
         }
       ],
       "name": "vanta/nosql.py",

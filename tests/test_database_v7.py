@@ -209,14 +209,43 @@ class FakeDriverContract(unittest.TestCase):
         self.assertNotIn(marker,str(exc.exception))
         self.assertEqual(events[-3:],[("cursor_close",),("rollback",),("close",)])
 
+    def test_mysql_passes_only_the_verifying_tls_context(self):
+        # PyMySQL replaces a supplied SSL context when ssl_verify_cert or
+        # ssl_verify_identity is also given, dropping the profile's CA file.
+        # Found by tests/test_live_databases.py against a private CA.
+        import ssl
+        from types import SimpleNamespace
+        from vanta import database
+        calls = []
+        class Cursor:
+            def execute(self, sql): calls.append(("execute", sql))
+            def close(self): pass
+        class Conn:
+            def cursor(self): return Cursor()
+            def close(self): pass
+        fake = SimpleNamespace(connect=lambda **kw: calls.append(("connect", kw)) or Conn())
+        profile = ConnectionProfile("m","mysql","app","db.example",credential="ref")
+        with patch("vanta.database.importlib.import_module", return_value=fake):
+            database._mysql(profile, {"user":"u","password":"p"}, False)
+        kwargs = calls[0][1]
+        self.assertNotIn("ssl_verify_cert", kwargs)
+        self.assertNotIn("ssl_verify_identity", kwargs)
+        self.assertNotIn("ssl_ca", kwargs)
+        self.assertIsInstance(kwargs["ssl"], ssl.SSLContext)
+        self.assertTrue(kwargs["ssl"].check_hostname)
+        self.assertEqual(kwargs["ssl"].verify_mode, ssl.CERT_REQUIRED)
+        self.assertIn(("execute","SET SESSION TRANSACTION READ ONLY"), calls)
+
     def test_optional_driver_status_and_missing_module(self):
         registry = DatabaseRegistry(lambda ref: {"user":"operator","password":"test_dummy"})
         status={d.name:d for d in registry.driver_status()}
         self.assertTrue(status["sqlite"].installed)
         self.assertIn("verified local",status["sqlite"].integration)
-        for name in ("postgresql","mysql","mariadb","starrocks","sqlserver","oracle","clickhouse","databricks","duckdb"):
+        for name in ("starrocks","sqlserver","oracle","clickhouse","databricks","duckdb"):
             self.assertIn(name,status)
             self.assertIn("not verified",status[name].integration)
+        for name in ("postgresql","postgres","mysql","mariadb"):
+            self.assertIn("live TLS integration tested",status[name].integration)
         registry.add_profile(ConnectionProfile("remote","postgresql","app","db.example",credential="named"))
         registry.register_read("remote","read","SELECT amount FROM ledger", (), (("amount",int),))
         with patch("vanta.database.importlib.util.find_spec",return_value=None):

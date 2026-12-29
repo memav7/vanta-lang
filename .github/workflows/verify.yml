@@ -55,6 +55,25 @@ jobs:
         env:
           VANTA_FUZZ_RUNS: 100000
           VANTA_FUZZ_SECONDS: 300
+  live-databases:
+    # Real PostgreSQL, MySQL, MariaDB, MongoDB and Redis servers in Docker, each
+    # requiring TLS with a CA generated for the run (ci/live-db.sh).
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'  # strict X.509 verification
+      - run: python -m pip install '.[db-postgres,db-mysql,db-mongodb,db-redis]'
+      - run: bash ci/live-db.sh start
+      - name: Live vendor integration tests
+        run: |
+          . runtime/build/live-db/env.sh
+          python -m unittest tests.test_live_databases -v
+      - if: always()
+        run: bash ci/live-db.sh stop
   dev-preview:
     if: github.event_name != 'pull_request'
     needs: [verify]
@@ -148,7 +167,7 @@ jobs:
     # Runs only for a pushed v* tag, after every gate above passed on that exact
     # commit. It creates a DRAFT release; a maintainer reviews and publishes it.
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [verify, sanitizer, verifier-fuzz, dev-preview, attested-source]
+    needs: [verify, sanitizer, verifier-fuzz, live-databases, dev-preview, attested-source]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

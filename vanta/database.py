@@ -269,11 +269,13 @@ def _mysql(p: ConnectionProfile, secret: Mapping[str,str], writable: bool) -> An
     tls = ssl.create_default_context(cafile=p.ca_file)
     tls.check_hostname = True
     tls.verify_mode = ssl.CERT_REQUIRED
+    # Pass only the verifying context. PyMySQL's ssl_verify_cert and
+    # ssl_verify_identity arguments replace a supplied context with one built
+    # from ssl_ca, which would silently drop the profile's CA file.
     conn = m.connect(host=p.host, port=p.port or (9030 if p.driver == "starrocks" else 3306),
                      database=p.database, user=secret["user"], password=secret["password"],
                      connect_timeout=p.connect_timeout, read_timeout=p.statement_timeout,
-                     write_timeout=p.statement_timeout, autocommit=False, ssl=tls,
-                     ssl_verify_cert=True, ssl_verify_identity=True)
+                     write_timeout=p.statement_timeout, autocommit=False, ssl=tls)
     try:
         # StarRocks has a SQL dialect of its own; read-only deployment role is
         # required there, not an unverified MySQL transaction-mode statement.
@@ -368,8 +370,11 @@ def _databricks(p: ConnectionProfile, secret: Mapping[str,str], writable: bool) 
 
 
 def _providers() -> dict[str, _Provider]:
-    postgres = _Provider("psycopg", "format", _postgres, _postgres_cursor, True, default_port=5432)
-    mysql = _Provider("pymysql", "format", _mysql, _mysql_cursor, True, default_port=3306)
+    live = "live TLS integration tested (tests/test_live_databases.py)"
+    postgres = _Provider("psycopg", "format", _postgres, _postgres_cursor, True,
+                         integration=live, default_port=5432)
+    mysql = _Provider("pymysql", "format", _mysql, _mysql_cursor, True,
+                      integration=live, default_port=3306)
     return {
         "sqlite": _Provider("sqlite3", "qmark", _sqlite, _default_cursor, True, True, (),
                             "verified local SQLite integration"),

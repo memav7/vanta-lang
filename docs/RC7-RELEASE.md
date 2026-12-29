@@ -135,6 +135,24 @@ job was again cancelled before getting a runner and was re-run unchanged).
     paged-data buffers moved to the heap. `runtime/test_execute.cpp` runs a
     deep program on 64, 96 and 128 KiB threads.
 
+## Live database vendor tests
+
+A new CI job, `live-databases`, starts the vendors' official Docker images
+for PostgreSQL 17, MySQL 8.4, MariaDB 11.4, MongoDB 8.0 and Redis 7.4 on the
+runner, each requiring TLS with a CA generated for the run, and runs 32 checks
+through `vanta.database` and `vanta.nosql` (`ci/live-db.sh`,
+`tests/test_live_databases.py`). Public shared databases were not used: they
+are read-only, rate-limited and outside our control, so they can't test
+writes, transactions, read-only enforcement or certificate validation.
+
+The tests found one adapter bug, now fixed: the MySQL, MariaDB and StarRocks
+adapter passed PyMySQL both a verifying TLS context and `ssl_verify_cert` /
+`ssl_verify_identity`, and PyMySQL then replaced the context, silently
+ignoring the profile's `ca_file`. Verification stayed on against the system
+CAs, but servers with a private CA could not be reached. The adapter now
+passes only the context; `tests/test_database_v7.py` checks this without a
+server. `driver_status()` now reports these five drivers as live-tested.
+
 This is a release candidate, not a declaration of independent security
 certification. The final 1.0.0 commit must pass public CI and artifact
 provenance again before it is tagged. Independent security review and operational

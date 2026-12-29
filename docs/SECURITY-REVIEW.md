@@ -153,8 +153,11 @@ each one blocks 1.0.
 6. **No memory-safety proof.** The VM is hand-written C++17 that has been
    sanitized and fuzzed, not formally verified.
 7. **macOS arm64 is tested locally by a maintainer, not in public CI.**
-8. **Live database vendor tests are incomplete**, so item 6 has been checked
-   only against SQLite and local drivers.
+8. **Live database vendor tests cover five vendors.** CI tests the adapters
+   against real PostgreSQL, MySQL, MariaDB, MongoDB and Redis servers with
+   TLS (`tests/test_live_databases.py`); ClickHouse, StarRocks, SQL Server,
+   Oracle and Databricks are untested live, and no managed cloud service has
+   been tested.
 
 ## 5. What we ask the reviewer to deliver
 
