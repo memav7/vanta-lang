@@ -61,7 +61,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "4894d7447564191c438c717e518a5edf207b669ff67d728b3aded268dc05abc9"
+          "content": "88a3aa0bbbf854ac5727a46ece52aaec19c82f9ecf53ce9c40e03529f5230fec"
         }
       ],
       "name": "benchmarks/README.md",
@@ -336,7 +336,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "5913201d3ce9abc3e2a4b200fb17c0353667dfa0f9c47439845e9b72ec9854da"
+          "content": "ad99b17303ba3381b3bc62e53899425f1a615ac4457849e5be8b84844a58c914"
         }
       ],
       "name": "benchmarks/rc5_run.py",
@@ -787,7 +787,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "1ec8d586277bf0f54822ca258fb81dfbc53bffdfa91754bc6ecef6044d669766"
+          "content": "c9de7c7d77f15d4655db25d5a88531618a90311f095e5a10ede753bc283439d5"
         }
       ],
       "name": "docs/GA-RELEASE-CHECKLIST.md",
@@ -897,7 +897,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "df2176af416a1bf01f14cccfc265a6d9fdad91f69a12346f0fcf11c1cdeed04e"
+          "content": "cf1491988e46e622bcf2e4f16cffaeb1e3f1ef0f3788dc16470079c48cb180c4"
         }
       ],
       "name": "docs/RC7-RELEASE.md",

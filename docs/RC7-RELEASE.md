@@ -135,6 +135,15 @@ job was again cancelled before getting a runner and was re-run unchanged).
     paged-data buffers moved to the heap. `runtime/test_execute.cpp` runs a
     deep program on 64, 96 and 128 KiB threads.
 
+## Benchmark harness
+
+`benchmarks/rc5_run.py` now also times a Java reference
+(`benchmarks/NativeReference.java`, identical output to the C++ and Rust
+references) with `--require-java`, reporting p95/p99 wall time and peak RSS
+like every other engine. Cold-process Java timings are dominated by JVM
+startup. The controlled GA benchmark on a dedicated machine has not been run
+yet; benchmarks/README.md gives the command.
+
 ## Supply chain
 
 CI installs every Python dependency from `ci/requirements.lock`, which pins

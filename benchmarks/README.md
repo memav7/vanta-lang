@@ -74,3 +74,28 @@ rc7 candidate with `--require-rust`, so this is the first run with real Rust
 timings alongside the interpreter, VVM, AOT and C++. The raw results are
 `rc7-results.json` and `rc7-pack-results.json`. They come from a shared cloud
 VM and are not the controlled GA benchmark.
+
+## Java (for the controlled GA benchmark)
+
+`rc5_run.py` now also times a Java reference, `NativeReference.java`, on the
+same three cold-process workloads (integer loop, sort, parallel squares). It
+uses only the standard library and prints exactly the same output as the C++
+and Rust references and the Python oracle; the harness rejects any mismatch.
+Pass `--require-java` to fail when `javac` or `java` is missing. When Java is
+measured, the harness removes `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS` and
+`JDK_JAVA_OPTIONS` from the environment of every timed process, so injected
+JVM flags don't skew results, and records which were removed. Every engine reports median, p95 and p99 wall
+time and peak RSS.
+
+These are cold-process timings: for Java they are dominated by JVM startup
+and JIT warm-up (about 38 ms and 39 MiB in a 3-sample smoke test on a shared
+VM, against about 2 ms for C++, Rust and Vanta AOT). That matches how Vanta
+programs are run here, but it says nothing about steady-state Java
+throughput, which needs an in-process benchmark such as JMH.
+
+For the GA benchmark, run on a dedicated, otherwise idle machine with
+frequency scaling fixed, and record the machine in the results:
+
+    make runtime
+    python3 benchmarks/rc5_run.py --require-rust --require-java \
+        --baseline-ref v1.0.0-rc2 --output benchmarks/ga-results.json

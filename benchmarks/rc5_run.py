@@ -170,6 +170,10 @@ def cold_execution(args, tmp, cpp, result):
     if args.require_rust and not rust:
         raise RuntimeError("rustc unavailable")
     result["rust_status"] = "available" if rust else "unavailable: rustc not found; no timing"
+    javac, java = shutil.which("javac"), shutil.which("java")
+    if args.require_java and not (javac and java):
+        raise RuntimeError("javac/java unavailable")
+    result["java_status"] = "available" if javac and java else "unavailable: javac or java not found; no timing"
     result["toolchains"]["VVM"] = check([vm, "--version"])
     cppbin = tmp/"cpp"
     subprocess.run([cpp, "-std=c++17", "-O3", "-DNDEBUG", "-pthread",
@@ -181,6 +185,19 @@ def cold_execution(args, tmp, cpp, result):
         subprocess.run([rust, "--edition=2021", "-C", "opt-level=3",
                         ROOT/"benchmarks/native_reference.rs", "-o", rustbin], check=True)
         binaries["Rust"] = rustbin
+    commands_extra = {}
+    if javac and java:
+        # JVM options injected by the environment (for example proxy settings
+        # or disabled intrinsics) would skew timings; measure a plain JVM.
+        removed = [k for k in ("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS") if os.environ.pop(k, None)]
+        result["java_environment_removed"] = removed
+        result["toolchains"]["Java"] = subprocess.run([java, "-version"], capture_output=True, text=True,
+                                                      check=True).stderr.strip().splitlines()[0]
+        classes = tmp/"java"
+        subprocess.run([javac, "-d", classes, ROOT/"benchmarks/NativeReference.java"], check=True)
+        # Cold process: includes JVM startup and JIT warm-up, like every
+        # other engine here includes its own startup.
+        commands_extra["Java"] = [java, "-cp", classes, "NativeReference"]
     rng = random.Random(943)
     result["cold_execution"] = []
     for mode, n in (("integer", 20000), ("sort", 2048), ("parallel", 2048)):
@@ -195,6 +212,8 @@ def cold_execution(args, tmp, cpp, result):
                     "VVM": [vm, "run", vbc, "--max-steps", "1000000"]}
         for label, binary in binaries.items():
             commands[label] = [binary, mode, n, seed]
+        for label, prefix in commands_extra.items():
+            commands[label] = [*prefix, mode, n, seed]
         # AOT compilation excluded from process timing. Use the compiler's actual
         # flags rather than attempting to equalize backend code generation.
         aot = tmp/f"{mode}-aot"
@@ -229,6 +248,7 @@ def main():
     parser.add_argument("--native-cpu", action="store_true", help="native ISA for both VPK1 builds")
     parser.add_argument("--pack-only", action="store_true")
     parser.add_argument("--require-rust", action="store_true")
+    parser.add_argument("--require-java", action="store_true")
     parser.add_argument("--output", type=Path, default=ROOT/"benchmarks/rc5-results.json")
     args = parser.parse_args()
     if not (3 <= args.rounds <= 301 and 1 <= args.batches <= 10 and 1 <= args.count <= 1_000_000):
@@ -238,8 +258,8 @@ def main():
     cpp = shutil.which(os.environ.get("CXX", "c++"))
     if not cpp:
         parser.error("C++ compiler missing")
-    if args.pack_only and args.require_rust:
-        parser.error("--require-rust cannot be combined with --pack-only")
+    if args.pack_only and (args.require_rust or args.require_java):
+        parser.error("--require-rust and --require-java cannot be combined with --pack-only")
     cpu = platform.processor()
     try:
         cpu = next(x.split(":", 1)[1].strip() for x in Path("/proc/cpuinfo").read_text().splitlines()
@@ -260,7 +280,7 @@ def main():
         if not args.pack_only:
             cold_execution(args, tmp, cpp, result)
         else:
-            result["rust_status"] = "not measured: pack-only selected"
+            result["rust_status"] = result["java_status"] = "not measured: pack-only selected"
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n")
     print(f"validated results: {args.output}")
