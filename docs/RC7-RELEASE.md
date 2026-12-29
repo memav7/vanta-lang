@@ -135,6 +135,15 @@ job was again cancelled before getting a runner and was re-run unchanged).
     paged-data buffers moved to the heap. `runtime/test_execute.cpp` runs a
     deep program on 64, 96 and 128 KiB threads.
 
+## Supply chain
+
+CI installs every Python dependency from `ci/requirements.lock`, which pins
+the optional extras and the `setuptools` build backend to exact versions and
+hashes for Python 3.11+ on Linux and macOS (`pip install --require-hashes`).
+Vanta itself still has no required Python dependencies. SUPPLY-CHAIN.md
+documents the lock, what a deployed inventory must record and the rollback
+runbook for a bad release.
+
 ## Live database vendor tests
 
 A new CI job, `live-databases`, starts the vendors' official Docker images

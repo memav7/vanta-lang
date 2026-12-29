@@ -6,7 +6,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "eb1476aa3b026d7478742dc8c3d83fd442d8b923d7bed84c089b6a586b2e0179"
+          "content": "a56e8ce879a07bd2f908002c6fc2edfddf291e58a80d047e8b346f32d05db45e"
         }
       ],
       "name": ".github/workflows/verify.yml",
@@ -776,7 +776,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "d4102f5f1c9ec5e92fd515a17bb4bd83dccc49692cbc2e0e81af468a12d75ca7"
+          "content": "dea7b98f2698b438818ae2dc2e9df9ac41d031b9cadd1c64da1c9078bab33233"
         }
       ],
       "name": "docs/GA-PROMOTION.md",
@@ -787,7 +787,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "06b03c84b150b94e16877ce2f9cc6ecf2f8b40ab782c6a35a407217c3d27da00"
+          "content": "1ec8d586277bf0f54822ca258fb81dfbc53bffdfa91754bc6ecef6044d669766"
         }
       ],
       "name": "docs/GA-RELEASE-CHECKLIST.md",
@@ -897,7 +897,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "f535e57fba77b5df205247951561839827ce0488149b49d9edf86998ed4e221d"
+          "content": "df2176af416a1bf01f14cccfc265a6d9fdad91f69a12346f0fcf11c1cdeed04e"
         }
       ],
       "name": "docs/RC7-RELEASE.md",
@@ -934,6 +934,17 @@
         }
       ],
       "name": "docs/SECURITY-REVIEW.md",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:docs/SUPPLY-CHAIN.md",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0201281eced3e3db23bffb2adc450ccf2eeaa109eb6a975b2ffc4f4b6cec7056"
+        }
+      ],
+      "name": "docs/SUPPLY-CHAIN.md",
       "type": "file"
     },
     {
@@ -2371,7 +2382,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "fd74e55c1d4e12976e8ab0b8da71de79fa8d079bf795ed233996ce9c634c7ada"
+          "content": "0810e18821305ec8289490aff0f5e2f12ea0bbd57adc083c638c2960a0f349e5"
         }
       ],
       "name": "tests/test_supply.py",
@@ -2760,6 +2771,61 @@
         }
       ],
       "name": "vanta/tooling.py",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:vanta_lang_prototype.egg-info/SOURCES.txt",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c002e045b54670c0543d06d56689525c06f4067092ba840bfc30ad7f2ee10dff"
+        }
+      ],
+      "name": "vanta_lang_prototype.egg-info/SOURCES.txt",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:vanta_lang_prototype.egg-info/dependency_links.txt",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+        }
+      ],
+      "name": "vanta_lang_prototype.egg-info/dependency_links.txt",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:vanta_lang_prototype.egg-info/entry_points.txt",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4043d981cfa57d202bd206b1864dc911578a0a7a795c86af85092bc1579d8112"
+        }
+      ],
+      "name": "vanta_lang_prototype.egg-info/entry_points.txt",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:vanta_lang_prototype.egg-info/requires.txt",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "97fbf0c242100c5ab7e0ce1b1743e46f7b651789d61108bcf03427f537ef65ed"
+        }
+      ],
+      "name": "vanta_lang_prototype.egg-info/requires.txt",
+      "type": "file"
+    },
+    {
+      "bom-ref": "file:vanta_lang_prototype.egg-info/top_level.txt",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2a61cbfd79455f80a253cb45a8b2369c20f2e87dce48f8745dbb7dd570a7dc96"
+        }
+      ],
+      "name": "vanta_lang_prototype.egg-info/top_level.txt",
       "type": "file"
     },
     {

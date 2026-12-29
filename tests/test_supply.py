@@ -121,3 +121,40 @@ class SupplyTests(unittest.TestCase):
             wheel.write_bytes(b"tampered")
             with self.assertRaises(ValueError):
                 stage_patch(b, feed, root)
+
+
+class DependencyLockTests(unittest.TestCase):
+    """ci/requirements.lock pins every optional dependency CI installs."""
+    ROOT = Path(__file__).resolve().parents[1]
+    LOCKED_EXTRAS = ("crypto", "compression", "inventory", "db-mongodb", "db-duckdb",
+                     "db-postgres", "db-mysql", "db-redis")
+
+    @staticmethod
+    def normalize(name):
+        import re
+        return re.sub(r"[-_.]+", "-", name).lower()
+
+    def pins(self):
+        import re
+        text = (self.ROOT / "ci" / "requirements.lock").read_text()
+        blocks = re.split(r"\n(?=[A-Za-z0-9])", text.strip())
+        pins = {}
+        for block in blocks:
+            match = re.match(r"([A-Za-z0-9_.-]+)==([^\s;\\]+)", block)
+            self.assertIsNotNone(match, f"unpinned lock entry: {block.splitlines()[0]}")
+            self.assertIn("--hash=sha256:", block, f"{match.group(1)} has no hash")
+            pins[self.normalize(match.group(1))] = match.group(2)
+        return pins
+
+    def test_every_locked_extra_is_pinned_with_hashes(self):
+        import re
+        import tomllib
+        project = tomllib.loads((self.ROOT / "pyproject.toml").read_text())
+        pins = self.pins()
+        extras = project["project"]["optional-dependencies"]
+        for extra in self.LOCKED_EXTRAS:
+            for requirement in extras[extra]:
+                name = self.normalize(re.match(r"[A-Za-z0-9_.-]+", requirement).group(0))
+                self.assertIn(name, pins, f"{requirement} (extra {extra}) missing from the lock")
+        self.assertIn("setuptools", pins)
+        self.assertEqual(project["project"]["dependencies"], [])
