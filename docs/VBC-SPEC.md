@@ -70,7 +70,8 @@ dynamic import, filesystem, network, or Python host calls are supported.
    values, initialized local accesses, arithmetic and security-specific operations.
    A structurally valid artifact may still fail at runtime.
 5. VM execution has instruction, call-depth, stack, list, string, output and
-   approximate allocation limits. The wrapper additionally limits process elapsed
+   approximate allocation limits, and on Linux and macOS a native stack guard
+   that faults before the host thread's stack runs out. The wrapper additionally limits process elapsed
    time; a standalone VM must be separately constrained by the host OS.
 6. Arbitrary bytecode is not authenticated by this format. Cryptographic artifact
    signing and deployment admission are separate future components. A bytecode

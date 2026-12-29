@@ -128,9 +128,12 @@ job was again cancelled before getting a runner and was re-run unchanged).
     `timeout_ms`, and could also hang on exit. `runtime/work_pool.hpp` now
     runs work serially in a forked child and leaves the parent's threads and
     locks alone; `runtime/test_work_pool.cpp` checks it.
-  - Documented, not yet fixed: deep recursion can overflow small host thread
-    stacks (crash at 128 KiB or less). runtime/embed.h and SECURITY.md now ask
-    for at least 1 MiB.
+  - Fixed: deep recursion could overflow small host thread stacks and crash
+    the host (at 128 KiB or less). The VM now checks the remaining native
+    stack before each guest call (`runtime/stack_guard.hpp`, Linux and macOS)
+    and faults with "native stack limit exceeded"; the 64 KiB gzip, zstd and
+    paged-data buffers moved to the heap. `runtime/test_execute.cpp` runs a
+    deep program on 64, 96 and 128 KiB threads.
 
 This is a release candidate, not a declaration of independent security
 certification. The final 1.0.0 commit must pass public CI and artifact

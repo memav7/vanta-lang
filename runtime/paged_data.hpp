@@ -70,7 +70,7 @@ public:
         auto& z=guard_.z;
         z.next_in=const_cast<Bytef*>(reinterpret_cast<const Bytef*>(chunk.data()));
         z.avail_in=static_cast<uInt>(chunk.size);
-        std::array<Octet,65536> block;
+        std::vector<Octet> block(65536);
         for(;;){
             auto old=z.avail_in;
             // Decode at most one byte past the policy cap to detect expansion,
@@ -97,7 +97,7 @@ public:
             need(member_ended_,"truncated gzip stream");
         }else{
             auto& z=guard_.z;z.next_in=nullptr;z.avail_in=0;
-            std::array<Octet,65536> block;
+            std::vector<Octet> block(65536);
             for(;;){
                 auto room=std::min(block.size(),max_output_-output_+1);
                 z.next_out=block.data();z.avail_out=static_cast<uInt>(room);

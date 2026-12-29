@@ -105,10 +105,13 @@ VANTA_API vanta_status vanta_program_invoke(const vanta_program *program,
  * marshalling. Native operations can overrun until the next checkpoint.
  * On timeout no result/output handle is returned. Use process containment
  * for a hard wall-clock bound. */
-/* Host threads: the VM recurses natively up to frame_depth calls and some
- * natives use 64 KiB stack buffers, so call invoke on a thread with at least
- * 1 MiB of stack. Small defaults such as musl's 128 KiB are too small: a
- * valid program can overflow them and crash the host.
+/* Host threads: the VM recurses natively up to frame_depth calls. Before each
+ * guest call it checks the remaining native stack and fails with
+ * VANTA_RUNTIME_ERROR ("native stack limit exceeded") instead of overflowing,
+ * keeping 64 KiB free (256 KiB under AddressSanitizer). On a small stack,
+ * such as musl's 128 KiB default, deep programs therefore fail cleanly; use
+ * at least 1 MiB for full frame_depth. Where the stack bounds are unknown
+ * (platforms other than Linux and macOS) only frame_depth applies.
  * fork: a child forked after an invocation can keep invoking; the native
  * worker pool runs serially in the child instead of waiting for the
  * parent's threads. Prefer fork+exec or spawn for new workers. */

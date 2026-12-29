@@ -215,7 +215,7 @@ inline Bytes gzip(const Bytes& b,int level=3){
     need(b.size<=MaxBytes&&level>=0&&level<=9,"gzip input or level limit");
     ZGuard g(false);need(deflateInit2(&g.z,level,Z_DEFLATED,31,8,Z_DEFAULT_STRATEGY)==Z_OK,"gzip initialization failed");g.ready=true;
     g.z.next_in=const_cast<Bytef*>(reinterpret_cast<const Bytef*>(b.data()));g.z.avail_in=static_cast<uInt>(b.size);
-    std::array<Octet,65536> buf{};std::vector<Octet> out;
+    std::vector<Octet> buf(65536);std::vector<Octet> out;
     for(;;){g.z.next_out=buf.data();g.z.avail_out=buf.size();
         auto status=deflate(&g.z,Z_FINISH);auto n=buf.size()-g.z.avail_out;
         need(n<=MaxBytes-out.size(),"gzip output limit");out.insert(out.end(),buf.data(),buf.data()+n);
@@ -229,7 +229,7 @@ inline Bytes gunzip(const Bytes& b,I max_output){
     need(b.size<=MaxBytes&&max_output>=0&&static_cast<std::uint64_t>(max_output)<=MaxBytes,"gzip policy limit");
     ZGuard g(true);need(inflateInit2(&g.z,31)==Z_OK,"gzip initialization failed");g.ready=true;
     g.z.next_in=const_cast<Bytef*>(reinterpret_cast<const Bytef*>(b.data()));g.z.avail_in=static_cast<uInt>(b.size);
-    std::array<Octet,65536> buf{};std::vector<Octet> out;const auto cap=static_cast<std::size_t>(max_output);
+    std::vector<Octet> buf(65536);std::vector<Octet> out;const auto cap=static_cast<std::size_t>(max_output);
     for(;;){
         auto space=std::min(buf.size(),cap-out.size()+1);g.z.next_out=buf.data();g.z.avail_out=static_cast<uInt>(space);
         auto before=g.z.avail_in;auto status=inflate(&g.z,Z_NO_FLUSH);auto n=space-g.z.avail_out;

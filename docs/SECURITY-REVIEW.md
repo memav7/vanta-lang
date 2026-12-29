@@ -186,7 +186,7 @@ was reproduced again by the maintainers' session.
 | Finding | Severity | Status |
 |---|---|---|
 | A process forked after a parallel native (`parallelSquares`, 16,384 or more items) hung forever on its next parallel call; `timeout_ms` did not fire. Found by both agents. The child also hung on exit, because destroying the inherited condition variables waits for workers that don't exist in the child | Medium | Fixed in `runtime/work_pool.hpp`: a pool remembers the process that created it, runs work serially in any other process and leaks, rather than destroys, its threads and locks there. Regression test in `runtime/test_work_pool.cpp` |
-| A valid program recursing near `frame_depth` (128), especially followed by a codec native with a 64 KiB stack buffer, overflows host threads with 128 KiB of stack or less and crashes the host. Found by both agents | Low | Documented: `runtime/embed.h` and SECURITY.md require at least 1 MiB of stack for host threads. Moving the codec buffers to the heap or making calls iterative is still open |
+| A valid program recursing near `frame_depth` (128), especially followed by a codec native with a 64 KiB stack buffer, overflows host threads with 128 KiB of stack or less and crashes the host. Found by both agents | Low | Fixed: before each guest call the VM compares its frame address with the thread's stack floor plus a 64 KiB margin (256 KiB under ASan) and faults with "native stack limit exceeded" (`runtime/stack_guard.hpp`; Linux and macOS, elsewhere only `frame_depth` applies). The 64 KiB gzip, zstd and paged-data buffers moved to the heap. Regression test in `runtime/test_execute.cpp` on 64, 96 and 128 KiB threads; it segfaults on the old code |
 
 What the agents checked and found sound, by their reports:
 
@@ -208,7 +208,8 @@ What the agents checked and found sound, by their reports:
   data caching. None reported a problem.
 
 Their verdicts on the claims in section 2: claims 1, 2, 3, 5 and 7 hold with
-conditions (adequate host stack; limits are logical and the timeout is
-cooperative; use `run_isolated`; fork safety, now fixed); claims 4 and 6 hold.
+conditions (adequate host stack and fork safety, both since fixed; limits are
+logical and the timeout is cooperative; use `run_isolated`); claims 4 and 6
+hold.
 Not covered: AArch64 and macOS, the Python host adapters, and the AVX2 and
 NEON paths at run time.

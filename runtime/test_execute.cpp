@@ -3,6 +3,9 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#if defined(__linux__) || defined(__APPLE__)
+#include <pthread.h>
+#endif
 
 using namespace vvm;
 namespace {
@@ -26,6 +29,32 @@ Program program(std::initializer_list<Instr> code,std::size_t locals=0) {
 std::string run(const Program& p,Limits lim={}) {
     std::ostringstream out; execute(p,out,lim);return out.str();
 }
+#if defined(__linux__) || defined(__APPLE__)
+// Recurses 126 guest calls deep and runs gzipCompress at the deepest point.
+// Found by the AI pre-review to overflow host threads with <= 128 KiB stacks.
+const char* deep_recursion_vbc=
+    "VANTA-BC 3\nFUNC r 1 1 Int Int\nLOAD 0\nPUSHI 0\nEQ\nJF 11\nPUSHS -\n"
+    "CALL bytesFromHex 1\nPUSHI 6\nCALL gzipCompress 2\nPOP\nPUSHI 0\nRET\n"
+    "LOAD 0\nPUSHI 1\nSUB\nCALL r 1\nRET\nEND\n"
+    "FUNC main 0 0 Unit\nPUSHI 126\nCALL r 1\nPRINT\nPOP\nPUSHU\nRET\nEND\nDONE\n";
+struct StackRun { const Program* program; std::string outcome; };
+void* run_on_thread(void* raw) {
+    auto* job=static_cast<StackRun*>(raw);
+    try {std::ostringstream out;execute(*job->program,out,Limits{});job->outcome="ok:"+out.str();}
+    catch(const Error& e) {job->outcome=std::string("error:")+e.what();}
+    return nullptr;
+}
+// Runs the program on a new thread with the given stack size; a crash here
+// fails the whole test binary.
+std::string run_with_stack(const Program& p,std::size_t bytes) {
+    StackRun job{&p,""};
+    pthread_attr_t attr;pthread_attr_init(&attr);pthread_attr_setstacksize(&attr,bytes);
+    pthread_t thread;
+    if(pthread_create(&thread,&attr,run_on_thread,&job)!=0) throw std::runtime_error("pthread_create failed");
+    pthread_join(thread,nullptr);pthread_attr_destroy(&attr);
+    return job.outcome;
+}
+#endif
 void rejects(const Program& p,const std::string& message,const std::string& label,Limits lim={}) {
     bool matched=false;
     try {run(p,lim);} catch(const Error& e) {matched=std::string(e.what()).find(message)!=std::string::npos;}
@@ -154,6 +183,18 @@ int main() {
         rejects(program({inst("JMP",{"0"})}),"deadline","cooperative loop deadline",lim);
         lim.timeout_ms=30001;
         rejects(program({inst("PUSHU"),inst("RET")}),"invalid execution timeout","timeout cap",lim);
+#if defined(__linux__) || defined(__APPLE__)
+        {
+            std::istringstream in(deep_recursion_vbc);
+            auto deep=load(in);verify(deep);
+            for(std::size_t kib: {64u,96u,128u}) {
+                auto outcome=run_with_stack(deep,kib*1024);
+                check(outcome=="ok:0\n" || outcome=="error:native stack limit exceeded",
+                      "small host stack ends cleanly ("+std::to_string(kib)+" KiB): "+outcome);
+            }
+            check(run_with_stack(deep,8u*1024*1024)=="ok:0\n","deep recursion on 8 MiB stack");
+        }
+#endif
         std::cout<<"VVM execution tests passed: "<<passes<<'\n';
         return 0;
     } catch(const std::exception& e) {

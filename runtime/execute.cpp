@@ -9,6 +9,7 @@
 #include "float_text.hpp"
 #include "numeric.hpp"
 #include "record_value.hpp"
+#include "stack_guard.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -211,6 +212,8 @@ class Machine {
     Clock::time_point deadline=Clock::time_point::max();
     unsigned poll_counter=0;
     bool controlled=false;
+    // Guest calls recurse natively; stop before the host thread's stack runs out.
+    const std::uintptr_t stack_floor=stack_guard::floor();
 
     void checkpoint() {
         if(!controlled)return;
@@ -665,6 +668,7 @@ class Machine {
     }
     Value call(const std::string& name,std::vector<Value> args) {
         tick();
+        need(stack_guard::enough(stack_floor),"native stack limit exceeded");
         auto found=program.functions.find(name);
         if(found==program.functions.end()) {
             const auto* spec=find_native(name);need(spec,"unknown function");

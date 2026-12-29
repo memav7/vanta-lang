@@ -50,7 +50,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "f10c111d9192dbfdb27c465838b42f7ed20358c2ea6eee4aec318df091449da3"
+          "content": "19e5616faa816f01e2db8b2057e0acdcc616ba0236a793ab499a15cd65155cb9"
         }
       ],
       "name": "SECURITY.md",
@@ -776,7 +776,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "ca018ad4ee4b9818b28250c355063b20e4546b384184c6105eefdf586baabe20"
+          "content": "0242b61bb5ecd217370d571e5dd008f728c1c1a8a7d7804f24336031255b3043"
         }
       ],
       "name": "docs/GA-RELEASE-CHECKLIST.md",
@@ -886,7 +886,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "86d28f8e405af519dcfad1537b88bc488ac14a9cef77e20992fab6b6463e0f45"
+          "content": "54344b9fedf1b21e27629b478d40b2240060af630f5cb8a9009f1ab4e10f1aef"
         }
       ],
       "name": "docs/RC7-RELEASE.md",
@@ -919,7 +919,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "1383afcc799f469cdb6201d705e821d2123afb95690470bf77df008f3395d45c"
+          "content": "4cc68c25acf155457d6d8bfb6bc47e126363b40f34d576d3c1d3f07da5889660"
         }
       ],
       "name": "docs/SECURITY-REVIEW.md",
@@ -1117,7 +1117,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "539ede6d91095c3ec5dcb4809803df764782131457cdf2e661702633f0807026"
+          "content": "e919bffc45f5ec2ee92f204a07edab0260a89114c2bed1d480acfc1b59d9dfc3"
         }
       ],
       "name": "docs/VBC-SPEC.md",
@@ -1590,7 +1590,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "f63a63cf7f10ae1319aff006bccccb1fc78bbf498f51ec6ed2fb16700fb3be2a"
+          "content": "18f65917c0338b5707885cd73b3c505d5189d8180598b999c4950b72e9b9de0c"
         }
       ],
       "name": "runtime/data.hpp",
@@ -1612,7 +1612,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "0cef9abeaa74733671022fe65bb1e3b7d20593e9d49cfb3fcc35e50abc322f86"
+          "content": "d9765689e3ac7b10ee3935dca5b4dbf9d0bac94bba6baac7d0cc69caee465be5"
         }
       ],
       "name": "runtime/embed.h",
@@ -1623,7 +1623,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "f9fe027dc72f33abdabda1f8b18bd3074354772139c7fb2d0d4f650d61d1594d"
+          "content": "6b16fdf7bbe140ec8390bedd5ee9fda72f76903033434c2565e0b8d78755e7e8"
         }
       ],
       "name": "runtime/execute.cpp",
@@ -1634,7 +1634,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "80b16a9b6a17f243b944930d65b050fe9250625636e68641563a87a2c0ec2991"
+          "content": "6fd840b25ca71b86aab6ea49269a13920d09278d7c6073dfb5d99bef9534e810"
         }
       ],
       "name": "runtime/fast_codec.hpp",
@@ -1744,7 +1744,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "b4af91b6fc6748506b0f5c298904630d0abfe705e0567d469f4156ce00e084ce"
+          "content": "4646dd3010c97dd0504b50259e8b3f0ecd259e270ed8f20eb886d1f59afd6bdb"
         }
       ],
       "name": "runtime/paged_data.hpp",
@@ -1806,6 +1806,17 @@
       "type": "file"
     },
     {
+      "bom-ref": "file:runtime/stack_guard.hpp",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9aa8acc44c62db3bde6e523233082b0062e8d0a4b82022d409aaef688c4b9517"
+        }
+      ],
+      "name": "runtime/stack_guard.hpp",
+      "type": "file"
+    },
+    {
       "bom-ref": "file:runtime/test_columnar.cpp",
       "hashes": [
         {
@@ -1843,7 +1854,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "eeaf6a22fc6fd0de077e943b95cb9f5ab1b0d569bcdca6cb31aef4902ba5d632"
+          "content": "f0fe6afb7406c94fbf6db7d4a222944b3b9a23f688664b5fecc640158f63b45c"
         }
       ],
       "name": "runtime/test_execute.cpp",

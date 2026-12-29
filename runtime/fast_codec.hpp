@@ -43,7 +43,7 @@ inline Bytes zstdCompress(const Bytes& b,int level=3){
     check(ZSTD_CCtx_setParameter(ctx.get(),ZSTD_c_contentSizeFlag,1),"zstd size configuration failed");
     check(ZSTD_CCtx_setPledgedSrcSize(ctx.get(),static_cast<unsigned long long>(b.size)),"zstd input size failed");
     ZSTD_inBuffer in{nonNullData(b),b.size,0};
-    std::array<Octet,Chunk> chunk;
+    std::vector<Octet> chunk(Chunk);  // heap: keeps native stack use small
     std::vector<Octet> out;
     for(;;){
         const auto before=in.pos;
@@ -96,7 +96,7 @@ inline Bytes zstdDecompress(const Bytes& b,I max_output){
     check(ZSTD_DCtx_setParameter(ctx.get(),ZSTD_d_windowLogMax,MaxWindowLog),
           "zstd window configuration failed");
     ZSTD_inBuffer in{b.data(),b.size,0};
-    std::array<Octet,Chunk> chunk;
+    std::vector<Octet> chunk(Chunk);  // heap: keeps native stack use small
     std::vector<Octet> out;
     // Do not allocate based on a potentially attacker-controlled declared size.
     // Instead grow as bytes are decoded (with the independent output ceiling).
