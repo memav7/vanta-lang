@@ -47,7 +47,16 @@ streaming APIs and for Zstd on the source interpreter.
 
 ## Install and verify
 
+Bundles built by CI are signed with Sigstore build provenance: each
+`.tar.gz` comes with a `.tar.gz.sigstore.json` signature bundle that ties it
+to the exact commit and to this repository's `verify.yml` workflow. Verify the
+signature first (needs the [GitHub CLI](https://cli.github.com/)), then the
+checksum:
+
 ```sh
+gh attestation verify vanta-1.0.0-rc7-linux-x86_64.tar.gz --repo memav7/vanta-lang \
+    --bundle vanta-1.0.0-rc7-linux-x86_64.tar.gz.sigstore.json \
+    --signer-workflow memav7/vanta-lang/.github/workflows/verify.yml
 shasum -a 256 -c vanta-1.0.0-rc7-linux-x86_64.tar.gz.sha256
 tar -xzf vanta-1.0.0-rc7-linux-x86_64.tar.gz
 cd vanta-1.0.0-rc7-linux-x86_64
@@ -55,7 +64,9 @@ cd vanta-1.0.0-rc7-linux-x86_64
 export PATH="$PWD/bin:$PATH"
 ```
 
-`SHA256SUMS` inside the bundle lists every file it contains.
+`SHA256SUMS` inside the bundle lists every file it contains. Without the
+`--bundle` flag, `gh attestation verify` fetches the signature from GitHub
+instead. A bundle you build locally with `ci/devpreview.sh` is not signed.
 
 ## Five-minute tour
 
@@ -111,9 +122,9 @@ BUILD-INFO.json, SHA256SUMS       build provenance and file checksums
 
 ## Known limitations of the preview
 
-- The bundle checksums are not signed. The source archive provenance produced
-  by the `attested-source` CI job is the trusted artifact, and a signed binary
-  release is a GA gate.
+- Bundle signatures prove which commit and CI workflow built a bundle on
+  GitHub-hosted runners. They are not code signing for macOS Gatekeeper
+  (no Apple notarization) and not an independent security review.
 - Binaries link the system zlib and Zstandard dynamically and target the CI
   runner OS versions (Ubuntu 24.04, macOS 15). Windows is not supported.
 - See the language limitations in [LANGUAGE.md](LANGUAGE.md#known-limitations-in-10),
