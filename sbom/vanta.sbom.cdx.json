@@ -6,7 +6,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "9a032fe42329e4b3b9d1ec9e324aa927e2cc3eb5d7024e34cb2677d2c8492a75"
+          "content": "076419c405b68c1ae199adcc613ce2b0fe26af5a0d633f3c981501d0e0b538ff"
         }
       ],
       "name": ".github/workflows/verify.yml",

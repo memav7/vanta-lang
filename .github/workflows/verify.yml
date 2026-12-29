@@ -20,6 +20,11 @@ jobs:
       - name: macOS dependencies
         if: runner.os == 'macOS'
         run: brew install zstd openssl@3
+        env:
+          # Homebrew has no Intel macOS bottles (Tier 3), so upgrading the
+          # runner's preinstalled packages compiles them from source (~40 min).
+          HOMEBREW_NO_INSTALL_UPGRADE: '1'
+          HOMEBREW_NO_AUTO_UPDATE: '1'
       - run: python -m pip install '.[crypto,compression,inventory,db-mongodb,db-duckdb]'
       - run: bash ci/verify.sh
   sanitizer:
@@ -67,6 +72,11 @@ jobs:
       - name: macOS dependencies
         if: runner.os == 'macOS'
         run: brew install zstd
+        env:
+          # Homebrew has no Intel macOS bottles (Tier 3), so upgrading the
+          # runner's preinstalled packages compiles them from source (~40 min).
+          HOMEBREW_NO_INSTALL_UPGRADE: '1'
+          HOMEBREW_NO_AUTO_UPDATE: '1'
       - name: Build and self-test developer preview bundle
         run: bash ci/devpreview.sh
       - name: Name artifact
