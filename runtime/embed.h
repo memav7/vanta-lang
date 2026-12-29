@@ -105,6 +105,13 @@ VANTA_API vanta_status vanta_program_invoke(const vanta_program *program,
  * marshalling. Native operations can overrun until the next checkpoint.
  * On timeout no result/output handle is returned. Use process containment
  * for a hard wall-clock bound. */
+/* Host threads: the VM recurses natively up to frame_depth calls and some
+ * natives use 64 KiB stack buffers, so call invoke on a thread with at least
+ * 1 MiB of stack. Small defaults such as musl's 128 KiB are too small: a
+ * valid program can overflow them and crash the host.
+ * fork: a child forked after an invocation can keep invoking; the native
+ * worker pool runs serially in the child instead of waiting for the
+ * parent's threads. Prefer fork+exec or spawn for new workers. */
 VANTA_API vanta_status vanta_program_invoke_timed(const vanta_program *program,
     const char *name, size_t name_len, const vanta_value *args, size_t argc,
     const vanta_limits *limits, uint64_t timeout_ms, vanta_result **out);

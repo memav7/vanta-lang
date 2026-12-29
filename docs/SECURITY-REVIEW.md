@@ -137,8 +137,9 @@ each one blocks 1.0.
    have been fuzzed only since this package was written, for minutes rather
    than days. The execution fuzzer mutates text bytecode, so most inputs fail
    verification; a structure-aware bytecode generator would reach deeper.
-   Native threads (`parallelSquares`, `packedParallelDot`) are fuzzed but
-   not under ThreadSanitizer.
+   The VM's one threaded native, `parallelSquares`, is fuzzed but not under
+   ThreadSanitizer (`packedParallelDot` is threaded only in AOT builds; the
+   VM runs it serially).
 2. **The paged data decoder is not fuzzed directly.** gzip, zstd, packed
    (VPK1), column batch (VCL1), UTF-8, ASCII, Latin-1 and hex decoders are;
    paged pages are reached only through unit tests and VM execution.
@@ -169,3 +170,45 @@ The maintainers will fix or explicitly accept every finding before GA, and
 record the result in GA-RELEASE-CHECKLIST.md and GA-SIGNOFF.md. A change to the
 VM, verifier, AOT runtime or C ABI after the review starts will be sent to the
 reviewer (GA-SIGNOFF.md, "Scope freeze").
+
+## 6. AI pre-review (ECC agents)
+
+Before the independent review, two AI agents from the ECC Claude Code plugin
+reviewed commit `1a408ec`: `cpp-reviewer` (memory safety, undefined
+behaviour and data races in the verifier, VM and decoders) and
+`security-reviewer` (strict isolation, the C ABI, limits and hand-written
+bytecode). **This is an AI-assisted pre-review, not the independent review**:
+the agents are not independent of the AI-assisted sessions that wrote much of
+this code, and no person stands behind their conclusions. Its purpose is to
+remove cheap findings before the human review. Each confirmed finding below
+was reproduced again by the maintainers' session.
+
+| Finding | Severity | Status |
+|---|---|---|
+| A process forked after a parallel native (`parallelSquares`, 16,384 or more items) hung forever on its next parallel call; `timeout_ms` did not fire. Found by both agents. The child also hung on exit, because destroying the inherited condition variables waits for workers that don't exist in the child | Medium | Fixed in `runtime/work_pool.hpp`: a pool remembers the process that created it, runs work serially in any other process and leaks, rather than destroys, its threads and locks there. Regression test in `runtime/test_work_pool.cpp` |
+| A valid program recursing near `frame_depth` (128), especially followed by a codec native with a 64 KiB stack buffer, overflows host threads with 128 KiB of stack or less and crashes the host. Found by both agents | Low | Documented: `runtime/embed.h` and SECURITY.md require at least 1 MiB of stack for host threads. Moving the codec buffers to the heap or making calls iterative is still open |
+
+What the agents checked and found sound, by their reports:
+
+- Strict seccomp policy: about 15 escape routes probed (openat2, io_uring,
+  ptrace, process_vm_readv, memfd_create, execveat, pidfd_getfd, new user
+  namespaces, the x32 and `int 0x80` syscall entry points and others) were
+  denied; the filter is installed before any guest byte is read, and a
+  failed install never falls back.
+- Launcher: no inherited descriptors and only `PATH`, `LANG` and `LC_ALL` in
+  the environment.
+- C ABI: hostile lengths, NULL pointers, wrong `struct_size` and invalid
+  UTF-8 rejected; results are owned copies.
+- Verifier and VM: operand, jump, local, arity, stack and list bounds; checked
+  arithmetic; native argument checks before unchecked access.
+- Decoders: length arithmetic, checksums and output caps.
+- Testing: 100,000 generated, mostly well-typed native-call programs under
+  ASan and UBSan; 150,000 SIMD against scalar comparisons (AVX-512 path only);
+  ThreadSanitizer on concurrent execution with `parallelSquares` and on paged
+  data caching. None reported a problem.
+
+Their verdicts on the claims in section 2: claims 1, 2, 3, 5 and 7 hold with
+conditions (adequate host stack; limits are logical and the timeout is
+cooperative; use `run_isolated`; fork safety, now fixed); claims 4 and 6 hold.
+Not covered: AArch64 and macOS, the Python host adapters, and the AVX2 and
+NEON paths at run time.

@@ -50,7 +50,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "ea8212cd13349e215a066ef527c7981bc9221609bf5cb73cd858e69a59055503"
+          "content": "f10c111d9192dbfdb27c465838b42f7ed20358c2ea6eee4aec318df091449da3"
         }
       ],
       "name": "SECURITY.md",
@@ -776,7 +776,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "a4d9792e594553ecf25f888c0a3fd652cc4d35c6bee9e09a9d4a7228e62b66d6"
+          "content": "ca018ad4ee4b9818b28250c355063b20e4546b384184c6105eefdf586baabe20"
         }
       ],
       "name": "docs/GA-RELEASE-CHECKLIST.md",
@@ -886,7 +886,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "cf9a7b9d75ad6141aae01362396e2d6b0a844fb8a963939c94e1451df293b987"
+          "content": "86d28f8e405af519dcfad1537b88bc488ac14a9cef77e20992fab6b6463e0f45"
         }
       ],
       "name": "docs/RC7-RELEASE.md",
@@ -919,7 +919,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "e58ce9df79003a1188a0230c2a0baaa0469f1940024e31249ecd084c19f215a3"
+          "content": "1383afcc799f469cdb6201d705e821d2123afb95690470bf77df008f3395d45c"
         }
       ],
       "name": "docs/SECURITY-REVIEW.md",
@@ -1612,7 +1612,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "55678f4c1b536fae79f4c7a659fe51f3aa4309012b65038b1786bd60bc3f2180"
+          "content": "0cef9abeaa74733671022fe65bb1e3b7d20593e9d49cfb3fcc35e50abc322f86"
         }
       ],
       "name": "runtime/embed.h",
@@ -1975,7 +1975,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "0a8fa137808655469c5077fb5754c45368291aa2f498ffec885ee89765ccbd85"
+          "content": "ce6ca8a05928ea8502c07b6e8d3f7fff741ceb56cd470d0b9ad96bfbc7edb740"
         }
       ],
       "name": "runtime/test_work_pool.cpp",
@@ -2019,7 +2019,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "8133bea941a5988d0c1024fda5671d3cee47dd76c3f7cd484e0f84cb2c6bb706"
+          "content": "e313c50a287cf29dd2692a804eaa43129090814ff7fa96949f6e130ec586f746"
         }
       ],
       "name": "runtime/work_pool.hpp",

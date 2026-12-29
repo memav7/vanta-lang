@@ -118,6 +118,19 @@ job was again cancelled before getting a runner and was re-run unchanged).
 - The 1.0 scope is frozen and the full reserved name list is recorded for
   maintainer sign-off in GA-SIGNOFF.md, checked against the compiler by
   `tests/test_reserved_names.py`.
+- Security review package (SECURITY-REVIEW.md) for the independent review,
+  and libFuzzer targets for VM execution and the native decoders in CI.
+- AI pre-review with the ECC `cpp-reviewer` and `security-reviewer` agents
+  (SECURITY-REVIEW.md, section 6). It is not the independent review. It found
+  no memory corruption and no isolation escape, and two robustness issues:
+  - Fixed: a process forked after a parallel native (`parallelSquares` on
+    16,384 or more items) hung forever on its next parallel call, ignoring
+    `timeout_ms`, and could also hang on exit. `runtime/work_pool.hpp` now
+    runs work serially in a forked child and leaves the parent's threads and
+    locks alone; `runtime/test_work_pool.cpp` checks it.
+  - Documented, not yet fixed: deep recursion can overflow small host thread
+    stacks (crash at 128 KiB or less). runtime/embed.h and SECURITY.md now ask
+    for at least 1 MiB.
 
 This is a release candidate, not a declaration of independent security
 certification. The final 1.0.0 commit must pass public CI and artifact

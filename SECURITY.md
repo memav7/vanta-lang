@@ -15,8 +15,12 @@ and suggested mitigation. Do not test against systems without permission.
 ## Supported deployment boundary
 
 Use an explicitly pinned version and an isolated process/container with
-filesystem/network restrictions and CPU, memory, concurrency and wall-time
-limits. Separate operator-controlled credentials and capabilities from guest
+filesystem/network restrictions and CPU, memory, PID, concurrency and
+wall-time limits. Untrusted bytecode is supported only through
+`vanta.isolation.run_isolated` with the strict policy on Linux; the C
+embedding ABI and Python embedding run guest code inside the host process.
+Embedding hosts must call Vanta on threads with at least 1 MiB of stack
+(see runtime/embed.h). Separate operator-controlled credentials and capabilities from guest
 source. Treat untrusted bytecode, input and external dependency advisories as
 untrusted; verify artifact provenance and signed advisory inputs independently.
 
