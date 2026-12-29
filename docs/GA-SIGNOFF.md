@@ -46,7 +46,7 @@ Records and enums can't use these names: `Map`, `Option`, `Result`, `Set`,
 
 | Item | Decision | Maintainer | Date |
 |---|---|---|---|
-| Scope freeze as above | Pending | | |
-| Reserved function and type names as above | Pending | | |
-| Known 1.0 limitations in LANGUAGE.md | Pending | | |
-| macOS arm64 evidence from maintainer-run local tests instead of public CI (see GA-RELEASE-CHECKLIST.md) | Pending | | |
+| Scope freeze as above | Approved | memav7 | 2026-12-29 |
+| Reserved function and type names as above | Approved | memav7 | 2026-12-29 |
+| Known 1.0 limitations in LANGUAGE.md | Approved | memav7 | 2026-12-29 |
+| macOS arm64 evidence from maintainer-run local tests instead of public CI (see GA-RELEASE-CHECKLIST.md) | Approved | memav7 | 2026-12-29 |

@@ -776,7 +776,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "20d1d019fb67e66f9d41cdf9e2e9b4efb47323d24320e895a62212bd645a4462"
+          "content": "3bbdcb7ef476eed34f4a3aa280ad4404f16784952205aa342473cd52149ec7dc"
         }
       ],
       "name": "docs/GA-RELEASE-CHECKLIST.md",
@@ -787,7 +787,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "8f4a10c9f910e1f344c5a12e7ee13f2af159cb4c9f22592b64096345fce3169f"
+          "content": "34ca8d8d08914c5cd2dc63f3be7922b59cb9b2698f2ff3eb28f113e51968f0bd"
         }
       ],
       "name": "docs/GA-SIGNOFF.md",
